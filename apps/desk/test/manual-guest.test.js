@@ -185,8 +185,11 @@ test("예약 없는 손님: 현장입장 창에서 그 자리 등록 · 입장 (
       assert.strictEqual(r.ok, false);
       assert.match(r.why, why);
     }
-    // 다시 켜도 등록은 그대로 (체험판 = 이 브라우저)
+    // 다시 켜도 등록은 그대로 (체험판 = 이 브라우저 · 앱은 settings.json) — 저장소에 들어간 것을 본 뒤 다시 엶 (여러 시험이 함께 돌 때 바로 다시 열면 가끔 못 읽음)
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem("astanakiz-manual") || "{}").list || []).length === 1);
+    await page.waitForTimeout(300);
     await page.reload();
+    await page.waitForFunction(() => window.__deskTest && window.__deskTest.man.list().length > 0, null, { timeout: 5000 }).catch(() => {});
     assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.list().map((g) => [g.name, g.day, g.slot, g.qty])), [["오세진", "2026-10-05", 810, 2]]);
     assert.deepStrictEqual(page.errs, []);
   } finally {
@@ -251,6 +254,53 @@ test("예약 없는 손님: 사무실 PC 에서 등록 · 지운 것(두 PC 설�
     // 모양이 틀린 등록은 버림
     await page.evaluate(() => window.__deskTest.sync.settings(["manualGuests"], { manualGuests: { v: 1, list: [{ id: "b1", day: "2026-10-05", slot: 845, name: "x", phone: "010", qty: 0 }] } }));
     assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.list()), []);
+    assert.deepStrictEqual(page.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("예약 없는 손님 (11/30 박은지): 미리 등록한 손님이 다른 타임에 와서 현장입장 창 [예약 없는 손님]으로 들어와도 그 등록으로 입장 — 새 등록 · 미입장 카드가 안 남음", async () => {
+  const browser = await launch();
+  try {
+    const page = await open(browser);
+    // 13:30 에 미리 등록 (2장) — 손님은 체험판 지금(13:50) 와서 빈 열쇠 → 현장입장 창으로
+    await register(page, { slot: 810, name: "박은지", phone: "01027520153", qty: 2, note: "4장 중 2장 취소" });
+    await page.click("#keys .key[data-k='5']");
+    await page.click("#sheet [data-act=manWalk]");
+    const pre = sp(await page.textContent("#sheet .manpre"));
+    assert.match(pre, /오늘 미리 등록한 손님\s*박은지 · 13:30 · 2장/, "오늘 미리 등록한 손님 단추");
+    // ① 전화번호만 넣어도 같은 번호면 그 등록으로
+    await page.fill("#w-manname", "박은지");
+    for (const n of "27520153") await page.click(`#sheet [data-act=kp][data-k="${n}"]`);
+    assert.match(sp(await page.textContent("#sheet")), /미리 등록한 손님 박은지 \(13:30 · 2장 · 4장 중 2장 취소\) — 이 등록으로 입장해요 .* 등록은 2장이에요/);
+    assert.match(await page.textContent("#w-done"), /미리 등록한 손님 입장/);
+    await page.click("#sheet [data-act=qty][data-d='1']");
+    await page.click("#w-done");
+    assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.list().map((g) => [g.name, g.slot, g.qty])), [["박은지", 810, 2]], "새 등록을 또 만들지 않음");
+    assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.cards().map((x) => [x.name, x.slot, x.status, x.keys.length])), [["박은지", 810, "완료", 2]], "미입장 카드가 안 남음");
+    // ② 다른 손님: 18:00 미리 등록 → 지금 와서 현장입장 창에서 단추로 고름 → 입장 타임 · 열쇠 수가 그 등록대로 · 등록은 지금 타임으로
+    await register(page, { slot: 1080, name: "최다온", phone: "01055550000", qty: 3 });
+    await page.click("#keys .key[data-k='20']");
+    await page.click("#sheet [data-act=manWalk]");
+    await page.click('#sheet [data-act=manPick]:has-text("최다온")');
+    assert.strictEqual(await page.inputValue("#w-manname"), "최다온");
+    assert.strictEqual(await page.inputValue("#w-phone"), "010-5555-0000");
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.sheet.keys.length), 3, "열쇠 수 = 등록 장수");
+    await page.click("#w-done");
+    const g = await page.evaluate(() => window.__deskTest.man.list().find((x) => x.name === "최다온"));
+    assert.strictEqual(g.slot, 810, "입장 타임은 실제로 들어온 타임 (13:30) — 18:00 부터 세면 늦게 퇴장");
+    assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.cards().filter((x) => x.name === "최다온").map((x) => [x.slot, x.status, x.keys.length])), [[810, "완료", 3]]);
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.man.list().length), 2);
+    // ③ 예전처럼 이미 둘로 나뉜 경우 (미리 등록 + 새 등록 · 같은 번호): 한쪽이 입장하면 남은 카드는 명단에서 빠지고 등록 창에 '같은 날 다른 등록으로 입장'
+    await page.evaluate(() => { const T = window.__deskTest; T.man.add({ day: T.today(), slot: 900, name: "윤서아", phone: "01012120000", qty: 2 }); T.man.add({ day: T.today(), slot: 960, name: "윤서아", phone: "01012120000", qty: 2 }); });
+    await page.click('.slot[data-s="960"]');
+    await page.click('.res:has-text("윤서아")');
+    await pickKeys(page);
+    await page.click("#enter-done");
+    assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.cards().filter((x) => x.name === "윤서아").map((x) => [x.slot, x.status])), [[960, "완료"]], "15:00 미입장 카드는 빠짐");
+    await page.click("[data-act=manOpen]");
+    assert.match(sp(await page.textContent("#sheet .manlist")), /오늘 15:00\s*윤서아 010-1212-0000 · 2장\s*같은 날 다른 등록으로 입장\s*지우기/);
     assert.deepStrictEqual(page.errs, []);
   } finally {
     await browser.close();

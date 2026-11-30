@@ -746,6 +746,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
 .svcwalk .help { font-size: 12px; line-height: 1.4; }
 .svcwalk .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .svcwalk .two .btn { font-size: 13px; padding: 4px 6px; }
+.manpre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 4px; } /* 현장입장 · 오늘 미리 등록한 손님 (11/30) */
 .badge.svcb { background: var(--surface-2); color: var(--fg); border: 1.5px dashed var(--muted); font-size: 12px; vertical-align: middle; }
 .key.svc { border-style: dashed; border-color: var(--ink); }
 .key.svc span { font-weight: 700; }
@@ -1501,7 +1502,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
      방문 횟수(마일리지)는 네이버와 같이 예약 건수로 셈 — 연속예약도 예약마다 1회 */
   const CHAIN_STEP = RULES.useMinutes + 10; // 120분
   const nameKey = (s) => String(s || "").normalize("NFC").replace(/\s+/g, ""); // 이름 견주기: 띄어쓰기 · 한글 저장 방식(휴대폰마다 NFC/NFD) 차이 무시 (11/20)
-  const samePerson = (b) => (bookings[b.day] || []).filter((x) => nameKey(x.name) === nameKey(b.name) && digits(x.phone) === digits(b.phone) && x.phone && !x.manual === !b.manual).sort((x, y) => x.slot - y.slot); // 예약 없는 손님은 네이버 예약과 안 묶음 (11/28)
+  const samePerson = (b) => (b.manual ? [b] : (bookings[b.day] || []).filter((x) => nameKey(x.name) === nameKey(b.name) && digits(x.phone) === digits(b.phone) && x.phone && !x.manual).sort((x, y) => x.slot - y.slot)); // 예약 없는 손님(11/28)은 네이버 예약과 안 묶음 · 그 손님 등록끼리도 연속예약으로 안 묶음 (11/30 — 같은 날 두 등록은 중복일 뿐)
   /** 이 예약 전 네이버 '완료' 수 — 같은 사람이 오늘 이미 따로 입장(이용완료)했는데 네이버를 다시 불러오기 전이면 '완료 n'이 옛 숫자 → 그만큼 올림 (10/15) */
   const doneSoFar = (b) => { let m = b.prevDone; if (m == null) return m; for (const x of samePerson(b)) if (x !== b && x.status === "완료") { const e = x.visitEnd || x.visitNo; if (e != null && e > m) m = e; } return m; };
   const liftDone = (x) => { if (x.status === "완료") return; const m = doneSoFar(x); if (m != null && m > x.prevDone) x.prevDone = m; };
@@ -1764,6 +1765,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function visitText(b) {
     // 예약 없는 손님 (11/28): 네이버 순번 · 마일리지 없음 — 이벤트 기간이면 장부(우리 기록)로 도전 시작 · 성공
     if (b.manual) {
+      if (b.status === "확정" && b.day < TODAY) return `<span class="help">안 오심 (입장 기록 없음)</span>`; // 11/30
       if (!(evActive() && evIn(b.day))) return `<span class="help">예약 없는 손님 — 마일리지 없음</span>`;
       if (evOut(b)) return `<span class="help bcmile">이벤트 제외 (BC)</span>`;
       const ev = evOf(b);
@@ -2775,7 +2777,10 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
               <span class="help num">${m == null ? "무제한" : `~ ${hm(ws + m)} 퇴장`} · 접수 ${hm(now)}${ws !== walkSlot(now) ? " · 바꾼 타임" : ""}</span></div>`;
       const keypad = `<div class="keypad" aria-label="전화번호 키패드">${["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => `<button data-act="kp" data-k="${n}">${n}</button>`).join("")}<button class="fn" data-act="kp" data-k="clr">지우기</button><button data-act="kp" data-k="0">0</button><button class="fn" data-act="kp" data-k="del" aria-label="한 자리 지우기">←</button></div>`;
       if (sheet.man) {
-        const ms = manWalkState();
+        const ms = manWalkState(), pre = manPre(), mg = manMatch();
+        // 오늘 미리 등록한 손님 (입장 전) — 누르면 그 등록으로 입장 (새 등록을 또 만들지 않음 · 11/30 박은지)
+        const preRow = pre.length ? `<div class="manpre"><span class="wl">오늘 미리 등록한 손님</span>${pre.map((g) => `<button class="btn btn-sm ${mg === g ? "btn-ink" : ""}" data-act="manPick" data-id="${esc(manNo(g))}" aria-pressed="${mg === g}">${esc(g.name)} · ${hm(g.slot)} · ${g.qty}장</button>`).join("")}</div>` : "";
+        const mgNote = mg ? `<div class="banner">미리 등록한 손님 <b>${esc(mg.name)}</b> (${hm(mg.slot)} · ${mg.qty}장${mg.note ? " · " + esc(mg.note) : ""}) — <b>이 등록으로 입장</b>해요 (입장 타임 ${hm(sheet.slot ?? walkSlot(now))} · 열쇠 ${sheet.keys.length}개로 바뀜 · 새 등록은 안 만듦)${sheet.keys.length !== mg.qty ? ` <b>· 등록은 ${mg.qty}장이에요</b>` : ""}</div>` : "";
         const mdone = [sheet.keys.length > 0, ms.ok, false], mcur = mdone.indexOf(false);
         const mstep = (i, t) => `<li class="${mdone[i] ? "done" : i === mcur ? "now" : ""}"><b>${"①②③"[i]}</b> ${t}</li>`;
         const mtag = (i) => `<span class="wn ${mdone[i] ? "done" : i === mcur ? "now" : ""}">${i + 1}</span>`;
@@ -2791,7 +2796,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             <div class="wrow">${mtag(0)} <span class="wl">열쇠 수</span>
               <div class="stepper"><button data-act="qty" data-d="-1" aria-label="열쇠 수 줄이기">−</button><output class="num">${st.need}</output><button data-act="qty" data-d="1" aria-label="열쇠 수 늘리기">+</button></div>
               <span class="wl">열쇠</span><div class="bigkeys">${sheet.keys.map((k) => `<span class="bigkey num">${k}</span>`).join("")}</div></div>
-            ${slotRow}
+            ${slotRow}${preRow}${mgNote}
             <div class="field svcname"><label for="w-manname">${mtag(1)} 이름 <span class="help">사유(선택)는 아래 칸</span></label>
               <div class="btns" style="flex-wrap:nowrap"><input id="w-manname" maxlength="20" autocomplete="off" value="${esc(sheet.manName || "")}" placeholder="이름" data-autofocus>
               <input id="w-mannote" maxlength="40" autocomplete="off" value="${esc(sheet.manNote || "")}" placeholder="사유 (예: 4장 중 2장 수수료 취소)"></div></div>
@@ -2800,7 +2805,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
                 <input id="w-phone" inputmode="numeric" autocomplete="off" value="${esc(walkFmt(sheet.phone))}" placeholder="010-0000-0000"></div>
               ${keypad}
             </div>
-            <button class="btn btn-ink wdone" id="w-done" data-act="walkDone" ${ms.ok ? "" : "disabled"}>${mtag(2)} 입장 등록 (예약 없음)</button>
+            <button class="btn btn-ink wdone" id="w-done" data-act="walkDone" ${ms.ok ? "" : "disabled"}>${mtag(2)} ${mg ? "미리 등록한 손님 입장" : "입장 등록 (예약 없음)"}</button>
           </div>
         </div>`;
         return;
@@ -4642,16 +4647,45 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function manInject(day) {
     const list = bookings[day];
     if (!list) return;
-    const want = new Map(MAN.filter((g) => g.day === day && !g.past).map((g) => [manNo(g), g]));
+    const regs = MAN.filter((g) => g.day === day && !g.past);
+    // 지난 날짜 (11/30 — 11/28 입장한 손님이 '미입장'으로 보였음): 그날 저장 파일의 입장 기록대로 이용완료 카드
+    const saved = day < TODAY && !OFFICE ? dayFile(day).b.filter((x) => x && x.manual && x.status === "완료") : [];
+    const savedOf = (no) => saved.find((x) => x.no === no);
+    const done = (no) => !!savedOf(no) || list.some((x) => x.no === no && x.manual && x.status === "완료");
+    // 같은 날 같은 번호로 다른 등록이 입장했으면 (미리 등록 + 현장입장 창 새 등록 — 11/28 박은지) 남은 등록의 카드는 뺌
+    const inPh = new Set(regs.filter((g) => done(manNo(g))).map((g) => g.phone));
+    const want = new Map(regs.filter((g) => done(manNo(g)) || !inPh.has(g.phone)).map((g) => [manNo(g), g]));
     for (let i = list.length - 1; i >= 0; i--) {
       const b = list[i];
       if (!b.manual || b.status !== "확정" || OFFICE) continue;
+      const rec = savedOf(b.no);
+      if (rec) { list[i] = JSON.parse(JSON.stringify(rec)); continue; }
       const g = want.get(b.no);
       if (!g) { if (!(sheet.mode === "enter" && sheet.id === b.id)) list.splice(i, 1); continue; }
       const c = manCard(g);
       if (Object.keys(c).some((k) => b[k] !== c[k])) Object.assign(b, c);
     }
-    for (const [no, g] of want) if (!list.some((b) => b.no === no)) list.push(manBooking(g));
+    for (const [no, g] of want) {
+      if (list.some((b) => b.no === no)) continue;
+      const rec = savedOf(no);
+      list.push(rec ? Object.assign({ day, keys: [], enteredAt: null, outAt: null }, JSON.parse(JSON.stringify(rec))) : manBooking(g));
+    }
+  }
+  /** 등록 하나의 입장 기록 (오늘 = 화면 카드 · 지난날 = 그날 저장 파일) — 없으면 null */
+  function manDoneRec(g) {
+    const no = manNo(g);
+    if (g.day === TODAY) return (bookings[TODAY] || []).find((x) => x.no === no && x.status === "완료") || null;
+    if (g.day > TODAY || OFFICE) return null;
+    return dayFile(g.day).b.find((x) => x && x.no === no && x.status === "완료") || null;
+  }
+  /** 오늘 미리 등록한 손님 중 아직 입장 전 (현장입장 창에서 이어받기 · 11/30) */
+  const manPre = () => MAN.filter((g) => g.day === TODAY && !g.past && !manDoneRec(g));
+  /** 현장입장 창에서 이어받을 등록: 누른 것 → 없으면 같은 전화번호 */
+  function manMatch() {
+    const pre = manPre();
+    if (sheet.manPick) { const g = pre.find((x) => manNo(x) === sheet.manPick); if (g) return g; }
+    const d = digits(sheet.phone);
+    return d.length >= 10 ? pre.find((x) => x.phone === d) || null : null;
   }
   /** 등록 하나 더함 → { ok, g } | { ok: false, why } */
   function manAdd(q) {
@@ -4707,9 +4741,10 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const slot0 = Number(f["man-slot"] ?? sheet.slot), slot = SLOTS.includes(slot0) ? slot0 : SLOTS[0], qty = Number(f["man-qty"] || 1);
     const L = evActive() ? evLog() : null;
     const rows = MAN.slice().sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.slot - a.slot)).map((g) => {
-      const no = manNo(g), b = (bookings[g.day] || []).find((x) => x.no === no), inLog = !!(L && L.nos.has(no));
-      const st = g.past ? (inLog ? "지난 방문 · 장부에 적음" : "지난 방문 기록") : b && b.status === "완료" ? `입장함${b.enteredAt != null ? " " + hm(b.enteredAt) : ""}` : g.day < TODAY ? "안 오심" : "입장 전";
-      const del = !(b && b.status === "완료") && !inLog;
+      const no = manNo(g), b = manDoneRec(g), inLog = !!(L && L.nos.has(no));
+      const twin = !b && !g.past && MAN.some((x) => x !== g && x.day === g.day && x.phone === g.phone && manDoneRec(x)); // 같은 날 같은 번호로 다른 등록이 입장
+      const st = g.past ? (inLog ? "지난 방문 · 장부에 적음" : "지난 방문 기록") : b ? `입장함${b.enteredAt != null ? " " + hm(b.enteredAt) : ""}` : twin ? "같은 날 다른 등록으로 입장" : g.day < TODAY ? "안 오심" : "입장 전";
+      const del = !b && !inLog;
       return `<div class="manrow"><span class="num">${g.day === TODAY ? "오늘" : md2(g.day)} ${hm(g.slot)}</span><span class="grow"><b>${esc(g.name)}</b> <span class="num">${esc(fmtPhone(g.phone))}</span> · ${g.qty}장${g.note ? ` · ${esc(g.note)}` : ""}</span><span class="help">${st}</span>${del ? `<button class="btn btn-sm" data-act="manDel" data-id="${esc(no)}">지우기</button>` : ""}</div>`;
     }).join("");
     const v = (id) => esc(f[id] || "");
@@ -5648,7 +5683,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           "<b>[POS로 이동해서 n장 결제하기]</b>(초록 = 판매 가능 · 빨강 = 안 넘어감) → POS에서 그 수만큼 결제 → 끝나면 POS를 최소화하면 이 창으로 돌아온다",
           "<b>전화번호</b> 010 뒤 8자리를 키패드로",
           "맨 아래 오른쪽 <b>[결제 완료 · 열쇠 등록]</b>(POS에 다녀와야 눌림) → 입장권과 열쇠를 드린다",
-        ], "결제 없이 들어오는 이벤트 · 쿠폰 손님은 ③(POS)을 건너뛰고 맨 아래 왼쪽 <b>[이벤트 입장]</b> (전화번호만 있으면 · 이름은 관리자가 운영 설정 → 기타에서 · 총 판매수에는 안 셈) · 임직원 등 판매가 아닌 사용은 왼쪽 아래 <b>[서비스 키]</b> · 네이버 예약은 취소(수수료)됐지만 입장시키기로 한 손님은 왼쪽 아래 <b>[예약 없는 손님]</b> → 이름 · 전화번호 · 열쇠 수 → 열쇠 · 이벤트 입장권 · 재방문 장부 (총 판매수에는 안 셈)")}</div></section>
+        ], "결제 없이 들어오는 이벤트 · 쿠폰 손님은 ③(POS)을 건너뛰고 맨 아래 왼쪽 <b>[이벤트 입장]</b> (전화번호만 있으면 · 이름은 관리자가 운영 설정 → 기타에서 · 총 판매수에는 안 셈) · 임직원 등 판매가 아닌 사용은 왼쪽 아래 <b>[서비스 키]</b> · 네이버 예약은 취소(수수료)됐지만 입장시키기로 한 손님은 왼쪽 아래 <b>[예약 없는 손님]</b> → 이름 · 전화번호 · 열쇠 수 → 열쇠 · 이벤트 입장권 · 재방문 장부 (총 판매수에는 안 셈) — 미리 등록한 손님이면 <b>'오늘 미리 등록한 손님'</b> 단추를 누르거나 같은 번호를 넣으면 그 등록으로 입장 (새 등록을 또 만들지 않음)")}</div></section>
         <section class="mansec" id="man4"><div>${manImg("m4-key.jpg", "열쇠 반납 창")}</div><div><h4>④ 퇴장 · 열쇠 반납</h4>${manSteps([
           "손님이 준 <b>열쇠 번호</b>를 열쇠판에서 누른다",
           "이용 시간을 본다 — <b>빨간 상자</b> = 반납 시간 지남 → <b>[POS로 결제 · 금액]</b>으로 초과요금을 결제",
@@ -6141,7 +6176,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   function updateWalkButtons() {
     const done = $("w-done"); if (!done) return;
-    if (sheet.man) { done.disabled = !manWalkState().ok; return; }
+    if (sheet.man) {
+      const m = manMatch(), k = m ? manNo(m) : ""; // 전화번호를 다 넣으니 미리 등록한 손님과 같으면 → 안내 · 단추가 보이게 다시 그림 (11/30)
+      if (k !== (sheet.manSeen || "")) { sheet.manSeen = k; renderSheet(); return; }
+      done.disabled = !manWalkState().ok; return;
+    }
     if (sheet.svc) { done.disabled = !svcWalkState().ok; return; }
     const st = walkState();
     const lock = !st.phoneOk; // 전화번호 먼저
@@ -6337,6 +6376,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       toast(`${k}번 서비스 키 → ${x.of.label} 손님과 연결 (판매수 · 인원에 안 셈)`);
     },
     // 현장입장 창 왼쪽 아래 [서비스 키]: 임직원 등 예약 없이 쓸 때 — 판매 · 결제 없이 사용자만 적고 열쇠 등록
+    manPick(btn) { // 현장입장 창 · 오늘 미리 등록한 손님 (11/30): 누르면 이름 · 번호 · 사유 · 열쇠 수를 그 등록대로 (다시 누르면 풂)
+      const no = btn.dataset.id, g = manPre().find((x) => manNo(x) === no);
+      if (!g || sheet.manPick === no) { sheet.manPick = null; renderSheet(); return; }
+      Object.assign(sheet, { manPick: no, manName: g.name, phone: g.phone, manNote: g.note || "" });
+      while (sheet.keys.length > Math.max(1, g.qty)) sheet.keys.pop();
+      while (sheet.keys.length < g.qty) { const add = nextFree((sheet.keys[sheet.keys.length - 1] || 0) + 1, sheet.keys); if (!add) { toast("빈 열쇠가 모자라요"); break; } sheet.keys.push(add); }
+      renderSheet();
+    },
     manWalk() { sheet.man = !sheet.man; sheet.svc = false; renderSheet(); const n = $(sheet.man ? "w-manname" : "w-phone"); if (n) n.focus(); },
     // 예약 없는 손님 등록 창 (11/28)
     manOpen() { openSheet({ mode: "man", day: viewDay, slot: selSlot }); },
@@ -6409,9 +6456,18 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         const st = manWalkState();
         if (!st.ok) { toast("이름과 전화번호(010 · 11자리)를 넣어 주세요"); return; }
         if (sheet.keys.some((k) => holderOf(k))) { toast("그 사이 다른 손님이 쓴 열쇠가 있어요"); closeSheet(); renderAll(); return; }
-        const r = manAdd({ name: st.name, phone: st.phone, qty: sheet.keys.length, day: TODAY, slot: Math.max(SLOTS[0], Math.min(SLOTS[SLOTS.length - 1], sheet.slot ?? walkSlot(now))), note: st.note });
-        if (!r.ok) { toast(r.why); return; }
-        const b = (bookings[TODAY] || []).find((x) => x.no === manNo(r.g));
+        const wslot = Math.max(SLOTS[0], Math.min(SLOTS[SLOTS.length - 1], sheet.slot ?? walkSlot(now)));
+        const mg = manMatch();
+        let g0;
+        if (mg) { // 미리 등록한 손님 → 그 등록으로 (입장 타임 · 장수 · 이름 · 번호는 지금 것으로) — 새 등록 없음 (11/30)
+          Object.assign(mg, { slot: wslot, qty: sheet.keys.length, name: st.name, phone: st.phone, note: st.note || mg.note });
+          manStore(); manChanged(); g0 = mg;
+        } else {
+          const r = manAdd({ name: st.name, phone: st.phone, qty: sheet.keys.length, day: TODAY, slot: wslot, note: st.note });
+          if (!r.ok) { toast(r.why); return; }
+          g0 = r.g;
+        }
+        const b = (bookings[TODAY] || []).find((x) => x.no === manNo(g0));
         if (!b) { toast("등록했지만 카드를 못 찾았어요 — 명단에서 입장해 주세요"); closeSheet(); return; }
         Object.assign(b, { status: "완료", keys: sheet.keys.slice(), enteredAt: now });
         closeSheet(); manEntered(b); return;
