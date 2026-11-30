@@ -56,13 +56,15 @@ test("데스크 주차등록 칸에서 누른 것이 아마노 화면에 그대�
     assert.strictEqual((await desk.textContent("#pcar .no")).trim(), "117무5514");
     assert.match(await desk.textContent("#pcar .tm"), /5시간 45분/, "아마노 주차시간을 읽어 옴");
 
-    await desk.click('[data-act=discount][data-h="5시간할인"]');
+    // 11/30 기준: 주말 · 공휴일(체험판 10/5 = 대체공휴일)은 입차시간으로 버튼 하나 — 16시 전 입차 = 3시간할인 [2시간 30분 무료]
+    assert.deepStrictEqual(await desk.$$eval("#pcar [data-act=discount]", (bs) => bs.map((b) => [b.dataset.h, b.textContent.trim()])), [["3시간할인", "2시간 30분 무료"]]);
+    await desk.click("#pcar [data-act=discount]");
     // 기다리지 않음: 바로 '등록 중'이 보이고 검색칸이 비어 다음 차를 넣을 수 있음
-    assert.match(await desk.textContent("#pcar .dlist"), /5시간할인 · 등록 중/);
+    assert.match(await desk.textContent("#pcar .dlist"), /3시간할인 · 등록 중/);
     assert.strictEqual(await desk.inputValue("#car-q"), "");
     // 뒤 창이 등록하면 내역을 새로 읽어 3건
     await desk.waitForFunction(() => document.querySelectorAll("#pcar .dlist div").length === 3 && !/등록 중/.test(document.querySelector("#pcar .dlist").textContent));
-    assert.match(await bgPage.textContent("body"), /5시간할인/, "아마노 할인내역에 등록됨");
+    assert.match(await bgPage.textContent("body"), /3시간할인/, "아마노 할인내역에 등록됨");
     assert.match(await desk.textContent("#synclog"), /완료/);
     assert.strictEqual(await desk.evaluate(() => localStorage.getItem("astana.parkJobs")), "[]", "남은 일 없음");
 

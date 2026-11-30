@@ -79,7 +79,13 @@ const shot = (loc, name) => loc.screenshot({ path: path.join(OUT, name), type: "
   await page.waitForTimeout(250);
   await shot(page.locator("#sheet"), "m5-bulk.jpg");
   await page.keyboard.press("Escape");
-  // 6. 주차등록
+  // 6. 주차등록 — 차를 골라 버튼 하나가 보이게 (11/30 기준: 16시 전 입차 [2시간 30분 무료] · 체험판 10/5 = 대체공휴일)
+  await page.fill("#car-q", "5514");
+  await page.click("#park-form button[type=submit]");
+  await page.waitForSelector("#cars [data-act=car]");
+  await page.click("#cars [data-act=car] >> nth=0");
+  await page.waitForSelector("#pcar [data-act=discount]");
+  await page.waitForTimeout(250);
   await shot(page.locator(".park"), "m6-park.jpg");
   await b.close();
   for (const f of fs.readdirSync(OUT)) console.log(f, fs.statSync(path.join(OUT, f)).size);

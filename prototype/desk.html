@@ -678,6 +678,21 @@ body.keydrag, body.keydrag * { cursor: grabbing !important; }
 .pcar .tm b { color: var(--red); font-size: 14px; }
 .dbtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .dbtns .btn { min-height: 38px; font-size: 14px; border-color: var(--accent); color: var(--accent); padding: 2px 4px; }
+.dbtns .pfree { grid-column: 1 / -1; min-height: 42px; font-size: 16px; font-weight: 700; } /* 주차 무료 버튼 하나 (11/30) */
+.pnote { font-size: 11px; color: var(--muted); text-align: center; }
+/* 연속이용 손님 주차 — 입장 창 맨 아래 (11/30) · 두 줄 (등록 완료 버튼이 화면 밖으로 안 밀리게) */
+.eparks { border: 1.5px dashed var(--accent); border-radius: 10px; padding: 6px 8px; display: grid; gap: 5px; }
+.eparks .epf { display: flex; gap: 4px; align-items: center; }
+.eparks .epf > b { font-size: 14px; margin-right: 2px; }
+.eparks .epf input { width: 104px; border: 1.5px solid var(--ink); border-radius: 8px; padding: 2px 6px; font-size: 15px; min-height: 30px; background: var(--surface); color: var(--fg); }
+.eparks .epk { display: flex; gap: 2px; }
+.eparks .epk button { min-width: 28px; min-height: 30px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--fg); font-size: 14px; font-weight: 700; padding: 0 3px; }
+.eparks .epf .btn { min-height: 30px; }
+.eparks .eprows { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 26px; }
+.eparks .epchip { display: inline-flex; gap: 5px; align-items: center; background: var(--surface-2); border-radius: 8px; padding: 2px 4px 2px 8px; font-size: 13px; }
+.eparks .epchip small { color: var(--muted); font-size: 11px; }
+.eparks .epchip .btn { min-height: 26px; padding: 1px 8px; }
+.eparks .epchip.done { padding: 3px 8px; color: var(--ok); font-weight: 700; }
 .dlist { display: grid; gap: 2px; font-size: 11.5px; }
 .dlist div { display: flex; justify-content: space-between; align-items: center; gap: 4px; background: var(--surface-2); border-radius: 5px; padding: 1px 4px; }
 .dlist button { border: 0; background: transparent; color: var(--red); font-size: 11px; font-weight: 700; padding: 0 2px; }
@@ -1437,7 +1452,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
      - 앱: 저장 폴더(%APPDATA%\astanakiz-desk\desk-state\날짜.json — 앱 폴더 이름은 영문 · 키즈 포스 11/16 확인)에 바로 씀 (갑자기 꺼져도 남게) + 브라우저 저장소에도 한 벌
      - 켜자마자 빈 화면으로 저장본을 덮어쓰지 않게: 저장본을 먼저 읽어 들인 뒤부터 저장 */
   const STATE_KEY = "astanakiz-desk-" + TODAY;
-  const SAVE_FIELDS = ["id", "day", "no", "slot", "name", "phone", "qty", "qtyBooked", "qtyCut", "qtySrc", "qtyPicked", "product", "naverProduct", "pay", "cancels", "prevDone", "visitNo", "visitEnd", "proxy", "visitor", "status", "keys", "enteredAt", "outAt", "overPaid", "naverPending", "naverWhy", "useMin", "keyUse", "chainHead", "keysTaken", "bulkOut", "naverSlot", "phoneFull", "nameOpen", "email", "past", "giftDue", "giftGiven", "plusT", "manual"];
+  const SAVE_FIELDS = ["id", "day", "no", "slot", "name", "phone", "qty", "qtyBooked", "qtyCut", "qtySrc", "qtyPicked", "product", "naverProduct", "pay", "cancels", "prevDone", "visitNo", "visitEnd", "proxy", "visitor", "status", "keys", "enteredAt", "outAt", "overPaid", "naverPending", "naverWhy", "useMin", "keyUse", "chainHead", "keysTaken", "bulkOut", "naverSlot", "phoneFull", "nameOpen", "email", "past", "giftDue", "giftGiven", "plusT", "manual", "parks"];
   let stateReady = !APP; // 저장본을 읽기 전에는 저장하지 않음
   let qtyPicks = {}; // 부분취소 (사장님 11/11): 누구 것인지 모를 때 근무자가 고른 실제 장수 { 예약번호: 장수 } — 오늘 저장 파일(pq)
   let rentals = []; // 대관 (사장님 11/10): 오늘 적은 단체 이름 · 입금일 [{ id, name, paidOn, at }] — 오늘 저장 파일(r) · 보고 앱 '키즈대관'
@@ -1925,7 +1940,15 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   // ── 주차 (아마노 화면 동기화) ───────────────────
   /* 데스크에서 입력·누른 것을 뒤에 열어 둔 아마노 할인등록 화면에 똑같이 넣고 누르고, 결과를 읽어 와 보여 줌.
      설치한 앱 안에서는 window.desk.amano(실제 아마노), 체험판에서는 아래 demoAmano(예시 자료)가 같은 모양으로 답함 */
-  const DISC = ["3시간할인", "5시간할인", "15시간할인"]; // 쓰는 할인유형만 (아마노 화면의 같은 이름 버튼을 누름)
+  /* 주차 무료 등록 (사장님 11/30 — 기준이 바뀜 · 예전 3시간 · 5시간 · 15시간 버튼 셋은 없앰)
+     - 주말 · 공휴일 · 대체공휴일만 등록 (isHoliday) — 평일은 언제나 무료 출차라 등록 안 함 (버튼 없이 안내만)
+     - 차를 고르면 그 차 입차시간으로 버튼 하나만: 16:00 전 입차 = 아마노 '3시간할인' [2시간 30분 무료] · 16:00 부터 = '18시간할인' [오늘 무료]
+     - 연속이용 손님(연속예약 고객카드 · 입장 창 맨 아래): 16:00 전 = '5시간할인' [5시간 무료] · 16:00 부터 = [오늘 무료] · 일행 차가 여러 대면 하나씩 더 찾아 등록
+     - 입차시간은 그날 시각만 봄 (전날 밤 입차도 16:00 뒤면 오늘 무료) · 아마노 화면의 같은 이름 버튼을 누름 */
+  const PARK = { cut: 16 * 60, normal: { type: "3시간할인", label: "2시간 30분 무료" }, chain: { type: "5시간할인", label: "5시간 무료" }, late: { type: "18시간할인", label: "오늘 무료" } };
+  const parkDay = () => isHoliday(TODAY);
+  const parkMin = (at) => { const m = /(\d{1,2}):(\d{2})/.exec(String(at || "").slice(10)); return m ? Number(m[1]) * 60 + Number(m[2]) : 0; };
+  const parkPlan = (at, chain) => (parkMin(at) >= PARK.cut ? PARK.late : chain ? PARK.chain : PARK.normal);
   const REAL = !!(window.desk && window.desk.amano);
   const demoAmano = (() => {
     const LOT = [["152가7781", "2026-10-05 09:52:10"], ["38다1172", "2026-10-05 10:05:51"], ["61머3020", "2026-10-05 10:41:03"], ["27노8814", "2026-10-05 11:02:44"],
@@ -2001,6 +2024,20 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     park.msg = r && r.ok ? `${msg} → 완료${r.dialog ? ` (확인 창 '${r.dialog}' 자동 확인)` : ""}` : (r && r.why) || "아마노 화면이 응답하지 않음";
     renderCars();
   }
+  /** 연속이용 손님 주차 (사장님 11/30): 고객카드(입장 창) 맨 아래 — 차량번호로 찾아 16시 전 입차 [5시간 무료] · 16시 뒤 [오늘 무료]
+      일행이 있어 차가 여러 대면 하나씩 더 찾아 등록 · 등록은 오른쪽 아래 주차등록과 같이 뒤에서 (아마노) · 등록한 차는 그 예약(연속예약 첫 예약)에 남음 */
+  function epHtml(hd) {
+    const st = park.state, regs = hd.parks || [];
+    const jobOf = (r) => park.jobs.find((j) => j.id === r.id && j.type === r.type);
+    const reg = regs.map((r) => { const j = jobOf(r); return `<span class="epchip done num">${esc(r.no)} ${esc(r.label)} ${j ? (j.why ? `<b style="color:var(--red)">실패</b>` : "등록 중…") : "✓"}</span>`; }).join("");
+    const rows = sheet.ep && st && park.q ? (st.needLogin ? `<span class="help">아마노 로그인이 풀렸어요 — 오른쪽 아래 주차등록에서 확인</span>`
+      : st.rows.filter((c) => !regs.some((r) => r.id === c.id)).map((c) => `<span class="epchip"><b class="num">${esc(c.no)}</b><small class="num">${esc(c.at.slice(11, 16))} 입차</small><button class="btn btn-sm btn-ink" data-act="epDisc" data-id="${esc(c.id)}" ${park.busy ? "disabled" : ""}>${parkPlan(c.at, true).label}</button></span>`).join("")
+        || (st.rows.length ? "" : `<span class="help">검색된 차량이 없어요 — 번호를 확인해 주세요</span>`)) : "";
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].map((k) => `<button type="button" data-act="epKey" data-k="${k}">${k}</button>`).join("") + `<button type="button" data-act="epKey" data-k="del" aria-label="한 자리 지우기">←</button>`;
+    return `<div class="eparks" title="연속이용 손님 — 16시 전 입차 5시간 무료 · 16시 뒤 오늘 무료 · 일행 차가 여러 대면 하나씩 더 찾아요">
+      <div class="epf"><b>주차</b><input id="ep-q" inputmode="none" autocomplete="off" placeholder="차량번호" value="${esc(sheet.epq || "")}" aria-label="차량번호 (연속이용 손님 주차)"><span class="epk">${keys}</span><button class="btn btn-sm" data-act="epFind" ${park.busy ? "disabled" : ""}>${park.busy && sheet.ep ? "찾는 중…" : "검색"}</button></div>
+      <div class="eprows">${reg}${rows}${reg || rows ? "" : `<span class="help">연속이용 손님 — 16시 전 입차 <b>5시간 무료</b> · 16시 뒤 <b>오늘 무료</b> · 일행 차는 또 찾아요 · 차가 없으면 그냥 입장</span>`}</div></div>`;
+  }
   function renderCars() {
     const st = park.state;
     const dis = park.busy ? "disabled" : "";
@@ -2012,17 +2049,23 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <small class="num">입차ID ${esc(c.id)}</small><span></span></button>`).join("")
       : `<div class="empty">검색된 차량이 없어요</div>`;
     const d = st && park.sel && st.detail && st.detail.no ? st : null;
-    const btn = (t) => `<button class="btn" data-act="discount" data-h="${t}" ${park.busy || (d.types.length && !d.types.includes(t)) ? "disabled" : ""}>${t.replace("할인", "")}</button>`;
+    const pbtn = () => { // 주말 · 공휴일: 입차시간으로 버튼 하나 · 평일: 등록 없음 (11/30)
+      if (!parkDay()) return `<div class="pnote">평일은 무료 출차 — 주차 등록 안 해도 돼요</div>`;
+      const p = parkPlan(d.detail.at, false), has = !d.types.length || d.types.includes(p.type);
+      return `<div class="dbtns"><button class="btn pfree" data-act="discount" data-h="${p.type}" ${park.busy || !has ? "disabled" : ""}>${p.label}</button></div>
+        <div class="pnote">${parkMin(d.detail.at) >= PARK.cut ? "16시 뒤" : "16시 전"} 입차 · 아마노 ${esc(p.type)}${has ? "" : " 버튼이 없어요"}</div>`;
+    };
     const wait = d ? park.jobs.filter((j) => j.id === park.sel).map((j) => `<div><span class="num">${esc(j.type)} · ${j.why ? `<b style="color:var(--red)">등록 실패</b>` : "등록 중…"}</span><span></span></div>`).join("") : "";
     $("pcar").innerHTML = !d ? `<div class="empty">조회 목록에서 차량을 고르면 할인유형이 나와요</div>` : `
       <div class="no num">${esc(d.detail.no)}</div>
       <div class="tm num"><span>입차 ${esc(d.detail.at.slice(5, 16))}</span><b>${esc(d.detail.parked)}</b></div>
-      <div class="dbtns">${DISC.map(btn).join("")}</div>
+      ${pbtn()}
       <div class="dlist">${wait}${d.history.length ? d.history.map((h, i) => `<div><span class="num">${esc(h.type)} · ${esc(String(h.at).slice(11, 16))}</span>${h.canDelete === false ? `<span class="help">${esc(h.note || "삭제 불가")}</span>` : `<button data-act="discDel" data-i="${i}" aria-label="할인 삭제" ${dis}>삭제</button>`}</div>`).join("") : wait ? "" : `<span class="help">할인내역 없음</span>`}</div>`;
     const bad = park.jobs.filter((j) => j.why), going = park.jobs.length - bad.length;
     $("synclog").innerHTML = bad.length
       ? `<b class="errline">⚠ 할인 등록 실패 ${bad.map((j) => `${esc(j.carNo)} ${esc(j.type)}`).join(", ")} — ${esc(bad[0].why)}</b> <button class="btn btn-sm" data-act="parkRetry">다시</button> <button class="btn btn-sm" data-act="parkDrop">지우기</button>`
       : `아마노${REAL ? "" : "(체험)"}: ${going ? `<b>뒤에서 할인 등록 중 ${going}건</b> · ` : ""}<b style="color:${park.err ? "var(--red)" : "inherit"}">${esc(park.msg)}</b>`;
+    if (sheet.mode === "enter" && sheet.ep) renderSheet(); // 연속이용 손님 주차 (입장 창 맨 아래 · 11/30)
   }
 
   /* 맨 위 '입장권 총 판매수' = 고른 날의 네이버 이용완료 장수(시간표 완료 합) + 현장입장 장수 (현장 10/6)
@@ -2676,6 +2719,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const keep = ["setbody", "memo-body", "manual-body"].map((k) => [k, $(k) ? $(k).scrollTop : 0]); // 다시 그려도 내려 보던 자리 그대로
     renderSheet0();
     for (const [k, y] of keep) if (y && $(k)) $(k).scrollTop = y;
+    if (sheet.mode === "enter" && sheet.ep && $("ep-q")) $("sheet").scrollTop = $("sheet").scrollHeight; // 연속이용 손님 주차를 찾는 중엔 맨 아래(주차 · 등록 완료)가 보이게 (11/30)
     const n = id && $(id);
     if (n && n !== document.activeElement && !n.disabled) { n.focus(); if (pos) try { n.setSelectionRange(pos[0], pos[1]); n.scrollTop = pos[2]; } catch (e) { /* 숫자 칸 등 */ } }
   }
@@ -2739,7 +2783,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <dt>결제상태</dt><dd>${esc(b.pay)}</dd>${noteRow(b)}
           ${b.status === "완료" ? `<dt>열쇠</dt><dd>${b.keys.length ? `<div class="bigkeys">${b.keys.map((k) => `<span class="bigkey num">${k}</span>`).join("")}</div>` : b.outAt != null ? `<span class="num">${b.enteredAt != null ? hm(b.enteredAt) + " 입장 · " : ""}${hm(b.outAt)} 퇴장 (반납함)</span>` : "-"}</dd>` : ""}
         </dl></div>
-        ${bc3Html(b)}${note}${pickHtml}
+        ${bc3Html(b)}${note}${pickHtml}${parkDay() && b.day === TODAY && ch.length > 1 && !OFFICE ? epHtml(ch[0]) : ""}
         <div class="sheet-foot">${b.status === "확정"
           ? `${sheet.naverErr ? `<div class="banner warn" style="flex-basis:100%">네이버 이용완료 실패: ${esc(sheet.naverErr)}</div><button class="btn" data-act="doEnter" data-skip-naver="1">네이버 없이 열쇠만 등록</button>` : ""}
              ${b.manual ? `<button class="btn" data-act="manDel" data-id="${esc(b.no)}">등록 지우기</button>` : ""}<button class="btn" data-act="close">닫기</button><button class="btn btn-ink" id="enter-done" data-act="doEnter" ${canEnter && sheet.keys.length === need && !sheet.busy && !qLock && (!midNeed(b) || midOk(sheet.mid)) ? "" : "disabled"}>${sheet.busy ? "네이버 이용완료 중…" : sheet.naverErr ? "다시 시도" : "등록 완료"}</button>`
@@ -5659,7 +5703,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       ["5", "<b>새로고침 · 예약자</b> — 고른 시간의 네이버 예약 카드 · 파랑 <b>미입장</b> 카드를 눌러 입장 · 위 <b>[+ 예약 없음]</b> = 네이버 예약은 취소(수수료)됐지만 입장시키는 손님 등록 → 그 시간에 '예약 없음' 카드"],
       ["6", "<b>열쇠판</b> — 숫자 = 열쇠 번호 · 바탕색 = 이용 시간 · <b>번호가 노랑</b> = 곧 퇴장 (10분 전 · 1시간 50분 손님은 1시간 40분부터) · 테두리 = 네이버(흰색) / 현장(파랑) / 서비스(흰 점선)"],
       ["7", "<b>키즈상담 · 카페상담</b> (붉은 숫자 = 새 상담) · <b>열쇠 일괄 반납처리</b> (마감)"],
-      ["8", "<b>주차등록</b> — 차량번호로 찾아 할인 (뒤에 열린 아마노와 같이 움직임)"],
+      ["8", "<b>주차등록</b> — 차량번호로 찾아 고르면 버튼 하나 (16시 전 입차 2시간 30분 무료 · 16시 뒤 오늘 무료 · 평일은 등록 없음) · 뒤에 열린 아마노와 같이 움직임"],
       ["9", "<b>개인정보</b> (초록 <b>보임</b> = 네이버 손님 이름 · 전화번호가 보임 · 호박색 <b>가림·인증</b> = 가려짐 → 눌러서 인증, ⑧ 이럴 땐) · <b>대관</b> (대관이 있는 날 단체 이름 · 입금일 → 보고 앱) · <b>근무자 메뉴얼 · 총 판매수</b> (누르면 입장권 목록) · 지금 시각 · 맨 왼쪽 <b>통합 데스크</b> 글자를 누르면 데스크만 작업표시줄로"],
     ];
     const tile = (bg, line, fg, dash) => `<span class="mankey" style="background:${bg};border:2px ${dash ? "dashed" : "solid"} ${line};color:${fg}">12</span>`;
@@ -5697,8 +5741,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         <section class="mansec" id="man6"><div>${manImg("m6-park.jpg", "주차등록")}</div><div><h4>⑥ 주차등록</h4>${manSteps([
           "<b>입차일</b>을 확인한다 (새벽 손님 때문에 전날부터 찾음)",
           "<b>차량번호</b> 뒷자리를 넣고 <b>[검색]</b>",
-          "목록에서 차를 고르고 <b>할인 유형</b>을 누른다 — 뒤의 아마노에도 같이 들어가요",
-        ], "맨 아래 줄 = 아마노 진행 상황 · 빨간 글이면 실패 → 다시 하거나 관리자에게")}</div></section>
+          "목록에서 차를 고르면 버튼이 <b>하나</b>만 나와요 — 16시 전 입차 <b>[2시간 30분 무료]</b> · 16시 뒤 입차 <b>[오늘 무료]</b> → 누르면 뒤의 아마노에도 같이 들어가요",
+        ], "주말 · 공휴일 · 대체공휴일만 등록해요 (평일은 무료 출차라 버튼 없음) · <b>연속이용 손님</b>은 고객카드 맨 아래 <b>주차</b>에서 차를 찾아 <b>[5시간 무료]</b>(16시 뒤 [오늘 무료]) — 일행 차가 여러 대면 하나씩 더 · 맨 아래 줄 = 아마노 진행 상황 · 빨간 글이면 실패 → 다시 하거나 관리자에게")}</div></section>
         <section class="mansec" id="man7"><div>${manImg("m7-memo.jpg", "메모장")}</div><div><h4>⑦ 메모장</h4>${manSteps([
           "시간표 위 <b>내 이름 상자</b>를 누른다 — 숫자 = 아직 완료 안 한 것 (칠해져 있으면 새 전달)",
           "<b>받은 전달</b>: 읽고 <b>[접수]</b> → 할 일을 마치면 <b>[완료]</b> (알리기만 한 것은 바로 [완료])",
@@ -6990,6 +7034,32 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       renderSheet();
     },
     testPrintDlg(btn) { return acts.testPrint(btn); },
+    // 연속이용 손님 주차 (입장 창 맨 아래 · 11/30)
+    epKey(btn) { const k = btn.dataset.k, v = digits(sheet.epq || ""); sheet.epq = k === "del" ? v.slice(0, -1) : (v + k).slice(0, 8); renderSheet(); },
+    epFind() {
+      const no = digits(sheet.epq || "");
+      if (!no) { toast("차량번호를 넣어 주세요"); return; }
+      const day = ($("car-day") && $("car-day").value) || shiftDay(TODAY, -1);
+      sheet.ep = true;
+      if ($("car-q")) $("car-q").value = no; // 오른쪽 아래 주차등록에도 같은 검색
+      // 아마노 창이 다른 일(뒤 등록 마무리 · 할인내역 읽기)을 하는 중이면 끝난 뒤에 (그냥 누르면 검색이 버려졌음 · 11/30)
+      const go = (n) => { if (park.busy && n < 40) { setTimeout(() => go(n + 1), 250); return; } park.sel = null; park.q = { day, no }; parkRun(`입차일 ${day} · 차량번호 ${no} 검색 (연속이용 손님)`, () => amanoApi.search(day, no)); };
+      go(0);
+      renderSheet();
+    },
+    epDisc(btn) {
+      const b = findB(sheet.id), c = park.state && park.state.rows.find((x) => x.id === btn.dataset.id);
+      if (!b || !c || !park.q) return;
+      const hd = chainOf(partyOpen(b)[0] || b)[0] || b, p = parkPlan(c.at, true);
+      hd.parks = (hd.parks || []).filter((r) => r.id !== c.id).concat([{ id: c.id, no: c.no, type: p.type, label: p.label, at: hm(now) }]);
+      if (!park.jobs.some((j) => j.id === c.id && j.type === p.type && !j.why)) park.jobs.push({ day: park.q.day, no: park.q.no, id: c.id, carNo: c.no, type: p.type, at: hm(now) });
+      saveJobs(); saveState();
+      sheet.epq = "";
+      park.err = false; park.msg = `${c.no} ${p.type}(${p.label}) → 뒤에서 등록 중 · 일행 차가 더 있으면 또 찾아요`;
+      toast(`${c.no} ${p.label} 등록 — 뒤에서 아마노에 넣어요`);
+      renderCars(); renderSheet();
+      parkFlush();
+    },
     car(btn) {
       park.sel = btn.dataset.id;
       const c = park.state.rows.find((x) => x.id === park.sel);
@@ -7608,6 +7678,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   });
   document.addEventListener("keydown", (e) => {
     // 메모장: Enter = 추가 · 남기기 (한글 조합 중 Enter 는 빼고)
+    if (e.key === "Enter" && e.target && e.target.id === "ep-q") { e.preventDefault(); acts.epFind(); return; } // 연속이용 손님 주차 검색 (11/30)
     if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && sheet.mode === "memo") {
       const t = e.target;
       if (t.id === "memo-new") { e.preventDefault(); acts.memoAdd(); return; }
@@ -7671,6 +7742,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (t.id === "w-svcname") { sheet.svcName = t.value; updateWalkButtons(); } // 서비스 키 쓰는 사람
     if (t.id === "w-manname") { sheet.manName = t.value; updateWalkButtons(); } // 예약 없는 손님 이름 (11/28)
     if (t.id === "w-mannote") sheet.manNote = t.value;
+    if (t.id === "ep-q") sheet.epq = digits(t.value).slice(0, 8); // 연속이용 손님 주차 차량번호 (11/30)
     if (sheet.mode === "man" && /^man-/.test(t.id || "")) (sheet.mf || (sheet.mf = {}))[t.id] = t.value; // 예약 없는 손님 등록 창 — 다시 그려도 쓰던 값 그대로
     if (t.id === "e-mid") midSet(t.value); // 네이버 손님 전화번호 가운데 4자리 (11/26)
     const m = /^p(f|t)-(\d+)$/.exec(t.id);
@@ -7760,7 +7832,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       renderAll();
     }, evLine: (r, from) => { evAdd(r, from || EV.from); renderAll(); }, sigKey, naverApply: (day, r, only) => { applyNaver(day, r, only); renderAll(); }, naverMask: () => naverMask, naverRaw: (day) => JSON.parse(JSON.stringify(naverRaw[day] || [])), cdb: () => JSON.parse(JSON.stringify(CDB)), cdbOf: (id) => cdbOf((bookings[TODAY] || []).find((b) => b.id === id)), cdbVisit: (q) => { const id = cdbVisit(q); cdbSave(); renderAll(); return id; }, cdbFind: (q) => cdbFind(q), cdbSearch: (q) => cdbSearch(q).map(([id]) => id), nmMask: (n) => nmMask(n), // 장부 한 줄 그대로 (예전 모양 줄 시험) · 손님 견주는 열쇠 (11/26)
     evSub: (name) => evSub(bookings[TODAY].filter((x) => x.name === name).pop()), EV,
-    man: { list: () => JSON.parse(JSON.stringify(MAN)), add: (q) => manAdd(q), rows: (d) => entryRows(d || TODAY).map((r) => ({ name: r.name, qty: r.qty, man: !!r.man })), cards: (d) => (bookings[d || TODAY] || []).filter((b) => b.manual).map((b) => ({ id: b.id, no: b.no, name: b.name, slot: b.slot, qty: b.qty, status: b.status, keys: b.keys.slice(), day: b.day })) } }; // 예약 없는 손님 (11/28)
+    man: { list: () => JSON.parse(JSON.stringify(MAN)), add: (q) => manAdd(q), rows: (d) => entryRows(d || TODAY).map((r) => ({ name: r.name, qty: r.qty, man: !!r.man })), cards: (d) => (bookings[d || TODAY] || []).filter((b) => b.manual).map((b) => ({ id: b.id, no: b.no, name: b.name, slot: b.slot, qty: b.qty, status: b.status, keys: b.keys.slice(), day: b.day })) }, parkPlan, parkDay }; // 예약 없는 손님 (11/28) · 주차 기준 (11/30)
 
   // ── 반납안내 커튼 ─────────────────────────────────
   (function curtain() {
