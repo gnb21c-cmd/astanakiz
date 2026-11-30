@@ -1440,6 +1440,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   let stateReady = !APP; // 저장본을 읽기 전에는 저장하지 않음
   let qtyPicks = {}; // 부분취소 (사장님 11/11): 누구 것인지 모를 때 근무자가 고른 실제 장수 { 예약번호: 장수 } — 오늘 저장 파일(pq)
   let rentals = []; // 대관 (사장님 11/10): 오늘 적은 단체 이름 · 입금일 [{ id, name, paidOn, at }] — 오늘 저장 파일(r) · 보고 앱 '키즈대관'
+  /* 한글 조합 중(입력기 · 초 · 중 · 종성을 모으는 중)에는 창을 다시 그리지 않음 (사장님 11/30 — 찾기 칸에 '이예은'이 'ㅇㅣㅇㅖㅇㅡㄴ'으로)
+     창을 다시 그리면 입력 칸이 새로 생겨 조합이 끊기고 낱자로 남음 → 뒤에서 도는 다시 그리기(두 PC 연결 · 수량 조절 등)는 조합이 끝난 뒤에 */
+  let imeOn = false, imeLater = false, imeMode = null;
+  document.addEventListener("compositionstart", () => { imeOn = true; imeMode = sheet.mode; }, true);
+  document.addEventListener("compositionend", () => { imeOn = false; if (imeLater) { imeLater = false; setTimeout(() => { if (imeOn) imeLater = true; else renderSheet(); }, 0); } }, true);
   let MAN = []; // 예약 없는 손님 등록 (사장님 11/28 — 아래 '예약 없는 손님') [{ id, day, slot, name, phone, qty, note, at, past }]
   let pendingSaved = []; // 예전 형식(예약번호만 있는) 저장본 — 네이버에서 그 예약을 불러오면 합침
   /* 열쇠 기록: 그 손님이 받은 열쇠 번호는 반납해도 남김(keysTaken) — 다음날 아침 없는 열쇠를 마지막에 누가 썼는지 찾아 연락 (사장님 10/8)
@@ -2663,6 +2668,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function evScroll(id) { const pp = $(id), f = pp && pp.querySelector(".evl"); if (f) pp.scrollTop = Math.max(0, f.offsetTop - pp.offsetTop - 70); }
   /** 창을 다시 그려도 쓰던 칸(글 · 커서 위치)은 그대로 — 뒤에서 도는 일(수량 자동조절 등)이 다시 그려도 입력이 끊기지 않게 (10/15) */
   function renderSheet() {
+    { const a0 = document.activeElement; if (imeOn && sheet.mode && sheet.mode === imeMode && a0 && $("sheet").contains(a0) && /^(INPUT|TEXTAREA)$/.test(a0.tagName)) { imeLater = true; return; } } // 한글 조합 중 → 끝난 뒤에 (11/30)
     const a = document.activeElement, id = a && a.id && $("sheet").contains(a) ? a.id : "";
     const pos = id && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
     const keep = ["setbody", "memo-body", "manual-body"].map((k) => [k, $(k) ? $(k).scrollTop : 0]); // 다시 그려도 내려 보던 자리 그대로
@@ -3215,6 +3221,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     return { html, after: () => { tplFit(); evScroll("tpl-paper"); const r = document.querySelector("#sheet .tplrow.on"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" }); } };
   }
   /** 운영 설정 한 쪽 (왼쪽 메뉴에서 고른 것) → { html, after(그린 뒤 할 일) } */
+  /** 찾기 칸을 칠 때: 칸은 그대로 두고 바로 아래 목록만 새로 (창 전체를 다시 그리면 칸이 새로 생겨 한글 조합이 끊김 — 사장님 11/30 'ㅇㅣㅇㅖㅇㅡㄴ') */
+  function setListOnly(id) {
+    const inp = $(id), pg = setPage(sheet.tab);
+    const x = document.createElement("div");
+    x.innerHTML = (pg && pg.html) || "";
+    const nIn = x.querySelector("#" + id), ol = inp && inp.parentElement.querySelector(".bclist"), nl = nIn && nIn.parentElement.querySelector(".bclist");
+    if (ol && nl) ol.replaceWith(nl); else renderSheet();
+  }
   function setPage(tab) {
       if (tab === "sync") return syncPage(); // 두 PC 연결 (11/06)
       if (tab === "announce") return annPage(); // 안내 방송 (11/07)
@@ -7555,8 +7569,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (t.id === "rent-name") sheet.rn = t.value; // 대관: 쓰던 글은 다시 그려도 남게
     if (t.id === "rent-paid") sheet.rp = t.value;
     if (t.id === "wev-name") { WEV.name = t.value.trim().slice(0, 10); wevSave(); $("wev-preview").textContent = `[${wevLabel()}]`;  }
-    if (t.id === "bc-q") { sheet.bcq = t.value; renderSheet(); } // BC 손님 찾기 (사장님 10/26)
-    if (t.id === "db-q") { sheet.dbq = t.value; renderSheet(); const i = $("db-q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } // 고객 데이터베이스 찾기 (11/26)
+    if (t.id === "bc-q") { sheet.bcq = t.value; setListOnly("bc-q"); } // BC 손님 찾기 (사장님 10/26)
+    if (t.id === "db-q") { sheet.dbq = t.value; setListOnly("db-q"); } // 고객 데이터베이스 찾기 (11/26)
     if (t.id === "memo-admin") { MEMO.admin = t.value.trim().slice(0, 12) || "관리자"; memoSaveSoon(); }
     if (t.id === "memo-q") { sheet.q = t.value; $("memo-body").innerHTML = memoBodyHtml(); }
     if (t.classList.contains("staffname")) { const s = MEMO.staff[Number(t.dataset.i)]; if (s) { s.name = t.value.trim().slice(0, 12); memoSaveSoon(); } }
