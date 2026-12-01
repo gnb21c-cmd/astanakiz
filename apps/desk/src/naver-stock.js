@@ -430,19 +430,21 @@ class NaverStock {
     }
     return this.fail("stock-month", `${month.replace("-", ".")} 회차가 안 보임 — 네이버에 그 달 회차를 등록했는지 확인 (등록 전이면 먼저 + 회차 · 등록했으면 네이버가 느린 것)`);
   }
-  /** 그 날짜를 회차마다 재고 qty 개로 — 확인하지 않고 바로 진행 (이미 넣은 날도) → { ok, done | dry | why }
-      dry = 바꾸지 않고 '모든 회차' 확인 창(그 날짜)까지 가 보고 [취소] */
   /** 이름을 바꾼 상품 (사장님 12/01 — '평일 무제한 / 휴일 1시간 50분 입장권' → '주간 1시간 50분 입장권'): names 를 차례로 —
-      앞 이름이 네이버에 없으면(목록에 안 보임 · 못 찾음 · 그 이름 화면이 안 열림) 다음 이름으로 · 다른 까닭의 실패는 그대로 · 연 이름은 used */
+      앞 이름이 네이버에 없으면(목록에 안 보임 · 못 찾음 · 그 이름 화면이 안 열림) 다음 이름으로 · 다른 까닭의 실패는 그대로 · 연 이름은 used
+      모두 안 되면: 목록에는 있었는데 화면이 안 열린 이름의 까닭을 남김 (뒤 이름의 '안 보임'이 앞 이름의 진짜 까닭을 가리지 않게) */
   async setDayAny({ names, day, qty = 10, dry = false }) {
-    let r = { ok: false, why: "상품 이름이 없음" };
+    let r = { ok: false, why: "상품 이름이 없음" }, slow = null;
     for (const product of names || []) {
       r = await this.setDay({ product, day, qty, dry });
       if (r.ok) return Object.assign(r, { used: product });
       if (!STOCK_NOT_FOUND.test(String(r.why || ""))) return r;
+      if (!slow && /설정 화면이 안 열림/.test(String(r.why || ""))) slow = r;
     }
-    return r;
+    return slow || r;
   }
+  /** 그 날짜를 회차마다 재고 qty 개로 — 확인하지 않고 바로 진행 (이미 넣은 날도) → { ok, done | dry | why }
+      dry = 바꾸지 않고 '모든 회차' 확인 창(그 날짜)까지 가 보고 [취소] */
   async setDay({ product, day, qty = 10, dry = false }) {
     const month = day.slice(0, 7), d = +day.slice(8), dot = day.replace(/-/g, ".");
     // 날짜 글을 숫자로 견줌: 날짜 칸 "2026.12.1" · 확인 창 "12.1(화)" — 앞 0 이 없음 (사장님 11/3: "2026.12.01" 글자로 견줘 12/1 부터 멈췄음)

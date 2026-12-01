@@ -363,3 +363,22 @@ test("이름을 바꾼 상품 (사장님 12/01): 설정의 예전 이름은 새 
   const pl = stockDays({ today: "2026-12-02", ahead: 30, last: stockLastOpened(NEW, { [P0]: "2026-12-31" }) });
   assert.deepStrictEqual(pl.plan, ["2027-01-01"], "업데이트 다음 날: 예전 이름으로 연 12/31 뒤 1/1 하나만");
 });
+
+test("이름을 차례로 찾다 모두 안 되면: 목록에는 있었는데 화면이 안 열린 이름의 까닭을 남김 · 다른 까닭은 바로 그대로", async () => {
+  const NEW = "주간 1시간 50분 입장권";
+  const run = async (whys, names = [NEW, P0]) => {
+    const st = new NaverStock(async () => ({}), {}), tried = [];
+    st.setDay = async ({ product }) => { tried.push(product); const why = whys[product]; return why ? { ok: false, why } : { ok: true, done: true }; };
+    return { r: await st.setDayAny({ names, day: "2026-11-19", qty: 10 }), tried };
+  };
+  let { r, tried } = await run({ [NEW]: `'${NEW}' 설정 화면이 안 열림`, [P0]: `예약상품에서 '${P0}'이 안 보임` });
+  assert.deepStrictEqual([r.ok, r.why, tried], [false, `'${NEW}' 설정 화면이 안 열림`, [NEW, P0]]);
+  ({ r, tried } = await run({ [NEW]: `예약상품에서 '${NEW}'이 안 보임`, [P0]: `예약상품에서 '${P0}'이 안 보임` }));
+  assert.deepStrictEqual([r.why, tried], [`예약상품에서 '${P0}'이 안 보임`, [NEW, P0]]);
+  ({ r, tried } = await run({ [NEW]: "네이버 로그인이 필요함" }));
+  assert.deepStrictEqual([r.why, tried], ["네이버 로그인이 필요함", [NEW]], "로그인 · 저장 거절 같은 까닭은 다음 이름으로 안 넘어감");
+  ({ r, tried } = await run({ [NEW]: `예약상품에서 '${NEW}'이 안 보임` }));
+  assert.deepStrictEqual([r.ok, r.used, tried], [true, P0, [NEW, P0]]);
+  ({ r } = await run({}, []));
+  assert.deepStrictEqual([r.ok, r.why], [false, "상품 이름이 없음"]);
+});
