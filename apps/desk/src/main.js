@@ -1461,19 +1461,20 @@ ipcMain.handle("memo:set", (_e, d) => {
 //   하루 네 번 기회: 10:30 → 실패하면 12:00 → 16:00 → 20:20 (어느 때든 성공하면 그날 남은 것은 안 함 · 그날 안에 끝내는 것이 목표)
 //   - 1.54: 큰 달력을 읽지 않고 바로 [재고수정] (이미 넣은 날도 10개로) · 꺼져서 못 연 날은 이 PC 가 마지막으로 연 날(stockOpened) 뒤부터 이어서 (7일까지)
 //   - 설정 settings.stockAuto { on(설치하면 켜짐), qty, ahead, products, skip } · 상품 번호 stockItems { 이름: 번호 } (1.53~ 목록에서 찾아 남김) · 마지막으로 연 날 stockOpened { 이름: 날짜 } (1.54~) (데스크 운영 설정) · 결과 stockLast · 성공한 날 stockDoneDay · 그날 써 본 때 stockTried
-const { NaverStock, stockDays, stockDue, shiftDay: stockShift } = require("./naver-stock");
-const STOCK_PRODUCTS = ["평일 무제한 / 휴일 1시간 50분 입장권", "야간자유 입장권"];
+const { NaverStock, stockDays, stockDue, shiftDay: stockShift, STOCK_PRODUCTS, STOCK_ALIASES, STOCK_NOT_FOUND, stockCanon, stockNames, stockLastOpened } = require("./naver-stock");
+// 이름을 바꾼 상품 (사장님 12/01 — '평일 무제한 / 휴일 1시간 50분 입장권' → '주간 1시간 50분 입장권'): naver-stock.js STOCK_ALIASES
+//   지난번에 연 이름 → 새 이름 → 예전 이름 차례로 찾아 보이는 이름으로 엶 · 마지막으로 연 날(stockOpened)은 새 이름으로 이어받음 · 지난번에 연 이름은 settings.stockUse { 새 이름: 연 이름 }
 const STOCK_TIMES = [[10, 30], [12, 0], [16, 0], [20, 20]];
 const stockCfg = () => {
   const c = Object.assign({ on: true, qty: 10, ahead: 30, products: STOCK_PRODUCTS, skip: [] }, settings.stockAuto || {}); // 설치하면 켜짐 (사장님 10/20)
   c.qty = Math.max(1, Math.min(99, Math.round(Number(c.qty)) || 10));
   c.ahead = Math.max(1, Math.min(90, Math.round(Number(c.ahead)) || 30));
-  c.products = (Array.isArray(c.products) && c.products.length ? c.products : STOCK_PRODUCTS).map(String).filter(Boolean).slice(0, 5);
+  c.products = [...new Set((Array.isArray(c.products) && c.products.length ? c.products : STOCK_PRODUCTS).map(String).filter(Boolean).map(stockCanon))].slice(0, 5); // 예전 이름으로 저장돼 있어도 새 이름으로
   c.skip = (Array.isArray(c.skip) ? c.skip : []).filter(isDayKey);
   return c;
 };
 let stockJob = null;
-const stockView = () => ({ ok: true, job: stockJob, last: settings.stockLast || null, doneDay: settings.stockDoneDay || "", tried: settings.stockTried || null, cfg: stockCfg(), times: STOCK_TIMES.map(([h, m]) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`) });
+const stockView = () => ({ ok: true, job: stockJob, last: settings.stockLast || null, doneDay: settings.stockDoneDay || "", tried: settings.stockTried || null, cfg: stockCfg(), alias: STOCK_ALIASES, use: settings.stockUse || {}, times: STOCK_TIMES.map(([h, m]) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`) });
 function stockRun(opts) {
   if (stockJob && stockJob.running) return stockView();
   if (!naverWin || naverWin.isDestroyed() || !naver) return { ok: false, why: "네이버 창이 아직 열리지 않음" };
@@ -1494,11 +1495,13 @@ function stockRun(opts) {
       await serial("naver", () => timed((async () => {
         // 사장님 10/20: 큰 달력을 읽어 확인하지 않고 바로 — 오늘 + 30일 (이 PC 가 마지막으로 연 날 뒤부터 이어서) 을 [재고수정]으로 10개
         for (const p of me.products) {
-          const pl = stockDays({ today, ahead: c.ahead, last: (settings.stockOpened || {})[p.name] || "", skip: c.skip });
+          const pl = stockDays({ today, ahead: c.ahead, last: stockLastOpened(p.name, settings.stockOpened || {}), skip: c.skip }); // 예전 이름으로 연 날도 이어받음
           Object.assign(p, { plan: pl.plan, missed: pl.missed, skipped: pl.skipped });
           for (const day of pl.plan) {
-            const r = await st.setDay({ product: p.name, day, qty: c.qty, dry });
-            if (!r.ok) { p.failed.push(day); p.why = r.why || "알 수 없음"; break; }
+            const names = stockNames(p.name, settings.stockUse || {});
+            const r = await st.setDayAny({ names, day, qty: c.qty, dry });
+            if (r.ok && r.used) { p.used = r.used; if ((settings.stockUse || {})[p.name] !== r.used) { settings.stockUse = { ...(settings.stockUse || {}), [p.name]: r.used }; saveSettings(); } }
+            if (!r.ok) { p.failed.push(day); p.why = r.why || "알 수 없음"; if (names.length > 1 && STOCK_NOT_FOUND.test(p.why)) p.why += ` (찾아본 이름: ${names.join(" · ")})`; break; }
             if (dry) { p.checked.push(day); continue; }
             p.done.push(day);
             settings.stockOpened = { ...(settings.stockOpened || {}), [p.name]: day };

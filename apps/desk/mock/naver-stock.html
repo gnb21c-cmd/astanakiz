@@ -65,8 +65,11 @@
   // &reject=1: [저장]을 누르면 네이버가 거절하는 경고 창 (재고 안 바뀜)
   const REJECT = P.get("reject") === "1" || localStorage.getItem("mockStockReject") === "1";
   if (P.get("reject") === "1") localStorage.setItem("mockStockReject", "1");
+  // &rename=1: 사장님 12/01 — 네이버에서 낮 상품 이름을 '주간 1시간 50분 입장권'으로 바꾼 뒤 (재고 자동 오픈이 새 이름으로 찾는지)
+  const RENAMED = P.get("rename") === "1" || localStorage.getItem("mockStockRename") === "1";
+  if (P.get("rename") === "1") localStorage.setItem("mockStockRename", "1");
   const PRODUCTS = [
-    { name: "평일 무제한 / 휴일 1시간 50분 입장권", times: ["10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"] },
+    { name: RENAMED ? "주간 1시간 50분 입장권" : "평일 무제한 / 휴일 1시간 50분 입장권", times: ["10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30"] },
     { name: "야간자유 입장권", times: ["18:00", "18:30", "19:00", "19:30"] },
     { name: "[평일] 단체 10시~13시 대관", times: ["10:00"] },
     { name: "열쇠분실[미반납]결제", times: ["10:00"] },

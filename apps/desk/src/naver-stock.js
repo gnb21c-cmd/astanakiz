@@ -263,6 +263,18 @@ const DOW = ["일", "월", "화", "수", "목", "금", "토"];
 /** 어느 날을 열지 (상품 하나) — 확인하지 않고 바로 진행 (사장님 10/20 · 이미 넣은 날도 10개로)
     - 오늘 + ahead 하루 · 이 PC 가 마지막으로 연 날(last)이 있으면 그 다음 날부터 이어서 (POS 를 꺼서 못 연 날)
     - 한 번에 max 일까지 (더 오래 비었으면 앞쪽은 missed — 사람이 확인) · 지난 날은 안 함 · 건너뛸 날(skip) 빼고 */
+/** 그 이름의 상품이 네이버에 없을 때의 실패 글 (setDayAny 가 다음 이름으로 넘어가는 까닭) */
+const STOCK_NOT_FOUND = /이 안 보임|상품을 못 찾음|설정 화면이 안 열림/;
+/* 네이버에서 이름을 바꾼 상품 (사장님 12/01 — '평일 무제한 / 휴일 1시간 50분 입장권' → '주간 1시간 50분 입장권'): 새 이름 → 예전 이름들
+   재고 자동 오픈은 상품을 이름 전체로 찾으므로 네이버에서 언제 바꿔도 끊기지 않게: 지난번에 연 이름 → 새 이름 → 예전 이름 차례로 (보이는 이름으로 엶) */
+const STOCK_PRODUCTS = ["주간 1시간 50분 입장권", "야간자유 입장권"];
+const STOCK_ALIASES = { "주간 1시간 50분 입장권": ["평일 무제한 / 휴일 1시간 50분 입장권"] };
+/** 설정에 예전 이름으로 남아 있어도 새 이름으로 */
+const stockCanon = (n) => Object.keys(STOCK_ALIASES).find((k) => STOCK_ALIASES[k].includes(n)) || n;
+/** 찾아볼 이름 차례: 지난번에 연 이름(use { 새 이름: 연 이름 }) → 새 이름 → 예전 이름 */
+const stockNames = (name, use = {}) => [...new Set([use[name], name, ...(STOCK_ALIASES[name] || [])].filter(Boolean))];
+/** 이 PC 가 마지막으로 연 날 (opened { 이름: 날짜 }) — 예전 이름으로 연 날도 이어받음 */
+const stockLastOpened = (name, opened = {}) => [name, ...(STOCK_ALIASES[name] || [])].map((n) => opened[n] || "").sort().pop() || "";
 function stockDays({ today, ahead = 30, last = "", skip = [], max = 7 }) {
   const D = shiftDay(today, ahead);
   if (last && last >= D) return { target: D, plan: [], missed: [], skipped: [] };
@@ -420,6 +432,17 @@ class NaverStock {
   }
   /** 그 날짜를 회차마다 재고 qty 개로 — 확인하지 않고 바로 진행 (이미 넣은 날도) → { ok, done | dry | why }
       dry = 바꾸지 않고 '모든 회차' 확인 창(그 날짜)까지 가 보고 [취소] */
+  /** 이름을 바꾼 상품 (사장님 12/01 — '평일 무제한 / 휴일 1시간 50분 입장권' → '주간 1시간 50분 입장권'): names 를 차례로 —
+      앞 이름이 네이버에 없으면(목록에 안 보임 · 못 찾음 · 그 이름 화면이 안 열림) 다음 이름으로 · 다른 까닭의 실패는 그대로 · 연 이름은 used */
+  async setDayAny({ names, day, qty = 10, dry = false }) {
+    let r = { ok: false, why: "상품 이름이 없음" };
+    for (const product of names || []) {
+      r = await this.setDay({ product, day, qty, dry });
+      if (r.ok) return Object.assign(r, { used: product });
+      if (!STOCK_NOT_FOUND.test(String(r.why || ""))) return r;
+    }
+    return r;
+  }
   async setDay({ product, day, qty = 10, dry = false }) {
     const month = day.slice(0, 7), d = +day.slice(8), dot = day.replace(/-/g, ".");
     // 날짜 글을 숫자로 견줌: 날짜 칸 "2026.12.1" · 확인 창 "12.1(화)" — 앞 0 이 없음 (사장님 11/3: "2026.12.01" 글자로 견줘 12/1 부터 멈췄음)
@@ -508,4 +531,4 @@ class NaverStock {
   }
 }
 
-module.exports = { NaverStock, NAVER_STOCK_SOURCE, installNaverStockDriver, stockDays, stockDue, shiftDay, DOW };
+module.exports = { NaverStock, NAVER_STOCK_SOURCE, installNaverStockDriver, stockDays, stockDue, shiftDay, DOW, STOCK_PRODUCTS, STOCK_ALIASES, STOCK_NOT_FOUND, stockCanon, stockNames, stockLastOpened };

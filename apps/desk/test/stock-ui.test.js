@@ -73,6 +73,16 @@ test("재고 자동 오픈(앱): 켜기 · 확인만 · 지금 한 번(묻고) �
     assert.match(t, /오늘 끝남 \(→ 11\/19\)/);
     assert.match(t, /마지막 12:00 자동 성공 \(평일 무제한 11\/19 · 야간자유 11\/19\)/);
     assert.doesNotMatch(t, /다음 \d/);
+    // 이름을 바꾼 상품 (사장님 12/01): 기준에 새 이름 · 예전 이름도 찾는다는 것 · 지난번에 연 이름 (앱이 알려 줌)
+    const NEW = "주간 1시간 50분 입장권", alias = { [NEW]: [P0] };
+    const aliasText = async (use) => {
+      await page.evaluate(([NEW, P1, alias, use]) => { const v = window.__stView({}); const w = window.__stView({ cfg: Object.assign({}, v.cfg, { products: [NEW, P1] }), alias, use, job: null }); window.__stDone(JSON.parse(JSON.stringify(w))); window.__deskTest.renderSheet(); }, [NEW, P1, alias, use]);
+      return (await page.textContent("#setbody")).replace(/\s+/g, " ");
+    };
+    let a = await aliasText({ [NEW]: P0 });
+    assert.match(a, /대상 상품\s*주간 1시간 50분 입장권 야간자유 입장권\s*주간 1시간 50분 입장권: 네이버에서 아직 예전 이름 '평일 무제한 \/ 휴일 1시간 50분 입장권'이어도 찾아 열어요 · 지난번엔 예전 이름으로 열었어요/);
+    a = await aliasText({ [NEW]: NEW });
+    assert.match(a, /지난번엔 새 이름으로 열었어요/);
     const box = await page.evaluate(() => document.getElementById("sheet").getBoundingClientRect().bottom);
     assert.ok(box <= 768, "설정 창 안 " + box);
     assert.deepStrictEqual(errs, []);

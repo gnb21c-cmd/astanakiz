@@ -9,7 +9,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const path = require("path");
-const { NaverStock, stockDays, stockDue } = require("../src/naver-stock");
+const { NaverStock, stockDays, stockDue, STOCK_PRODUCTS, stockCanon, stockNames, stockLastOpened } = require("../src/naver-stock");
 
 let chromium;
 try {
@@ -309,4 +309,57 @@ test("주소 이동은 새 화면이 뜰 때까지 기다림 (10/27: 이동이 �
   } finally {
     await browser.close();
   }
+});
+
+test("상품 이름을 바꿔도 (사장님 12/01 — '평일 무제한 / 휴일 1시간 50분 입장권' → '주간 1시간 50분 입장권'): 차례로 찾아 보이는 이름으로 엶 · 바꾸기 전 · 바꾼 뒤(아는 번호가 예전 이름이어도) · 다른 실패는 다음 이름으로 안 넘어감", async () => {
+  const NEW = "주간 1시간 50분 입장권";
+  const browser = await launch();
+  try {
+    // 네이버에서 아직 안 바꿈: 새 이름은 없음 → 예전 이름으로
+    let { st, saves } = await setup(browser, "", { slow: 0.15 });
+    let r = await st.setDayAny({ names: [NEW, P0], day: "2026-11-19", qty: 10 });
+    assert.ok(r.ok && r.done, r.why);
+    assert.strictEqual(r.used, P0, "예전 이름으로 엶");
+    assert.deepStrictEqual((await saves()).map((x) => x.id), [0]);
+    // 네이버에서 바꾼 뒤: 지난번 연 이름(예전) · 그 번호를 알고 있어도 → 새 이름으로
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await ctx.newPage();
+    await page.goto(MOCK + "?view=items&today=2026-10-20&rename=1");
+    const m = mkStock(page, { slow: 0.15, ids: { [P0]: "0" } });
+    r = await m.st.setDayAny({ names: [P0, NEW], day: "2026-11-20", qty: 10 });
+    assert.ok(r.ok && r.done, r.why);
+    assert.strictEqual(r.used, NEW, "새 이름으로 엶");
+    assert.deepStrictEqual(m.learned, { [NEW]: "0" }, "새 이름의 상품 번호를 남김");
+    assert.deepStrictEqual((await page.evaluate(() => JSON.parse(localStorage.getItem("mockStockSaves") || "[]"))).map((x) => [x.id, x.from]), [[0, "2026-11-20"]]);
+    // 두 이름 모두 없으면 그 까닭 그대로
+    r = await m.st.setDayAny({ names: ["없는 상품"], day: "2026-11-21", qty: 10 });
+    assert.ok(!r.ok && /없는 상품/.test(r.why), r.why);
+    // 다른 까닭(네이버가 저장을 거절)은 다음 이름으로 안 넘어감
+    ({ st, saves } = await setup(browser, "&reject=1", { slow: 0.15 }));
+    r = await st.setDayAny({ names: [P0, NEW], day: "2026-11-19", qty: 10 });
+    assert.ok(!r.ok && !r.used, "실패");
+    assert.doesNotMatch(r.why, /안 보임|못 찾음/, r.why);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("이름을 바꾼 상품 (사장님 12/01): 설정의 예전 이름은 새 이름으로 · 찾아볼 차례(지난번에 연 이름 먼저) · 마지막으로 연 날은 예전 이름으로 연 날도 이어받음", () => {
+  const NEW = "주간 1시간 50분 입장권";
+  assert.deepStrictEqual(STOCK_PRODUCTS, [NEW, P1]);
+  assert.deepStrictEqual([P0, NEW, P1, "다른 상품"].map(stockCanon), [NEW, NEW, P1, "다른 상품"]);
+  // 업데이트 바로 뒤 (지난번 기록 없음): 새 이름 → 예전 이름
+  assert.deepStrictEqual(stockNames(NEW, {}), [NEW, P0]);
+  // 네이버에서 아직 안 바꿔 예전 이름으로 열었음 → 다음에도 예전 이름 먼저 (날마다 새 이름부터 헛걸음하지 않게)
+  assert.deepStrictEqual(stockNames(NEW, { [NEW]: P0 }), [P0, NEW]);
+  // 바꾼 뒤 새 이름으로 열었음 → 새 이름 먼저
+  assert.deepStrictEqual(stockNames(NEW, { [NEW]: NEW }), [NEW, P0]);
+  assert.deepStrictEqual(stockNames(P1, {}), [P1]);
+  // 업데이트 전에는 예전 이름으로 남김 → 새 이름이 이어받음 (같은 날을 다시 열지 않음 · 빈 날도 안 생김)
+  assert.strictEqual(stockLastOpened(NEW, { [P0]: "2026-12-31", [P1]: "2026-12-31" }), "2026-12-31");
+  assert.strictEqual(stockLastOpened(NEW, { [P0]: "2026-12-31", [NEW]: "2027-01-02" }), "2027-01-02");
+  assert.strictEqual(stockLastOpened(NEW, {}), "");
+  assert.strictEqual(stockLastOpened(P1, { [P0]: "2026-12-31" }), "");
+  const pl = stockDays({ today: "2026-12-02", ahead: 30, last: stockLastOpened(NEW, { [P0]: "2026-12-31" }) });
+  assert.deepStrictEqual(pl.plan, ["2027-01-01"], "업데이트 다음 날: 예전 이름으로 연 12/31 뒤 1/1 하나만");
 });

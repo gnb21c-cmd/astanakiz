@@ -3067,12 +3067,20 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (k === "cust") { if (!custList) { custLoad(); return ""; } const n = custList.filter((x) => x.bc).length; return n ? `BC ${n}명` : "BC · 마일리지 SKIP"; }
     return "";
   }
+  /** 이름을 바꾼 상품 (사장님 12/01 — 예전 '평일 무제한 / 휴일 1시간 50분 입장권'): 예전 이름도 찾는다는 것 · 지난번에 네이버에서 어느 이름으로 열었는지 */
+  function stAliasHelp(products) {
+    const al = (ST.view && ST.view.alias) || { "주간 1시간 50분 입장권": ["평일 무제한 / 휴일 1시간 50분 입장권"] }, use = (ST.view && ST.view.use) || {};
+    return products.filter((x) => (al[x] || []).length).map((x) => {
+      const u = use[x], old = al[x].map((o) => `'${esc(o)}'`).join(" · ");
+      return `<div class="help" id="st-alias">${esc(x)}: 네이버에서 아직 예전 이름 ${old}이어도 찾아 열어요${u ? ` · 지난번엔 <b>${u === x ? "새 이름" : "예전 이름"}</b>으로 열었어요` : ""}</div>`;
+    }).join("");
+  }
   /** 네이버 설정 맨 위 '기준' — 재고 자동 오픈 · 판매 수량 자동조절이 같이 보는 것 (사장님 10/21 통합) */
   function naverBase() {
-    const c = (ST.view && ST.view.cfg) || { qty: 10, ahead: 30, products: ["평일 무제한 / 휴일 1시간 50분 입장권", "야간자유 입장권"] };
+    const c = (ST.view && ST.view.cfg) || { qty: 10, ahead: 30, products: ["주간 1시간 50분 입장권", "야간자유 입장권"] }; // 12/01 이름 바꿈 (예전 '평일 무제한 / 휴일 1시간 50분 입장권'도 찾음 · 앱 main.js)
     const dis = ST_APP() ? "" : "disabled";
     return `<div class="field setcard"><span class="label">기준 <span class="help">재고 자동 오픈 · 판매 수량 자동조절이 같이 봐요</span></span>
-      <div class="skv"><span class="help">대상 상품</span><span>${(c.products || []).map((x) => `<span class="chip">${esc(x)}</span>`).join(" ")}</span>
+      <div class="skv"><span class="help">대상 상품</span><span>${(c.products || []).map((x) => `<span class="chip">${esc(x)}</span>`).join(" ")}${stAliasHelp(c.products || [])}</span>
         <label class="help" for="st-qty">회차당 기본 재고</label><span><input id="st-qty" type="number" min="1" max="99" value="${c.qty}" class="cfg num" style="width:76px" ${dis}> 개</span>
         <label class="help" for="st-ahead">열어 둘 기간</label><span>오늘 + <input id="st-ahead" type="number" min="1" max="90" value="${c.ahead}" class="cfg num" style="width:76px" ${dis}> 일</span></div></div>`;
   }
@@ -5632,7 +5640,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
 
   // ── 네이버 재고 자동 오픈 (사장님 10/20) ─────────────────────
-  /* 매일 오늘 + 30일 날짜를 두 상품(평일 무제한 / 휴일 1시간 50분 · 야간자유) 모두 회차마다 재고 10개로 — 앱 본체(main.js stockTick · naver-stock.js)가
+  /* 매일 오늘 + 30일 날짜를 두 상품(주간 1시간 50분 — 12/01 이름 바꿈 · 예전 평일 무제한 / 휴일 1시간 50분 · 야간자유) 모두 회차마다 재고 10개로 — 앱 본체(main.js stockTick · naver-stock.js)가
      10:30 → 실패하면 12:00 → 16:00 → 20:20 에 (어느 때든 성공하면 그날 남은 것은 안 함). 1.54: 확인하지 않고 바로 [재고수정] (이미 넣은 날도 10개로)
      데스크는 운영 설정 → 네이버 설정 '매일 재고 열기'에서 켜기 · 끄기 · [확인만 해 보기](그 날짜 '모든 회차' 확인 창까지 가 보고 취소 · 바꾸지 않음) · [지금 한 번 열기] · 결과 */
   const ST = { view: null };

@@ -102,7 +102,7 @@ test("시계를 1.5초 안에 두 번 → 운영 설정 (버튼 없음) · 왼�
     // 네이버 설정 = 기준(대상 상품 · 재고 · 기간) + 매일 재고 열기 + 판매 수량 자동조절 + 입금대기 자동 취소
     await page.click("[data-t=naver]");
     const nv = (await page.textContent("#setbody")).replace(/\s+/g, " ");
-    assert.match(nv, /기준.*대상 상품.*평일 무제한.*야간자유.*회차당 기본 재고.*열어 둘 기간.*네이버 재고 자동 오픈.*매시 5 · 15 · 25 · 35 · 45 · 55분에 네이버 판매 수량 자동 조절.*입금대기 예약 자동 취소/);
+    assert.match(nv, /기준.*대상 상품.*주간 1시간 50분 입장권.*야간자유 입장권.*예전 이름 '평일 무제한 \/ 휴일 1시간 50분 입장권'이어도 찾아 열어요.*회차당 기본 재고.*열어 둘 기간.*네이버 재고 자동 오픈.*매시 5 · 15 · 25 · 35 · 45 · 55분에 네이버 판매 수량 자동 조절.*입금대기 예약 자동 취소/);
     // 예전 탭 이름 (rules · cap · event · link · survey) → 새 메뉴
     for (const [old, now, psub] of [["cap", "naver"], ["survey", "etc"], ["link", "api"], ["rules", "season"], ["event", "event", "event"]]) {
       await page.evaluate((o) => { window.__deskTest.sheet.tab = o; window.__deskTest.renderSheet(); }, old);
