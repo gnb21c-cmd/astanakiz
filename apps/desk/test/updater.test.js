@@ -162,3 +162,21 @@ test("받아 둔 뒤 다시 확인해도 띠가 안 사라짐 · 인터넷이 �
   assert.deepStrictEqual([r.ok, u2.status().state], [false, "ready"]);
   assert.match(r.why, /spawn EACCES/);
 });
+
+test("맨 위 [새 판 바로 적용] (사장님 12/01 — 준비가 다 되면 강제로): 톡톡 보내기 · 재고 오픈 중이어도 force 면 바로 바꿈 · 'forced' 로 기록 · 받아 둔 게 없으면 안 함", async () => {
+  const c = clock();
+  const au = fakeAu(() => "2.45.0");
+  const u = new DeskUpdater(au, { now: c.now, tm: c.tm, busy: () => "톡톡 보내는 중" });
+  const forced = [];
+  u.on("forced", (b) => forced.push(b));
+  assert.match(u.apply(true, true).why, /받아 둔 새 판이 없어요/, "받기 전엔 강제로도 안 됨");
+  u.start();
+  await c.go(UPDATE_TIMES.first);
+  assert.strictEqual(u.status().state, "ready");
+  assert.strictEqual(u.status().wait, "톡톡 보내는 중", "하는 일이 있어 기다리는 중");
+  assert.match(u.apply(true).why, /톡톡 보내는 중 — 끝난 뒤에/, "[지금 바꾸기](force 없이)는 예전처럼 까닭");
+  assert.deepStrictEqual(u.apply(true, true), { ok: true }, "force = 바로");
+  assert.strictEqual(u.status().state, "applying");
+  assert.deepStrictEqual(au.installs.length, 1, "데스크만 다시 켬 (quitAndInstall)");
+  assert.deepStrictEqual(forced, ["톡톡 보내는 중"]);
+});

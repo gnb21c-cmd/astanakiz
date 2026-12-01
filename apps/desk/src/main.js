@@ -713,6 +713,7 @@ function updStart() {
   deskUpd = new DeskUpdater(au, { busy, current: BUILD, times });
   deskUpd.on("state", (v) => { if (deskWin && !deskWin.isDestroyed()) deskWin.webContents.send("update:state", v); });
   deskUpd.on("apply", (v) => updLog(`새 판 ${v} 적용 시작`));
+  deskUpd.on("forced", (b) => updLog(`${b}이었지만 근무자가 [새 판 바로 적용]을 눌러 바로 바꿈`));
   au.on("error", (e) => updLog(`확인 못 함: ${(e && e.message) || e}`));
   if (BOOT.why) deskUpd.set({ note: BOOT.why });
   updLog(`새 판 확인 켬 (고친 내용만 · 설치 없음) · 지금 ver.${BUILD}${BOOT.root ? " (받아 둔 판)" : " (설치한 판)"} · 설치한 판 ver.${BOOT.bundled} · 껍데기 ${BOOT.shell}${BOOT.why ? ` · ${BOOT.why}` : ""}`);
@@ -746,7 +747,7 @@ function autoStart(pos) {
 }
 ipcMain.handle("update:status", () => (deskUpd ? deskUpd.status() : { state: "off", current: BUILD }));
 ipcMain.handle("update:check", () => (deskUpd ? deskUpd.check() : { state: "off", current: BUILD }));
-ipcMain.handle("update:apply", () => (deskUpd ? deskUpd.apply(true) : { ok: false, why: "업데이트가 꺼져 있어요 (설치한 앱에서만)" }));
+ipcMain.handle("update:apply", (_e, o) => (deskUpd ? deskUpd.apply(true, !!(o && o.force)) : { ok: false, why: "업데이트가 꺼져 있어요 (설치한 앱에서만)" })); // force = 맨 위 [새 판 바로 적용] (12/01)
 ipcMain.handle("update:later", () => (deskUpd ? deskUpd.later() : { state: "off" }));
 ipcMain.handle("talksend:stop", () => { if (talkJob && talkJob.running) talkJob.stopReq = true; return talkView(); });
 /* 네이버 화면 보기에서 스마트플레이스 [고객] 화면까지 들어간 뒤 누르면 그 주소를 톡톡 보내기 시작 화면으로

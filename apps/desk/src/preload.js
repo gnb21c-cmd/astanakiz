@@ -73,7 +73,7 @@ contextBridge.exposeInMainWorld("desk", {
   update: {
     status: () => ipcRenderer.invoke("update:status"),
     check: () => ipcRenderer.invoke("update:check"),
-    apply: () => ipcRenderer.invoke("update:apply"),
+    apply: (o) => ipcRenderer.invoke("update:apply", o || {}), // { force: true } = 맨 위 [새 판 바로 적용] (12/01)
     later: () => ipcRenderer.invoke("update:later"),
     onState: (cb) => ipcRenderer.on("update:state", (_e, v) => cb(v)),
   },

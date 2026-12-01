@@ -138,3 +138,17 @@ test("주차 (연속이용 손님): 고객카드 맨 아래에서 차를 찾아 
     await browser.close();
   }
 });
+
+test("주차등록 제목 옆 안내 (직원 제안 12/01): 공휴일 '공휴일! 주차 등록 하세요' · 토 · 일 '주말! 주차 등록 하세요'(빨강) · 평일 '평일 · 무료 출차 (등록 안 함)'(흐리게)", async () => {
+  const browser = await launch();
+  try {
+    for (const [day, text, off] of [["2026-10-05", "공휴일! 주차 등록 하세요", false], ["2026-12-05", "주말! 주차 등록 하세요", false], ["2026-12-01", "평일 · 무료 출차 (등록 안 함)", true]]) {
+      const page = await open(browser, day);
+      const r = await page.$eval("#parkday", (e) => ({ hidden: e.hidden, text: e.textContent, off: e.classList.contains("off") }));
+      assert.deepStrictEqual(r, { hidden: false, text, off }, day);
+      assert.deepStrictEqual(page.errs, []);
+    }
+  } finally {
+    await browser.close();
+  }
+});

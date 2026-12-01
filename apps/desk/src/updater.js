@@ -86,11 +86,13 @@ class DeskUpdater extends EventEmitter {
     this.applyTimer = this.tm.setTimeout(() => this.arm(), this.t.later);
     return this.status();
   }
-  /** 바꾸기 — manual = [지금 바꾸기] (하는 일이 있으면 안 함 · 까닭) · 1분이 다 되면 저절로 */
-  apply(manual) {
+  /** 바꾸기 — manual = [지금 바꾸기] (하는 일이 있으면 안 함 · 까닭) · 1분이 다 되면 저절로
+      force = 데스크 맨 위 [새 판 바로 적용] (사장님 12/01 — "준비가 다 되면 데스크에서 강제로 실행하는 버튼"): 하는 일이 있어도 바로 (근무자가 확인한 뒤) */
+  apply(manual, force) {
     if (this.s.state !== "ready") return { ok: false, why: "받아 둔 새 판이 없어요" };
     const b = this.busy();
-    if (b) {
+    if (b && force) this.emit("forced", b);
+    else if (b) {
       if (!manual) this.arm();
       return { ok: false, why: `${b} — 끝난 뒤에 바꿔요` };
     }
