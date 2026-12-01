@@ -666,27 +666,15 @@ function updLog(msg) {
     /* 기록 실패는 무시 */
   }
 }
+const { safeFetch } = require("./safe-fetch"); // net.fetch 대신 (12/01 — 200~599 밖 상태 번호에 본체 오류 창)
 /** 글 받기 (GitHub 이 옮겨 주는 주소도 따라감) · onPct = 받은 % */
 async function fetchText(url, onPct) {
-  const { net } = require("electron");
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), onPct ? 5 * 60e3 : 60e3);
   try {
-    const res = await net.fetch(url, { headers: { "Cache-Control": "no-cache" }, signal: ac.signal });
+    const res = await safeFetch(url, { headers: { "Cache-Control": "no-cache" }, signal: ac.signal, onData: onPct ? (got, total) => { if (total) onPct(Math.min(99, Math.floor((got * 100) / total))); } : null });
     if (!res.ok) throw new Error(`받지 못함 (${res.status}) ${url.replace(/^https?:\/\//, "").slice(0, 90)}`);
-    const total = Number(res.headers.get("content-length")) || 0;
-    if (!onPct || !res.body) return await res.text();
-    const reader = res.body.getReader();
-    const chunks = [];
-    let got = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(Buffer.from(value));
-      got += value.length;
-      if (total) onPct(Math.min(99, Math.floor((got * 100) / total)));
-    }
-    return Buffer.concat(chunks).toString("utf8");
+    return await res.text();
   } finally {
     clearTimeout(t);
   }
@@ -1175,10 +1163,9 @@ async function liveSend(json, at) {
   if (json.length >= 100000) return { ok: false, code: 0, why: "현황 글이 너무 길어요" };
   const body = JSON.stringify({ fields: { json: { stringValue: json }, at: { stringValue: String(at || "").slice(0, 39) } } });
   try {
-    const { net } = require("electron");
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 15000);
-    const r = await net.fetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/deskLive/now`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
+    const r = await safeFetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/deskLive/now`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
     clearTimeout(t);
     if (r.status === 200) return { ok: true, code: 200 };
     return { ok: false, code: r.status, why: r.status === 403 ? "열쇠나 모양이 틀림 (403) — 보고 시스템 규칙에 deskLive 가 있는지" : `응답 ${r.status}` };
@@ -1573,10 +1560,9 @@ async function boardPatch(doc, json, at, rule) {
   if (!key) return { ok: false, code: 0, why: "보고 열쇠 없음" };
   const body = JSON.stringify({ fields: { json: { stringValue: json }, at: { stringValue: String(at || "").slice(0, 39) } } });
   try {
-    const { net } = require("electron");
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 15000);
-    const r = await net.fetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/${doc}`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
+    const r = await safeFetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/${doc}`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
     clearTimeout(t);
     if (r.status === 200) return { ok: true, code: 200 };
     return { ok: false, code: r.status, why: r.status === 403 ? `열쇠나 모양이 틀림 (403) — 보고 시스템 규칙에 ${rule} 가 있는지` : `응답 ${r.status}` };
@@ -1638,10 +1624,9 @@ async function syncGetDoc(doc) {
   const key = surveyKey();
   if (!key) return { ok: false, code: 0, why: "보고 열쇠 없음 — 운영 설정 → 기타 → 보고 앱 '보고 열쇠'" };
   try {
-    const { net } = require("electron");
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 15000);
-    const r = await net.fetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/deskSync/${doc}`, { signal: ac.signal });
+    const r = await safeFetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/deskSync/${doc}`, { signal: ac.signal });
     clearTimeout(t);
     if (r.status === 404) return { ok: true, code: 404, json: null }; // 반대편이 아직 한 번도 안 씀
     if (r.status !== 200) return { ok: false, code: r.status, why: r.status === 403 ? "열쇠나 모양이 틀림 (403) — 보고 시스템 규칙에 deskSync 가 있는지" : `응답 ${r.status}` };
@@ -2055,6 +2040,24 @@ function memWatch() {
     /* 확인 실패는 무시 */
   }
 }
+/* 잡히지 않은 앱 본체 오류 (12/01): 예전엔 'A JavaScript error occurred in the main process' 창이 떠서 근무자가 [확인]을 눌러야 했음
+   → 창 없이 앱 폴더 error-log.txt 에 남기고 계속 (데스크 · 열쇠 · 입장은 그대로) · 같은 오류가 잇따라도 기록은 1분에 한 번 */
+let errLogAt = {};
+function errLog(kind, e) {
+  try {
+    const msg = String((e && (e.stack || e.message)) || e).replace(/\s+/g, " ").slice(0, 600), k = msg.slice(0, 120), t = Date.now();
+    if (errLogAt[k] && t - errLogAt[k] < 60e3) return;
+    errLogAt[k] = t;
+    const f = path.join(app.getPath("userData"), "error-log.txt");
+    let old = "";
+    try { old = fs.readFileSync(f, "utf8"); } catch (x) { /* 처음 */ }
+    fs.writeFileSync(f, (old + `${localNow()} [${kind}] ${msg}\n`).split("\n").filter(Boolean).slice(-300).join("\n") + "\n");
+  } catch (x) {
+    /* 기록 실패는 무시 */
+  }
+}
+process.on("uncaughtException", (e) => errLog("본체 오류", e));
+process.on("unhandledRejection", (e) => errLog("본체 약속 오류", e));
 app.whenReady().then(() => {
   if (!gotLock) return;
   setInterval(memWatch, 5 * 60 * 1000);
