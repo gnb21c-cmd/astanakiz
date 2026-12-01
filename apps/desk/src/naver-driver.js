@@ -201,6 +201,9 @@ function installNaverDriver() {
   };
   /** 예약 상세의 '특이사항' (업체가 적어 둔 손님 메모) — 없거나 '-' 면 "" */
   const noteOf = (c) => { const t = field(c, "특이사항").replace(/\s+/g, " ").trim(); return /^[-–—]?$/.test(t) ? "" : t.slice(0, 300); };
+  /** 예약자 이름 (사장님 12/01): 네이버 '예약자' 칸에는 이름 옆 '대리예약' 표시(테두리 글자)가 같이 들어 있어 글자로 읽으면 '윤보라대리예약'처럼 붙었음
+      → 이름 끝의 표시 글자(대리예약 · 블랙리스트)는 뺌 (대리예약 · 블랙리스트는 proxy · black 으로 따로 읽음) */
+  const nameOnly = (s) => String(s || "").replace(/(?:\s*(?:대리예약|블랙리스트))+\s*$/, "").trim();
   const readCard = (c) => {
     const [doneCount, cancelCount] = visitsOf(c);
     const badge = c.querySelector("[data-tst_booking_status]") || cls(c, "Summary__user-state") || leafs(c).find((e) => !e.closest("button, a") && /^(확정|완료|이용완료|취소|신청|노쇼)$/.test(norm(e.textContent)));
@@ -211,7 +214,7 @@ function installNaverDriver() {
     })();
     return {
       no: field(c, "예약번호"),
-      name: field(c, "예약자") || txt(cls(c, "Summary__name")),
+      name: nameOnly(field(c, "예약자") || txt(cls(c, "Summary__name"))),
       phone: field(c, "전화번호"),
       product: field(c, "상품"),
       when,

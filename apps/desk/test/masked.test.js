@@ -157,3 +157,43 @@ test("가린 손님 (앱): 네이버 고객정보 지난 예약으로 이벤트 
     await browser.close();
   }
 });
+
+test("대리예약 손님 이름 (사장님 12/01 — 같은 네이버 계정 · 같은 번호인데 '…대리예약'으로 읽혀 다른 손님이 됨 → 19일 만에 다시 왔는데 쿠폰 안 나감): 이름 끝 '대리예약' 표시는 빼고 견줌 · 예전에 그렇게 적힌 장부 줄도 이어짐", async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    await page.addInitScript((cfg) => { if (!sessionStorage.getItem("once")) { sessionStorage.setItem("once", "1"); localStorage.clear(); localStorage.setItem("astanakiz-visitevent", JSON.stringify(cfg)); } }, EVCFG);
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.goto(DESK); // 체험판 2026-10-05 13:50 (지어낸 손님)
+    await page.evaluate(() => {
+      const T = window.__deskTest, d = T.today();
+      // 9/16 본인 예약 (대리예약 아님) · 9/20 다른 손님의 대리예약 줄이 예전처럼 '…대리예약' 이름으로 적힘 (2.46 까지)
+      T.evLine({ at: "2026-09-16 16:00", day: "2026-09-16", no: "px-1", k: "01020200000", name: "홍길순", phone: "01020200000", prev: 4, n: 5, base: 4, st: "안내", due: "2026-10-06" });
+      T.evLine({ at: "2026-09-20 11:00", day: "2026-09-20", no: "px-0", k: "01052520000", name: "문가람대리예약", phone: "01052520000", prev: 1, n: 2, base: 1, st: "안내", due: "2026-10-10" });
+      // 오늘: 같은 계정 대리예약 (네이버가 이름 옆 '대리예약' 표시를 붙여 줌) · 본인 예약
+      T.naverApply(d, { slots: [{ time: "16:30", product: "주간 1시간 50분 입장권", cap: 10, conf: 2, done: 0 }], bookings: [
+        { no: "7400001", time: "16:30", name: "홍길순 대리예약", phone: "010-2020-0000", qty: 1, status: "확정", doneCount: 5, product: "주간 1시간 50분 입장권", qtyText: "4인 입장권 1", pay: "결제완료", proxy: true, visitor: "김가호(010-1111-2222)" },
+        { no: "7400002", time: "16:30", name: "문가람", phone: "010-5252-0000", qty: 1, status: "확정", doneCount: 2, product: "주간 1시간 50분 입장권", qtyText: "4인 입장권 1", pay: "결제완료" },
+      ] });
+    });
+    await page.click('.slot[data-s="990"]');
+    const hong = await cardText(page, "홍길순");
+    assert.match(hong, /홍길순 대리예약/, "카드 이름은 '홍길순' + 대리예약 표시");
+    assert.doesNotMatch(hong, /홍길순대리예약/, "이름에 안 붙음");
+    assert.match(hong, /이벤트 도전 성공/, "9/16 본인 예약과 같은 손님 → 19일 만");
+    assert.match(hong, /김가호/, "방문자 그대로");
+    assert.match(await cardText(page, "문가람"), /이벤트 도전 성공/, "예전에 '문가람대리예약'으로 적힌 줄(9/20)도 같은 손님 → 15일 만");
+    const L = await page.evaluate(() => window.__deskTest.evLog().people);
+    assert.deepStrictEqual(Object.keys(L).filter((k) => /홍길순|문가람|대리예약/.test(L[k].name + k)).map((k) => [k, L[k].name]).sort(), [["m:문람0000", "문가람"], ["m:홍순0000", "홍길순"]], "장부에 '…대리예약' 이름 · 따로 나뉜 사람 없음");
+    // 입장 → 장부에 한 사람으로 · 성공
+    await page.click('.res:has-text("홍길순")');
+    await page.click(".kpick button:not([disabled]) >> nth=0");
+    await page.click("#enter-done");
+    const L2 = await page.evaluate(() => window.__deskTest.evLog().people);
+    assert.deepStrictEqual(L2["m:홍순0000"].visits.map((v) => [v.day, v.st]), [["2026-09-16", "안내"], ["2026-10-05", "성공"]]);
+    assert.deepStrictEqual(errs, []);
+  } finally {
+    await browser.close();
+  }
+});

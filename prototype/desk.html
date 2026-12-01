@@ -1338,6 +1338,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       : open ? `네이버 손님 이름 · 전화번호가 보여요 (${naverMask.at} 불러옴) — 네이버 창에서 로그아웃만 하지 않으면 계속 보여요` : `네이버가 이름 · 전화번호를 가렸어요 (${naverMask.at} 불러옴) — 누르면 네이버 창: 오른쪽 위 [개인정보 조회] → 휴대폰 · 네이버 인증서로 인증 (데스크는 가린 방식으로도 그대로 돌아가요)`;
     el.setAttribute("aria-label", `네이버 개인정보 ${open ? "보임" : "가림 — 인증 필요"}`);
   }
+  /** 손님 이름 (사장님 12/01): 이름 끝에 붙은 네이버 표시 글자(대리예약 · 블랙리스트)는 뺌 — 2.46 까지 대리예약 손님 이름이 '윤보라대리예약'처럼 읽혀
+      같은 손님(이름 첫 · 끝 글자 + 뒷 4자리)으로 안 이어졌음 (재방문 쿠폰이 안 나감) · 이미 그렇게 적힌 장부 · 고객 데이터베이스 줄도 견줄 때 이 이름으로 */
+  function cleanName(n) { return String(n ?? "").replace(/(?:\s*(?:대리예약|블랙리스트))+\s*$/, "").trim(); }
   function applyNaver(day, r, only) {
     const sl = {};
     for (const x of r.slots) { const t = toMin(x.time); const o = (sl[t] = sl[t] || { cap: 0, conf: 0, done: 0 }); o.cap += x.cap; o.conf += x.conf; o.done += x.done; }
@@ -1362,7 +1365,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const b = old.get(n.no) || { id: "b" + seq++, keys: [], enteredAt: null, outAt: null, visitNo: null };
       // 네이버 '개인정보 조회'(사장님 11/27)로 이름 · 전화번호가 보이면 기억 → 다시 가려져도 전체 번호 · 이름 그대로 (입장 창 가운데 4자리를 안 물음 · 열쇠 반납 · 사무실 연락)
       //   네이버가 보여 준 번호가 근무자가 넣은 가운데 4자리와 다르면 네이버 것으로
-      const ph = digits(n.phone || ""), nm = String(n.name || "");
+      const ph = digits(n.phone || ""), nm = cleanName(n.name);
       if (!maskedPhone(n.phone) && ph.length >= 10 && ph.length <= 11) b.phoneFull = ph;
       if (nm && !/\*/.test(nm)) b.nameOpen = nm;
       const name = /\*/.test(nm) && b.nameOpen && nmSig(b.nameOpen) === nmSig(nm) ? b.nameOpen : nm;
@@ -1524,7 +1527,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
      간격이 2시간이 아니게 이어 잡은 예약(11:30 · 14:00 등)은 '시간 어긋남'으로 따로 표시 — 근무자가 시간 조정 · 나갔다 다시 입장을 안내
      방문 횟수(마일리지)는 네이버와 같이 예약 건수로 셈 — 연속예약도 예약마다 1회 */
   const CHAIN_STEP = RULES.useMinutes + 10; // 120분
-  const nameKey = (s) => String(s || "").normalize("NFC").replace(/\s+/g, ""); // 이름 견주기: 띄어쓰기 · 한글 저장 방식(휴대폰마다 NFC/NFD) 차이 무시 (11/20)
+  const nameKey = (s) => cleanName(s).normalize("NFC").replace(/\s+/g, ""); // 이름 견주기: 띄어쓰기 · 한글 저장 방식(휴대폰마다 NFC/NFD) 차이 무시 (11/20)
   const samePerson = (b) => (b.manual ? [b] : (bookings[b.day] || []).filter((x) => nameKey(x.name) === nameKey(b.name) && digits(x.phone) === digits(b.phone) && x.phone && !x.manual).sort((x, y) => x.slot - y.slot)); // 예약 없는 손님(11/28)은 네이버 예약과 안 묶음 · 그 손님 등록끼리도 연속예약으로 안 묶음 (11/30 — 같은 날 두 등록은 중복일 뿐)
   /** 이 예약 전 네이버 '완료' 수 — 같은 사람이 오늘 이미 따로 입장(이용완료)했는데 네이버를 다시 불러오기 전이면 '완료 n'이 옛 숫자 → 그만큼 올림 (10/15) */
   const doneSoFar = (b) => { let m = b.prevDone; if (m == null) return m; for (const x of samePerson(b)) if (x !== b && x.status === "완료") { const e = x.visitEnd || x.visitNo; if (e != null && e > m) m = e; } return m; };
@@ -2707,7 +2710,15 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     renderSheet();
     const i = $("e-mid"); if (i && !midOk(sheet.mid)) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   }
-  function focusFirst() { setTimeout(() => { const f = $("sheet").querySelector("[data-autofocus]"); if (f) f.focus(); }, 30); }
+  /** 창을 연 뒤 첫 칸에 커서 (30ms 뒤) — 그 사이 이미 다른 입력 칸으로 옮겼으면 빼앗지 않음 (12/01: 빨리 치면 전화번호가 이름 칸으로 들어갔음) */
+  function focusFirst() {
+    const a0 = document.activeElement;
+    setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a !== a0 && $("sheet").contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      const f = $("sheet").querySelector("[data-autofocus]"); if (f) f.focus();
+    }, 30);
+  }
   function closeSheet() { noteFlush(); sheet.mode = null; $("overlay").hidden = true; setTimeout(() => { if (typeof extShowNext === "function") extShowNext(); }, 300); }
 
   function walkState() {
@@ -4025,7 +4036,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
        + 둘 다 알면 이메일 앞 2자리 · 도메인(예약 상세 'bl********@naver.com')과 전체 번호(입장 때 받은 가운데 4자리)가 같아야 함 — 다르면 다른 손님 */
   const maskedPhone = (p) => /\*/.test(String(p || ""));
   const p4Of = (p) => digits(p || "").slice(-4);
-  const nmSig = (n) => { const c = [...String(n || "").normalize("NFC").replace(/\s+/g, "")]; if (!c.length) return ""; const l = c[c.length - 1]; return c.length <= 2 || l === "*" ? c[0] : c[0] + l; };
+  const nmSig = (n) => { const c = [...cleanName(n).normalize("NFC").replace(/\s+/g, "")]; if (!c.length) return ""; const l = c[c.length - 1]; return c.length <= 2 || l === "*" ? c[0] : c[0] + l; };
   const emSig = (e) => { const m = /^([^@\s*]{1,2})[^@\s]*@([^@\s]+)$/.exec(String(e || "").trim().toLowerCase()); return m ? `${m[1]}@${m[2]}` : ""; };
   /** 그 손님의 전체 전화번호 (가려지지 않았거나 · 입장 때 가운데 4자리를 받아 채운 것) — 모르면 "" */
   const fullPhone = (b) => { if (!b) return ""; const f = digits(b.phoneFull || ""); if (f.length >= 10) return f; const d = digits(b.phone || ""); return !maskedPhone(b.phone) && d.length >= 10 ? d : ""; };
@@ -4034,7 +4045,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /** 전화번호 칸: 자릿수 그대로("***-****-5759" · 전체를 알면 "010-1234-5759") · 마지막 4자리만 조금 크게 (사장님 11/26 — 입장 전 손님을 뒷번호로 빨리 찾게) */
   const phoneHtml = (b) => { const t = phoneText(b), m = /^(.*?)(\d{4})$/.exec(t); return m ? `${esc(m[1])}<b class="p4">${m[2]}</b>` : esc(t); };
   /** 손님 견주는 열쇠 "m:은인1252" (이름 첫 · 끝 글자 + 뒷 4자리) · 전화가 없으면 '이름:…' */
-  const sigKey = (name, phone) => { const q = p4Of(phone); return q.length === 4 ? `m:${nmSig(name)}${q}` : name ? "이름:" + String(name).normalize("NFC").replace(/\s+/g, "") : ""; };
+  const sigKey = (name, phone) => { const q = p4Of(phone); return q.length === 4 ? `m:${nmSig(name)}${q}` : name ? "이름:" + cleanName(name).normalize("NFC").replace(/\s+/g, "") : ""; };
   const evKey = (b) => sigKey(b.name, b.phone);
   /** 같은 손님 예약인가 (같은 시간 묶음 · 이어진 예약): 둘 다 전체 번호를 알면 그 번호 (이름은 안 봄 · 11/20) ·
       가렸으면 뒷 4자리 + 이메일(둘 다 알면) 또는 이름 첫 · 끝 글자 (사장님 11/26 — 뒷번호만 같은 다른 손님이 같은 시간에 오면 한 묶음이 됐음) */
@@ -4120,7 +4131,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   let CDB = { v: 1, seq: 0, filled: "", c: {} }, cdbReady = false, cdbT = null;
   let cdbOff = null; // 사무실 PC: 현장 POS 에서 받은 때 { at, cut } (11/27 — 고객 불만 · 열쇠 반납이 늦을 때 사무실에서도 연락 · 보기만)
   const cdbIdx = new Map(), cdbNos = new Set(), cdbNoId = new Map(); // "이름 첫 · 끝|뒷 4자리" → [id] · 적은 예약번호 · 예약번호 → id
-  const nmMask = (n) => { const c = [...String(n || "").normalize("NFC").replace(/\s+/g, "")]; return c.length <= 1 ? c.join("") : c.length === 2 ? c[0] + "*" : c[0] + "*".repeat(c.length - 2) + c[c.length - 1]; };
+  const nmMask = (n) => { const c = [...cleanName(n).normalize("NFC").replace(/\s+/g, "")]; return c.length <= 1 ? c.join("") : c.length === 2 ? c[0] + "*" : c[0] + "*".repeat(c.length - 2) + c[c.length - 1]; };
   const cdbKey = (name, p4) => `${nmSig(name)}|${p4}`;
   function cdbIndex() {
     cdbIdx.clear(); cdbNos.clear(); cdbNoId.clear();
@@ -4534,11 +4545,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     L.nos.add(r.no); L.count++;
     // 손님 열쇠 = 이름 첫 · 끝 글자 + 뒷 4자리 (11/26): 예전 줄(전체 번호) · 가려진 뒤 줄(k = 뒷 4자리)도 같은 모양으로 — 둘이 이어짐
     const k = sigKey(r.name, r.phone || (/^\d+$/.test(r.k) ? r.k : "")) || r.k;
-    const ph = digits(r.phone || "").length >= 10 ? digits(r.phone) : "", masked = /\*/.test(String(r.name || ""));
+    const ph = digits(r.phone || "").length >= 10 ? digits(r.phone) : "", nm = cleanName(r.name), masked = /\*/.test(nm); // 이름 끝 '대리예약'은 빼고 (12/01)
     let p = L.people.get(k);
-    if (!p) L.people.set(k, (p = { name: r.name, phone: ph || r.phone || "", base: r.man ? null : r.base, last: r.man ? 0 : r.n, visits: [] }));
+    if (!p) L.people.set(k, (p = { name: nm, phone: ph || r.phone || "", base: r.man ? null : r.base, last: r.man ? 0 : r.n, visits: [] }));
     if (!r.man) p.last = Math.max(p.last, r.n); // 예약 없는 손님 줄(man · 11/28)은 네이버 순번이 아님 — 마일리지 셈에 안 넣음
-    if (r.name && (!masked || !p.name || /\*/.test(p.name))) p.name = r.name; // 가린 이름보다 전체 이름
+    if (nm && (!masked || !p.name || /\*/.test(p.name))) p.name = nm; // 가린 이름보다 전체 이름
     if (ph) p.phone = ph;
     if (!r.man && r.base != null && (p.base == null || r.base < p.base)) p.base = r.base;
     p.visits.push({ at: r.at, day: r.day || String(r.at || "").slice(0, 10), n: r.n, no: r.no, st: r.st || "", due: r.due || "", base: r.man ? undefined : r.base, ph, em: r.em || "", man: r.man ? 1 : 0 });

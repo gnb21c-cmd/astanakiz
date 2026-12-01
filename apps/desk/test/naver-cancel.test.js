@@ -27,6 +27,7 @@ test("대리예약 · 입금대기 읽기 → 입금대기만 취소, 결제한 
     assert.ok(r.ok, r.why);
     const by = Object.fromEntries(r.bookings.map((b) => [b.no, b]));
     assert.deepStrictEqual({ proxy: by["1372961203"].proxy, visitor: by["1372961203"].visitor, unpaid: by["1372961203"].unpaid }, { proxy: true, visitor: "박소희(010-2785-4295)", unpaid: false });
+    assert.strictEqual(by["1372961203"].name, "양용수", "예약자 이름에 옆 '대리예약' 표시 글자가 안 붙음 (사장님 12/01 — '…대리예약'으로 읽혀 같은 손님과 안 이어졌음)");
     assert.strictEqual(by["1373000111"].unpaid, true, "입금대기");
     assert.strictEqual(by["1368155282"].unpaid, false, "결제완료");
 
