@@ -26,7 +26,7 @@ test("맨 위 [새 판 바로 적용]: 받아 두면 늘 보임 · 하던 일이
       window.desk = { update: { status: async () => ({ state: "latest", current: "2.44" }), onState: (cb) => { window.__updCb = cb; }, apply: async (o) => { window.__applied.push(o); return { ok: true }; }, later: async () => ({}), check: async () => ({}) } };
     });
     await page.goto(DESK);
-    const nb = () => page.$eval("#updnow", (e) => ({ hidden: e.hidden, text: e.textContent, disabled: e.disabled }));
+    const nb = () => page.$eval("#updnow", (e) => ({ hidden: e.hidden, text: e.innerText.replace(/\s+/g, " ").trim(), disabled: e.disabled }));
     assert.strictEqual((await nb()).hidden, true, "최신이면 없음");
     await page.evaluate(() => window.__updCb({ state: "ready", version: "2.45", current: "2.44", wait: "", applyAt: Date.now() + 60000, laterUntil: 0 }));
     assert.deepStrictEqual(await nb(), { hidden: false, text: "새 판 2.45 바로 적용", disabled: false });

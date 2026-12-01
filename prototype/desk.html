@@ -820,7 +820,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
 .updbar { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
   background: var(--accent-bg); color: var(--fg); border: 1.5px solid var(--accent); border-radius: 12px; padding: 6px 12px; font-size: 13.5px; box-shadow: var(--shadow); max-width: calc(100% - 32px); }
 .updbar b { color: var(--accent); }
-.top .updnow { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; } /* 새 판 바로 적용 (12/01) */
+.top .updnow { background: var(--accent); color: #fff; border: 0; border-radius: 6px; font-weight: 700; font-size: 10.5px; line-height: 1.15; padding: 2px 5px; margin-left: -4px; white-space: nowrap; text-align: center; } /* 새 판 바로 적용 (12/01) — 판 번호 자리 · 두 줄 */
+.top .updnow:disabled { opacity: .7; }
+.top.updready .brand .tag { display: none; }
 .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; background: var(--ink); color: var(--on-ink); padding: 9px 16px; border-radius: 12px; font-weight: 600; z-index: 50; max-width: calc(100% - 32px); box-shadow: var(--shadow); }
 
 /* 반납안내 커튼: 위 가운데 손잡이를 아래로 끌면 화면 전체를 덮는 안내 그림이 내려옴 (열쇠 반납 독려 · 고객정보 가림)
@@ -842,6 +844,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     <!-- 사장님 10/21: [바탕화면] 대신 — '통합 데스크 ver.n'을 한 번 누르면 데스크만 작업표시줄로 내림 (다른 창은 그대로) -->
     <div class="brand" data-act="minimize" role="button" tabindex="0" title="누르면 통합 데스크만 작업표시줄로 내려요 (POS 등 다른 창은 그대로)"><h1>통합 데스크</h1>
     <span class="tag" title="체험판 · 예시 데이터 · 네이버·POS·아마노는 실제로 연결되지 않음">체험판</span></div>
+    <!-- 새 판 바로 적용 (사장님 12/01): 새 판을 다 받으면 판 번호(ver.n) 자리에 두 줄 파란 버튼으로 늘 보임 — 누르면 하던 일이 있어도 (확인 뒤) 바로 바꿈 · 데스크만 몇 초 다시 켜짐
+         (맨 위 줄은 오른쪽 · 왼쪽 모두 붐비면 가운데 커튼 손잡이까지 차서 판 번호 자리를 씀) -->
+    <button class="updnow" id="updnow" data-act="updForce" hidden></button>
     <button class="btn btn-sm posgo" data-act="posGo" title="POS 화면으로 (POS를 작업표시줄로 내리면 데스크로 돌아옴)">포스 전환</button>
     <button class="btn btn-sm posgo" data-act="drawer" title="POS와 연결된 현금통을 엶 (POS가 꺼져 있어도)">환전 오픈</button>
     <!-- 사장님 10/21: 사람이 몰리는 비수기 평일 — 근무자가 체크하면 그날만 네이버 판매 수량 자동조절 (다음 날은 다시 꺼짐 · 시간제인 날은 저절로 켜져 있음) -->
@@ -855,8 +860,6 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     <button class="synchip" id="maskchip" data-act="maskOpen" hidden></button>
     <button class="synchip" id="syncchip" data-act="syncOpen" hidden></button>
     <!-- 대관 (사장님 11/10): 대관이 있는 날 단체 이름 · 입금일 → 보고 앱 키즈 실시간 '키즈대관' -->
-    <!-- 새 판 바로 적용 (사장님 12/01): 새 판을 다 받으면 맨 위에 늘 보임 — 누르면 하던 일이 있어도 (확인 뒤) 바로 바꿈 · 데스크만 몇 초 다시 켜짐 -->
-    <button class="sold updnow" id="updnow" data-act="updForce" hidden></button>
     <button class="sold rentbtn" id="rent-btn" data-act="rentOpen" title="대관 — 단체 이름 · 입금일을 적으면 보고 앱으로 보내요">대관</button>
     <button class="sold manualbtn" data-act="manual" title="입장 · 퇴장 · 화면 위치별 조작 방법">근무자 메뉴얼</button>
     <button class="sold" id="sold" data-act="soldList" aria-live="polite" title="누르면 오늘 입장권 목록"></button>
@@ -7521,7 +7524,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (nb) {
       const on = !!u && (u.state === "ready" || u.state === "applying");
       nb.hidden = !on;
-      if (on) { nb.textContent = u.state === "applying" ? `ver.${u.version} 바꾸는 중…` : `새 판 ${u.version} 바로 적용`; nb.disabled = u.state === "applying"; nb.title = u.wait ? `${u.wait} — 누르면 멈추고 바로 바꿔요 (데스크만 몇 초 다시 켜짐)` : "누르면 바로 바꿔요 (데스크만 몇 초 다시 켜짐 · 설치 없음)"; }
+      document.querySelector(".top").classList.toggle("updready", on);
+      if (on) { nb.innerHTML = u.state === "applying" ? `ver.${esc(u.version)}<br>바꾸는 중…` : `새 판 ${esc(u.version)}<br>바로 적용`; nb.disabled = u.state === "applying"; nb.title = u.wait ? `${u.wait} — 누르면 멈추고 바로 바꿔요 (데스크만 몇 초 다시 켜짐)` : "누르면 바로 바꿔요 (데스크만 몇 초 다시 켜짐 · 설치 없음)"; }
       if (typeof fitTop === "function") fitTop();
     }
     if (!bar) return;

@@ -33,7 +33,8 @@ test("맨 위: 두 PC 연결 표시 · [대관]은 오른쪽 묶음 — 커튼 �
     await page.addInitScript(() => { window.__today = "2026-11-10"; });
     await page.goto(DESK);
     const order = await page.evaluate(() => [...document.querySelectorAll(".top .rgrp > *")].map((e) => e.id || e.dataset.act));
-    assert.deepStrictEqual(order, ["maskchip", "syncchip", "rent-btn", "manual", "sold", "now"], "오른쪽 묶음: 네이버 개인정보(11/27) · 두 PC 연결 · 대관 · 근무자 메뉴얼 · 총 판매수 · 시계");
+    assert.deepStrictEqual(order, ["maskchip", "syncchip", "rent-btn", "manual", "sold", "now"], "오른쪽 묶음: 네이버 개인정보(11/27) · 두 PC 연결 · 대관 · 근무자 메뉴얼 · 총 판매수 · 시계 (새 판 바로 적용은 왼쪽 · 12/01)");
+    assert.strictEqual(await page.$eval("#updnow", (e) => getComputedStyle(e).display), "none", "새 판이 없으면 안 보임");
     assert.deepStrictEqual([await topHits(page), await topCls(page)], [[], "top"], "평소: 줄이지 않음");
     // 사무실 미리 보기 (두 PC 연결 표시가 보임) + 대관 2건 + 다른 날 판매수 (가장 붐빔)
     await page.evaluate(() => window.__deskTest.sync.demo(true));
@@ -56,6 +57,16 @@ test("맨 위: 두 PC 연결 표시 · [대관]은 오른쪽 묶음 — 커튼 �
     assert.match(await page.textContent("#sold"), /^11\/9 총 판매수/);
     assert.deepStrictEqual(await topHits(page), [], "가장 붐벼도 안 겹침");
     assert.match(await topCls(page), /tight1/, "근무자 메뉴얼을 두 줄로 줄임");
+    // 새 판을 받아 [새 판 2.45 바로 적용]까지 (12/01 — 가장 붐빈 위에 하나 더)
+    await page.evaluate(() => window.__deskTest.upd({ state: "ready", version: "2.45", current: "2.44", wait: "", applyAt: 0, laterUntil: 0 }));
+    assert.notStrictEqual(await page.$eval("#updnow", (e) => getComputedStyle(e).display), "none");
+    assert.deepStrictEqual(await topHits(page), [], "새 판 바로 적용까지 보여도 안 겹침");
+    const nb = await page.evaluate(() => { const r = document.getElementById("updnow").getBoundingClientRect(), t = document.getElementById("curtain-tab").getBoundingClientRect(), last = [...document.querySelectorAll(".top > *")].filter((e) => e.offsetParent && !e.classList.contains("rgrp") && !e.classList.contains("spacer")).reduce((a, e) => Math.max(a, e.getBoundingClientRect().right), 0); return { right: r.right, tag: getComputedStyle(document.querySelector(".top .brand .tag")).display, leftEnd: last, tab: t.left }; });
+    assert.strictEqual(nb.tag, "none", "판 번호 자리에 (ver.n 대신)");
+    assert.ok(nb.leftEnd <= nb.tab, `왼쪽 묶음도 커튼 손잡이와 안 겹침 ${JSON.stringify(nb)}`);
+    await page.evaluate(() => window.__deskTest.upd({ state: "latest", current: "2.45" })); // 바꾼 뒤 = 판 번호 다시
+    assert.notStrictEqual(await page.$eval(".top .brand .tag", (e) => getComputedStyle(e).display), "none", "판 번호가 다시 보임");
+    assert.deepStrictEqual(await page.evaluate(() => [...document.querySelectorAll(".top .rgrp > *")].filter((e) => !e.hidden && e.scrollWidth > e.clientWidth + 1).map((e) => e.id || e.textContent)), [], "오른쪽 묶음 글자가 안 잘림");
     // 창이 작거나 커도 (손잡이는 판 밖이라 크기 그대로)
     for (const vp of [{ width: 1024, height: 700 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(vp);
