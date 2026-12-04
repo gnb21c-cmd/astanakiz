@@ -148,7 +148,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .top .synchip.warn { border-color: var(--amber); color: var(--amber); }
 .top .synchip.bad { border-color: var(--red); color: var(--red); }
 body.office .top .posgo, body.office .park, body.office .talk, body.office .bulkwarn, body.office #bulk-btn { display: none; } /* 사무실 PC: 주차 · 톡톡 · 일괄 반납 없음 */
-body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="memo"]):not([data-act^="tpl"]):not([data-act^="ev"]) { opacity: .45; }
+body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="ct"]):not([data-act^="nt"]):not([data-act^="tpl"]):not([data-act^="ev"]) { opacity: .45; }
 .synccode { font-size: 20px; letter-spacing: 1px; padding: 4px 10px; border: 1.5px dashed var(--line); border-radius: 8px; user-select: all; }
 .seg3 button { min-width: 0; }
 .syncst b.on { color: var(--ok); } .syncst b.bad { color: var(--red); }
@@ -185,7 +185,7 @@ body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="memo"]):not(
 .panel { height: 100%; }
 /* 가운데 칸: 위에 새로고침 버튼, 그 아래로 예약자 명단 상자를 내림 */
 .midcol, .leftcol { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; min-height: 0; min-width: 0; }
-.memoboxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); gap: 4px; }
+.memoboxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; } /* 2.48: 연락처 · 분실키 · 출근시확인 */
 .mbox { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 38px; padding: 0 4px; border-radius: 9px; border: 1px solid var(--faint); background: var(--surface); color: var(--faint); font-size: 13.5px; font-weight: 700; cursor: pointer; } /* 글자 · 테두리 = 빈 열쇠 숫자 회색 (사장님 10/28 — 관리자도) */
 .mbox .mname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mbox .mcnt { position: absolute; top: -7px; right: -5px; min-width: 18px; height: 18px; line-height: 15px; box-sizing: border-box; border-radius: 9px; padding: 0 4px; font-size: 11px; font-weight: 800; text-align: center; border: 1.5px solid var(--todo); color: var(--todo); }
@@ -280,38 +280,62 @@ body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="memo"]):not(
 .mankeys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; font-size: 13.5px; line-height: 1.5; }
 .mankeys > div { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; }
 .mankey { display: inline-grid; place-items: center; width: 34px; height: 26px; border-radius: 6px; font-weight: 700; font-size: 12px; vertical-align: middle; margin-right: 4px; }
-/* 메모장 (V2.0 · 10/21 다시: 사람마다) */
-.sheet.memosheet { width: min(980px, 100%); height: min(730px, 100%); grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
-.memosheet h3 .mq { margin-left: auto; margin-right: 8px; width: 200px; font-size: 13px; font-weight: 400; }
-.memosheet h3 > .help { margin-left: 10px; }
-.memosheet .mtabs { max-width: 440px; }
-.mme { padding: 1px 12px; border-radius: 12px; border: 1.5px solid var(--ink); margin-right: 6px; }
-.mme.adm { border-color: var(--accent); color: var(--accent); }
-.mbody { overflow: auto; min-height: 0; display: grid; gap: 12px; align-content: start; padding-right: 4px; }
-.mnow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.mcol { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.msec { display: grid; gap: 7px; align-content: start; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); padding: 9px 11px; }
-.msec h4 { margin: 0; font-size: 14.5px; display: flex; align-items: baseline; gap: 8px; }
-.mitem { display: flex; gap: 6px; align-items: flex-start; font-size: 13.5px; line-height: 1.45; padding: 7px 9px; border-radius: 8px; background: var(--surface); border: 1px solid transparent; }
-.mitem > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.mitem small { display: block; font-size: 11px; color: var(--muted); white-space: normal; }
-.mitem.fresh { border: 1.5px solid var(--todo); }
-.mitem.fromadm { box-shadow: inset 3px 0 0 var(--accent); }
-.mitem.okd, .mitem.done { color: var(--muted); background: transparent; border: 1px solid var(--line); }
-.mitem.done > span > i { font-style: normal; text-decoration: line-through; }
-.mitem .mack { background: var(--todo); color: var(--todo-fg); border-color: var(--todo); font-weight: 700; }
-.mitem .mfin { border-color: var(--ok); color: var(--ok); font-weight: 700; }
-.mitem .mchk { flex: none; width: 24px; height: 24px; padding: 0; border-radius: 6px; border: 2px solid var(--ok); background: transparent; color: var(--ok); font-weight: 800; }
-.madd { display: flex; gap: 6px; }
-.madd input { flex: 1; min-width: 0; }
-.mto { display: flex; gap: 5px; flex-wrap: wrap; }
-.mto button { min-height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: 13px; }
-.mto button.on { border: 1.5px solid var(--accent); background: var(--accent-bg); color: var(--fg); font-weight: 700; }
-.mst { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); margin: 2px 3px 0 0; color: var(--muted); }
-.mst.ack { border-color: var(--todo); color: var(--todo); }
-.mst.done { border-color: var(--ok); color: var(--ok); }
-.mlist { display: grid; gap: 6px; }
-.mhit mark { background: var(--yellow); color: #000; border-radius: 3px; padding: 0 1px; }
+/* 왼쪽 위 버튼 셋 (2.48 · 12/04 — 예전 메모장 자리) */
+/* 왼쪽 위 버튼 셋 창 (2.48 · 사장님 12/04) */
+.sheet.ctsheet, .sheet.ntsheet { width: min(760px, 100%); }
+.sheet.lksheet { width: min(1000px, 100%); }
+.ctlist { display: grid; gap: 6px; max-height: 46vh; overflow: auto; }
+.ctrow { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(130px, auto) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+.ctrow.on { border-color: var(--accent); }
+.ctrow .ctname { font-size: 15px; }
+.ctrow .ctphone { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+.ctrow .ctnote { color: var(--muted); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.ctrow .ctbtns { display: flex; gap: 4px; }
+.ctform { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ctform h4 { margin: 0; font-size: 14px; }
+.ctgrid, .lkgrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ctgrid label, .lkgrid2 label, .lkl { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); }
+.ctgrid .wide, .lkgrid2 .wide { grid-column: 1 / -1; }
+.lkwrap { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 14px; align-items: start; min-height: 0; }
+.lkkeys { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.lkkey { position: relative; aspect-ratio: 1; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--muted); padding: 0; display: grid; place-items: center; line-height: 1; }
+.lkkey b { font-size: 15px; }
+.lkkey small { position: absolute; right: 3px; bottom: 2px; font-size: 9.5px; font-weight: 800; }
+.lkkey.held { border-color: var(--ink); color: var(--ink); background: var(--surface); }
+.lkkey.spare { border: 2px solid var(--todo); color: var(--todo); }
+.lkkey.gone { border: 2px solid var(--red); color: var(--red); background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(220, 60, 60, .12) 6px 8px); }
+.lkkey.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
+.lklegend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.lklegend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.lklegend .l-held { border: 1.5px solid var(--ink); } .lklegend .l-spare { border: 2px solid var(--todo); } .lklegend .l-x { color: var(--red); margin-right: 4px; }
+.lkright { display: grid; gap: 8px; align-content: start; max-height: 62vh; overflow: auto; padding-right: 4px; }
+.lkright h4 { margin: 4px 0 0; font-size: 14px; }
+.lkform, .lkrec { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-2); }
+.lkrec.gone { border-color: var(--red); } .lkrec.spare { border-color: var(--todo); }
+.lkform h4, .lkrec h4 { margin: 0; }
+.lkrec .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; font-size: 13.5px; }
+.lkheld { color: var(--todo); }
+.lkspare { max-width: 340px; }
+.lklist { display: grid; gap: 5px; }
+.lkrow { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 2px 10px; text-align: left; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font-size: 13px; }
+.lkrow.gone { border-left: 4px solid var(--red); } .lkrow.spare { border-left: 4px solid var(--todo); } .lkrow.back { opacity: .7; border-left-color: var(--line); }
+.lkrow .help { grid-column: 1 / -1; }
+.lkpast summary { cursor: pointer; font-size: 13.5px; color: var(--muted); }
+.ntwrite { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.ntwrite textarea { resize: vertical; min-height: 52px; font: inherit; }
+.nttabs { max-width: 320px; }
+.ntlist { display: grid; gap: 9px; max-height: 52vh; overflow: auto; padding-right: 4px; }
+.ntcard { display: grid; gap: 6px; padding: 10px 12px; border: 1.5px solid var(--todo); border-radius: 11px; background: var(--surface-2); }
+.ntcard.allread { border-color: var(--line); }
+.ntcard.ended { border: 1px solid var(--line); opacity: .8; }
+.nttext { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+.ntcard > small { color: var(--muted); font-size: 11.5px; }
+.ntreads { display: flex; gap: 6px; flex-wrap: wrap; }
+.ntreads .rd { min-height: 34px; padding: 0 14px; border-radius: 17px; border: 1.5px solid var(--faint); background: transparent; color: var(--fg); font-size: 14px; font-weight: 700; }
+.ntreads .rd.on { border-color: var(--ok); background: var(--ok); color: #fff; }
+.ntreads .rd small { font-size: 10.5px; font-weight: 500; margin-left: 4px; opacity: .9; }
+.ntadm { display: flex; gap: 6px; justify-content: flex-end; }
+.ntadm .btn { opacity: .75; }
 .evgrid { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; gap: 14px; }
 .evgrid > .field, .evgrid > .stack { align-content: start; }
 .evps { display: flex; gap: 4px 6px; flex-wrap: wrap; }
@@ -623,6 +647,13 @@ textarea.notein:focus { outline: none; border-color: var(--accent); }
 .keyghost { position: fixed; z-index: 3000; pointer-events: none; transform: scale(1.12); box-shadow: 0 8px 24px rgba(0, 0, 0, .55); }
 body.keydrag, body.keydrag * { cursor: grabbing !important; }
 .key.void { visibility: hidden; }
+/* 분실키 (2.48 · 사장님 12/04): 예비키 없음 = X · 누를 수 없음 / 예비키 사용 = 작은 '예비' */
+.key.gone { position: relative; border: 2px dashed var(--red); background: var(--surface-2); color: var(--red); opacity: .8; cursor: not-allowed; }
+.key.gone::after { content: "✕"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; font-weight: 400; color: var(--red); opacity: .55; pointer-events: none; }
+.key.spare span { color: var(--todo); font-weight: 700; }
+.key.spare:not(.free) { box-shadow: inset 0 -3px 0 var(--todo); }
+.kpick button.gone { border: 1.5px dashed var(--red); color: var(--red); text-decoration: line-through; }
+.kgone { color: var(--red); font-weight: 700; }
 .key.bulk { aspect-ratio: auto; height: auto; min-height: 0; align-self: stretch; font-size: 14px; font-weight: 800; }
 .key.bulk:not(:disabled) { background: var(--surface); border: 1.5px solid var(--ink); color: var(--ink); } /* 선은 주차등록 칸과 같은 굵기 (10/9) */ /* 열쇠 2개 이상 나가면 지급된 열쇠처럼 */
 .bulklist { max-height: 300px; overflow: auto; display: grid; gap: 4px; margin: 6px 0; font-size: 13.5px; }
@@ -870,9 +901,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   <div class="updbar" id="updbar" role="status" aria-live="polite" hidden></div>
 
   <div class="cols">
-    <!-- V2.0 (사장님 10/21): 시간표 위 메모 상자 — 근무자마다 하나 + 관리자 (숫자 = 아직 완료 안 한 것) -->
+    <!-- 2.48 (사장님 12/04): 시간표 위 버튼 셋 — 연락처 · 분실키 · 출근시확인 (예전 근무자 메모 상자 자리) -->
     <div class="leftcol">
-    <div class="memoboxes" id="memo-boxes" role="group" aria-label="메모장 (사람마다)"></div>
+    <div class="memoboxes" id="memo-boxes" role="group" aria-label="연락처 · 분실키 · 출근시확인"></div>
     <section class="panel" aria-label="날짜와 시간별 예약">
       <div class="datebar">
         <button class="arrow" data-act="day" data-d="-1" aria-label="전날">←</button>
@@ -1001,7 +1032,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /* 두 PC 연결 (사장님 11/06) — 현장 POS ↔ 사무실 PC · 같은 버전끼리 같은 설정 · 같은 화면 (앱 본체 desk-sync.js · docs/SYNC.md)
      SYNC_ROLE (켤 때 정해짐): "pos" 현장 POS · "office" 사무실 PC · "" 안 씀
      사무실 PC(OFFICE) = 현장 POS 복사 화면 (사장님 11/27): 네이버를 열지도 읽지도 않고 현장 POS 화면(오늘 예약 전부 · 시간 칸 숫자 · 개인정보 · 열쇠)을 받아 그대로 보여 줌
-       운영 설정 · 메모장은 양쪽 (사무실에서 바꾸면 현장 POS 에 바로) · 이용완료 · 수량 · 취소 · 재고 · 아마노 · 프린터 · 보고 · 장부 · 저장 파일은 안 건드림 — 아래 syncApply */
+       운영 설정 · 연락처 · 분실키 · 출근시확인은 양쪽 (사무실에서 바꾸면 현장 POS 에 바로) · 이용완료 · 수량 · 취소 · 재고 · 아마노 · 프린터 · 보고 · 장부 · 저장 파일은 안 건드림 — 아래 syncApply */
   const SYNC = APP && window.desk.sync ? window.desk.sync : null;
   const SYNC_ROLE = (() => { try { return (SYNC && SYNC.role()) || ""; } catch (e) { return ""; } })();
   let OFFICE = SYNC_ROLE === "office"; // 체험판 '사무실 PC 화면 미리 보기'에서도 켬
@@ -1693,9 +1724,16 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
 
   // ── 열쇠 계산 ─────────────────────────────────────
+  /* 메모 파일 (왼쪽 위 버튼 셋 연락처 · 분실키 · 출근시확인 + 근무자 등록 — 아래 '왼쪽 위 버튼 셋') · 분실키는 열쇠판보다 먼저 알아야 해서 여기 */
+  const MEMO_ADMIN = "admin", MEMO_LISTS = ["notes", "msgs", "contacts", "lost", "notices", "reads"];
+  const MEMO = { admin: "관리자", staff: [], notes: [], msgs: [], contacts: [], lost: [], notices: [], reads: [] };
+  /** 분실 중인 열쇠 (찾음 · 반납 전) · 그 번호 기록 · 예비키도 없어 쓸 수 없는 번호 (사장님 12/04 — 열쇠판 X · 누를 수 없음) */
+  function lostNow() { return MEMO.lost.filter((x) => !x.back); }
+  function lostOf(k) { return lostNow().find((x) => x.key === k); }
+  function keyGone(k) { const x = lostOf(k); return !!x && x.spare !== "use"; }
   const holders = () => bookings[TODAY].concat(walkins, svcKeys).filter((x) => x.keys.length);
   const holderOf = (k) => holders().find((x) => x.keys.includes(k));
-  const freeKeys = () => { const out = []; for (let k = 1; k <= RULES.keys; k++) if (!holderOf(k)) out.push(k); return out; };
+  const freeKeys = () => { const out = []; for (let k = 1; k <= RULES.keys; k++) if (!holderOf(k) && !keyGone(k)) out.push(k); return out; }; // 분실 · 예비키 없음(X)은 빠짐 (12/04)
   /* 열쇠 색: 예약한 입장시간(현장은 입장 시각)부터
      ~ 1시간 50분 검정 · 1시간 50분 ~ 2시간 분홍 · 2시간 넘으면 빨강. 무제한 손님은 계속 검정 */
   /** 곧 퇴장 (사장님 11/28 — "곧 퇴장이 되는 사람도 표시 · 1시간 40분이 되면 열쇠번호 색깔만 노란색"): 이용 시간이 끝나기 10분 전부터 끝날 때까지
@@ -1929,18 +1967,21 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
 
   function renderKeys() {
     const { base, all, why: pjWhy } = projection();
-    $("key-stat").innerHTML = `사용 <b>${RULES.keys - freeKeys().length}</b>/${RULES.keys} · 현장 가능 <b>${base}</b>${all > base ? ` +유동 ${all - base}` : ""}`;
+    const gone = lostNow().filter((x) => x.spare !== "use" && x.key <= RULES.keys && !holderOf(x.key)).length, total = RULES.keys - gone; // 분실 · 예비키 없음은 빼고 셈 (12/04)
+    $("key-stat").innerHTML = `사용 <b>${total - freeKeys().length}</b>/${total}${gone ? ` · <span class="kgone">분실 ${gone}</span>` : ""} · 현장 가능 <b>${base}</b>${all > base ? ` +유동 ${all - base}` : ""}`;
     $("key-stat").title = `${pjWhy} — ${capToday() ? "안 팔린 네이버 수량은 세지 않음 (현장을 팔면 그 손님이 있는 동안 네이버를 한 장씩 줄임) · " : ""}0 이면 판매 안 함`;
     let html = "";
     for (let k = 1; k <= 50; k++) {
       if (k > RULES.keys) break; // 남는 칸(46~50)은 비워 둠
       const h = holderOf(k);
-      if (!h) { html += `<button class="key free" data-act="key" data-k="${k}" aria-label="${k}번 빈 열쇠"><b class="num">${k}</b><span>&nbsp;</span></button>`; continue; }
-      html += `<button class="key ${keyColor(h, k)}${keySoon(h, k) ? " soon" : ""}${h.svc ? " svc" : h.walk ? " walk" : ""}" data-act="key" data-k="${k}" aria-label="${k}번 ${h.svc ? "서비스 키 " : ""}${esc(h.name)}"><b class="num">${k}</b><span>${esc(h.svc ? svcBoard(h) : h.walk ? walkShort(h) : h.name)}</span></button>`;
+      const lk = lostOf(k), spare = lk && lk.spare === "use" ? " spare" : "";
+      if (!h && lk && !spare) { html += `<button class="key gone" data-k="${k}" disabled aria-label="${k}번 분실 · 예비키 없음" title="${k}번 분실 · 예비키 없음 — 왼쪽 위 [분실키]"><b class="num">${k}</b><span>분실</span></button>`; continue; } // 분실 · 예비키 없음 (사장님 12/04): X · 누를 수 없음
+      if (!h) { html += `<button class="key free${spare}" data-act="key" data-k="${k}" aria-label="${k}번 빈 열쇠${spare ? " (예비키)" : ""}"><b class="num">${k}</b><span>${spare ? "예비" : "&nbsp;"}</span></button>`; continue; }
+      html += `<button class="key ${keyColor(h, k)}${keySoon(h, k) ? " soon" : ""}${h.svc ? " svc" : h.walk ? " walk" : ""}${spare}" data-act="key" data-k="${k}" aria-label="${k}번 ${h.svc ? "서비스 키 " : ""}${esc(h.name)}"><b class="num">${k}</b><span>${esc(h.svc ? svcBoard(h) : h.walk ? walkShort(h) : h.name)}</span></button>`;
     }
     // 설명은 45번 오른쪽 빈 칸에 (사장님이 정한 순서 10/8)
     if (RULES.keys > 40 && RULES.keys <= 45) html += `<div class="legend" style="grid-column: ${RULES.keys - 39} / -1">
-      <span class="row"><span><i></i>빈 열쇠 · 누르면 현장입장</span><span><b class="l-soon">7</b>곧 퇴장</span></span>
+      <span class="row"><span><i></i>빈 열쇠 · 누르면 현장입장</span><span><b class="l-soon">7</b>곧 퇴장</span>${lostNow().length ? `<span><b class="kgone">✕</b>분실</span>` : ""}</span>
       <span class="row"><span><i class="l-in"></i>~ 1시간 50분</span><span><i class="l-pink"></i>~ 2시간</span><span><i class="l-red"></i>2시간 넘음</span></span>
       <span class="row"><span>테두리</span><span><i class="l-nv"></i>네이버</span><span><i class="l-walk"></i>현장</span><span><i class="l-svc"></i>서비스</span></span></div>`;
     $("keys").innerHTML = html;
@@ -2735,7 +2776,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     { const a0 = document.activeElement; if (imeOn && sheet.mode && sheet.mode === imeMode && a0 && $("sheet").contains(a0) && /^(INPUT|TEXTAREA)$/.test(a0.tagName)) { imeLater = true; return; } } // 한글 조합 중 → 끝난 뒤에 (11/30)
     const a = document.activeElement, id = a && a.id && $("sheet").contains(a) ? a.id : "";
     const pos = id && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
-    const keep = ["setbody", "memo-body", "manual-body"].map((k) => [k, $(k) ? $(k).scrollTop : 0]); // 다시 그려도 내려 보던 자리 그대로
+    const keep = ["setbody", "ct-list", "lk-body", "nt-body", "manual-body"].map((k) => [k, $(k) ? $(k).scrollTop : 0]); // 다시 그려도 내려 보던 자리 그대로
     renderSheet0();
     for (const [k, y] of keep) if (y && $(k)) $(k).scrollTop = y;
     if (sheet.mode === "enter" && sheet.ep && $("ep-q")) $("sheet").scrollTop = $("sheet").scrollHeight; // 연속이용 손님 주차를 찾는 중엔 맨 아래(주차 · 등록 완료)가 보이게 (11/30)
@@ -2748,11 +2789,15 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     el.classList.toggle("walksheet", sheet.mode === "walk");
     el.classList.toggle("keysheet", sheet.mode === "key");
     el.classList.toggle("setsheet", sheet.mode === "settings");
-    el.classList.toggle("memosheet", sheet.mode === "memo");
+    el.classList.toggle("ctsheet", sheet.mode === "contacts"); // 왼쪽 위 버튼 셋 (12/04)
+    el.classList.toggle("lksheet", sheet.mode === "lostkeys");
+    el.classList.toggle("ntsheet", sheet.mode === "notice");
     el.classList.toggle("mansheet", sheet.mode === "manual");
     el.classList.toggle("revsheet", sheet.mode === "rev"); // 재방문 안내 (11/15)
     { const t = sheet.mode === "enter" || sheet.mode === "key" ? noteTarget() : null; el.classList.toggle("bcred", !!t && (bcHit(t, 1) || bcHit(t, 2))); el.classList.toggle("bcred2", !!t && bcHit(t, 2)); if (!t) sheet.bcAsk = false; } // BC 원아웃 = 고객 카드 테두리 빨강 (사장님 10/26)
-    if (sheet.mode === "memo") { el.innerHTML = memoSheetHtml(); return; }
+    if (sheet.mode === "contacts") { el.innerHTML = ctSheetHtml(); return; }
+    if (sheet.mode === "lostkeys") { el.innerHTML = lkSheetHtml(); return; }
+    if (sheet.mode === "notice") { el.innerHTML = ntSheetHtml(); return; }
     if (sheet.mode === "manual") { el.innerHTML = manualHtml(); return; }
     if (sheet.mode === "rent") { el.innerHTML = rentHtml(); return; }
     if (sheet.mode === "rev") { el.innerHTML = revHtml(); setTimeout(revFill, 0); return; }
@@ -2772,8 +2817,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (b.status === "확정") {
         let btns = "";
         for (let k = 1; k <= RULES.keys; k++) {
-          const used = !!holderOf(k), on = sheet.keys.includes(k);
-          btns += `<button type="button" class="num ${on ? "on" : ""}" data-act="pickKey" data-k="${k}" ${used || !canEnter || qLock ? "disabled" : ""} aria-pressed="${on}" aria-label="${k}번${used ? " 지급됨" : ""}">${k}</button>`;
+          const used = !!holderOf(k), gone = !used && keyGone(k), on = sheet.keys.includes(k);
+          btns += `<button type="button" class="num ${on ? "on" : ""}${gone ? " gone" : ""}" data-act="pickKey" data-k="${k}" ${used || gone || !canEnter || qLock ? "disabled" : ""} aria-pressed="${on}" aria-label="${k}번${used ? " 지급됨" : gone ? " 분실" : ""}">${k}</button>`;
         }
         pickHtml = `<div class="field"><span class="label">지급할 열쇠 <span class="help num">${party.length > 1 ? "같은 시간 예약 합계" : "예약 수량"} ${need}개만큼 누르세요 · ${sheet.keys.length}/${need} · 흐린 번호는 이미 지급됨</span></span><div class="kpick">${btns}</div></div>${keyOverHtml(b, party, need)}`;
       }
@@ -3069,7 +3114,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (k === "printer") return PRINT.mode === "com" ? PRINT.port || "포트?" : PRINT.sel ? "Windows" : "프린터?";
     if (k === "prints") return `양식 ${tplKinds().length}종`;
     if (k === "event") return EV.on ? (evActive() ? `진행 중 · ${EV.to.slice(5).replace("-", "/")}까지` : "켜짐") : "꺼짐";
-    if (k === "staff") return `${MEMO.staff.length}명 + 관리자`;
+    if (k === "staff") return `${MEMO.staff.length}명`;
     if (k === "api") return REAL ? "" : "체험판";
     if (k === "naver") { const n = (RULES.capAuto.on ? 1 : 0) + (ST.view && ST.view.cfg && ST.view.cfg.on ? 1 : 0); return n ? `켜짐 ${n}` : "꺼짐"; }
     if (k === "etc") return WEV.name ? `${WEV.name} 이벤트` : "";
@@ -3102,14 +3147,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             <div class="caplog">${unpaidLog.slice(0, 8).map((x) => `<div class="${x.ok ? "" : "bad"}"><span class="num">${esc(x.at)}</span> ${esc(x.name)} ${esc(x.time)} ${x.qty}장 ${x.ok ? "취소함" : `실패: ${esc(x.why || "")}`}</div>`).join("")}</div></div>`;
   /** 기타 아래 '정보' */
   const infoHtml = () => updRowHtml() + `<div class="field"><span class="label">정보</span><span class="help">${esc((document.querySelector(".top .tag") || {}).textContent || "체험판")} · 기록은 이 PC 앱 폴더 · 바탕화면 '아스타나키즈-진단'(화면 저장) · '아스타나키즈-이벤트'(이벤트 장부)</span></div>`;
-  /** 근무자 등록 (메모장 이름 · 평일/주말 전달) */
-  /** 근무자 등록 = 메인 화면 메모 상자 (사장님 10/21: 근무자마다 상자 + 관리자 · 글은 이름 · 별칭 · 성) */
+  /** 근무자 등록 = 출근시확인에서 읽음을 누를 이름 (사장님 12/04 — 예전 메모 상자는 없앰) */
   function staffHtml() {
-    return `<div class="field"><span class="label">근무자 <span class="help">메인 화면 시간표 위 메모 상자 = 근무자마다 하나 + 관리자 · 상자 글은 짧게 (이름 · 별칭 · 성) · 근무자를 더하면 상자가 하나 늘어요</span></span>
-      <div class="stafflist">${MEMO.staff.length ? MEMO.staff.map((x, i) => `<div class="staffrow"><input class="cfg staffname" data-i="${i}" value="${esc(x.name)}" maxlength="12" placeholder="이름 · 별칭 · 성" aria-label="${i + 1}번 근무자 상자 글"><button class="btn btn-sm" data-act="staffDel" data-i="${i}" aria-label="${esc(x.name || i + 1 + "번")} 지우기">×</button></div>`).join("") : `<span class="help">아직 없어요 — [+ 근무자 추가]</span>`}</div>
-      <div class="btns"><button class="btn btn-sm" data-act="staffAdd">+ 근무자 추가</button></div></div>
-      <div class="field"><label for="memo-admin">관리자 상자 글 <span class="help">관리자 상자에서 쓰면 고른 근무자(처음엔 모두)에게 같은 내용이 전달돼요</span></label>
-        <input id="memo-admin" class="cfg" maxlength="12" value="${esc(MEMO.admin)}" style="max-width:220px" aria-label="관리자 상자 글"></div>`;
+    return `<div class="field"><span class="label">근무자 <span class="help">메인 화면 왼쪽 위 [출근시확인]에서 공지를 읽고 누를 이름 · 짧게 (이름 · 별칭 · 성)</span></span>
+      <div class="stafflist">${MEMO.staff.length ? MEMO.staff.map((x, i) => `<div class="staffrow"><input class="cfg staffname" data-i="${i}" value="${esc(x.name)}" maxlength="12" placeholder="이름 · 별칭 · 성" aria-label="${i + 1}번 근무자 이름"><button class="btn btn-sm" data-act="staffDel" data-i="${i}" aria-label="${esc(x.name || i + 1 + "번")} 지우기">×</button></div>`).join("") : `<span class="help">아직 없어요</span>`}</div>
+      <div class="btns"><button class="btn btn-sm" data-act="staffAdd">+ 근무자 추가</button></div></div>`;
   }
   /** 긴 설명을 [?] 뒤로 (V2.0 · 사장님 10/21 '설명은 따로 깔끔하게') — 칸 이름 옆 설명 · longhelp 표시한 덩어리 */
   function qhelpify(root) {
@@ -5718,14 +5760,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
      그림 = prototype/manual/*.jpg (체험판 화면 · apps/desk/tools/manual-shots.js 로 다시 찍음 · 설치본은 desk.html 옆 manual/)
      MANUAL_MARKS = 그림 1의 번호 자리 (% · 찍을 때 나온 값) */
   const MANUAL_MARKS = [[13.9, 0.6], [39.4, 0], [1, 5.3], [1, 12.3], [23.4, 12.3], [48.7, 10.3], [48.7, 59.5], [48.7, 66.5], [68.8, 0.5]];
-  const MANUAL_TOC = [["man1", "① 화면 한눈에"], ["man2", "② 예약 손님 입장"], ["man3", "③ 현장 손님 입장"], ["man4", "④ 퇴장 · 열쇠 반납"], ["man5", "⑤ 마감 · 일괄 반납"], ["man6", "⑥ 주차등록"], ["man7", "⑦ 메모장"], ["man8", "⑧ 이럴 땐"]];
+  const MANUAL_TOC = [["man1", "① 화면 한눈에"], ["man2", "② 예약 손님 입장"], ["man3", "③ 현장 손님 입장"], ["man4", "④ 퇴장 · 열쇠 반납"], ["man5", "⑤ 마감 · 일괄 반납"], ["man6", "⑥ 주차등록"], ["man7", "⑦ 연락처 · 분실키 · 출근시확인"], ["man8", "⑧ 이럴 땐"]];
   const manImg = (f, alt) => `<img src="manual/${f}" alt="${alt}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'help',textContent:'(그림을 못 불러옴 — ${alt})'}))">`;
   const manSteps = (rows, tip) => `<div class="mansteps">${rows.map((r, i) => `<div><span class="n">${i + 1}</span><span>${r}</span></div>`).join("")}${tip ? `<div class="tip">${tip}</div>` : ""}</div>`;
   function manualHtml() {
     const keys = [
       ["1", "<b>포스 전환 · 환전 오픈</b> — POS 화면으로 / 현금통 열기 · <b>오늘 수량조절</b> 스위치 — 그날만 네이버 판매 수량 자동조절을 켜고 끔 (사람이 몰리는 평일엔 켜기)"],
       ["2", "<b>반납안내 커튼</b> — 손잡이를 내리면 손님께 반납 안내를 크게 (아래를 누르면 걷힘)"],
-      ["3", "<b>메모 상자</b> — 근무자마다 하나 + 관리자 · 숫자 = 아직 완료 안 한 것 (칠해져 있으면 새 전달)"],
+      ["3", "<b>[연락처] [분실키] [출근시확인]</b> — 출근하면 [출근시확인]에서 공지를 읽고 내 이름 · 숫자 = 분실 중 열쇠 · 아직 다 읽지 않은 공지"],
       ["4", "<b>시간표</b> — 시간마다 완료 · 확정 · 잔여 · 시간 줄을 누르면 그 시간 예약자 (네이버에서 다시 불러옴)"],
       ["5", "<b>새로고침 · 예약자</b> — 고른 시간의 네이버 예약 카드 · 파랑 <b>미입장</b> 카드를 눌러 입장 · 위 <b>[+ 예약 없음]</b> = 네이버 예약은 취소(수수료)됐지만 입장시키는 손님 등록 → 그 시간에 '예약 없음' 카드"],
       ["6", "<b>열쇠판</b> — 숫자 = 열쇠 번호 · 바탕색 = 이용 시간 · <b>번호가 노랑</b> = 곧 퇴장 (10분 전 · 1시간 50분 손님은 1시간 40분부터) · 테두리 = 네이버(흰색) / 현장(파랑) / 서비스(흰 점선)"],
@@ -5770,13 +5812,13 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           "<b>차량번호</b> 뒷자리를 넣고 <b>[검색]</b>",
           "목록에서 차를 고르면 버튼이 <b>하나</b>만 나와요 — 16시 전 입차 <b>[2시간 30분 무료]</b> · 16시 뒤 입차 <b>[오늘 무료]</b> → 누르면 뒤의 아마노에도 같이 들어가요",
         ], "주말 · 공휴일 · 대체공휴일만 등록해요 (평일은 무료 출차라 버튼 없음) · <b>연속이용 손님</b>은 고객카드 맨 아래 <b>주차</b>에서 차를 찾아 <b>[5시간 무료]</b>(16시 뒤 [오늘 무료]) — 일행 차가 여러 대면 하나씩 더 · 맨 아래 줄 = 아마노 진행 상황 · 빨간 글이면 실패 → 다시 하거나 관리자에게")}</div></section>
-        <section class="mansec" id="man7"><div>${manImg("m7-memo.jpg", "메모장")}</div><div><h4>⑦ 메모장</h4>${manSteps([
-          "시간표 위 <b>내 이름 상자</b>를 누른다 — 숫자 = 아직 완료 안 한 것 (칠해져 있으면 새 전달)",
-          "<b>받은 전달</b>: 읽고 <b>[접수]</b> → 할 일을 마치면 <b>[완료]</b> (알리기만 한 것은 바로 [완료])",
-          "<b>내 메모</b>: 쓰고 Enter → 할 일 · 마치면 ☐ 를 눌러 <b>완료</b> (지난 기록에 남음 · 잘못 쓴 것은 ×)",
-          "<b>전달하기</b>: 받을 사람을 고르고(여럿 · 모두) 쓰고 Enter — <b>보낸 전달</b>에서 사람마다 접수 · 완료가 보여요",
-          "<b>지난 기록</b> · <b>전체 전달 기록</b>(모두 같이 봄) · 맨 위 <b>찾기</b>",
-        ], "관리자 상자에서 쓰면 근무자 모두에게 같은 내용이 가요 · 메모는 이 PC 에만 · 상자 이름은 관리자가 운영 설정 → 근무자 등록에서")}</div></section>
+        <section class="mansec" id="man7"><div>${manImg("m7-memo.jpg", "출근시확인 · 분실키")}</div><div><h4>⑦ 연락처 · 분실키 · 출근시확인</h4>${manSteps([
+          "출근하면 시간표 위 <b>[출근시확인]</b> — 관리자 공지를 읽고 <b>내 이름</b>을 누른다 (숫자 = 아직 다 읽지 않은 공지 · 잘못 누르면 다시 눌러 취소)",
+          "<b>[분실키]</b>: 잃어버린 열쇠 번호를 누르고 가져간 손님(예약 날짜 · 시각 · 이름) · 반납 일정(통화한 내용) · 톡톡 안내를 적는다",
+          "예비키가 있으면 <b>[예비키 사용]</b>(열쇠판에 작은 '예비') · 없으면 <b>[예비키 없음]</b>(열쇠판 X · 누를 수 없음) → <b>[분실 등록]</b>",
+          "열쇠를 찾으면 [분실키] → 그 번호 → <b>[찾음 · 반납됨]</b> — 열쇠판에 다시 나와요",
+          "<b>[연락처]</b>: 비상시 서로 연락할 이름 · 전화번호 · 비고 (추가 · 고치기 · 지우기)",
+        ], "직원 사이 전달은 카톡으로 · 공지는 관리자가 [출근시확인]에서 써요 · 이름은 관리자가 운영 설정 → 근무자 등록에서")}</div></section>
         <section class="mansec full" id="man8"><h4>⑧ 이럴 땐</h4><div class="mansteps">
           <div class="tip"><b>예약이 안 보이면</b> → 가운데 위 <b>[새로고침]</b> 또는 시간표의 그 시간 줄을 누름 (네이버 예약은 09:50부터 매시 20분 · 50분에 자동)</div>
           <div class="tip"><b>빨간 글 · 빨간 상자</b> = 지금 확인할 문제 (초과요금 · 실패) — 그 일을 먼저</div>
@@ -5790,39 +5832,33 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       </div>`;
   }
 
-  // ── 근무자 메모장 (V2.0 · 사장님 10/21 다시: 사람마다 상자) ─────────────────────
-  /* 시간표 위 상자 = 근무자마다 하나 + 관리자 (운영 설정 → 근무자 등록에서 더하면 상자가 늘어남 · 상자 글 = 이름 · 별칭 · 성)
-     - 평일 1명 · 주말 2명이 돌아가며 PC 앞 → 날(평일 / 주말)로 나누지 않고 사람마다
-     - 상자 숫자 = 아직 완료 안 한 것 (내 메모 + 받은 전달) — 쓴 것이 없어도 받은 전달이 있으면 보임 · 아직 접수 안 한 새 전달이 있으면 칠함
-     - 상자 → 그 사람 메모장
-       · 받은 전달: [접수](받았어요 · 보낸 사람이 봄) → 할 일을 마치면 [완료] (알리기만 한 것은 바로 [완료])
-       · 내 메모: 쓰고 Enter → 할 일 · ☐ = 완료(지난 기록 · 되돌리기) · × 지우기
-       · 전달하기: 받을 사람 고르기(여럿 · 관리자 상자는 처음부터 모든 근무자) → 쓰고 Enter
-       · 보낸 전달: 사람마다 아직 / 접수 / 완료 (아무도 접수 안 했으면 [회수])
-       · 지난 기록(내가 완료한 것) · 전체 전달 기록(모두 같이 봄) · 찾기
-     - 앱: 이 PC 앱 폴더 staff-memo.json (staff-memo.js) · 체험판: 이 브라우저 · 클라우드로 안 보냄 */
-  const MEMO_LS = "astanakiz-staffmemo", MEMO_ADMIN = "admin";
-  const MEMO = { admin: "관리자", staff: [], notes: [], msgs: [] };
+  // ── 왼쪽 위 버튼 셋 (2.48 · 사장님 12/04): 연락처 · 분실키 · 출근시확인 ─────────────────────
+  /* 직원 사이 전달은 카톡으로 — 예전 근무자 상자(메모 · 전달 · 접수 · 완료) 화면은 없앰 (지난 메모 · 전달은 파일에 그대로 둠)
+     ① 연락처: 이름 · 전화번호 · 비고 — 비상시 서로 연락 (추가 · 고치기 · 지우기)
+     ② 분실키: 열쇠 45개 → 번호를 누르면 가져간 손님(예약 날짜 · 시각 · 이름) · 반납 일정(통화한 내용) · 톡톡 안내 체크 → [예비키 사용] 또는 [예비키 없음] → [분실 등록]
+        예비키 사용 = 그 번호를 예비키로 그대로 씀 (열쇠판에 작은 '예비') · 예비키 없음 = 열쇠판에 X · 누를 수 없음 (입장 창 · 현장입장 · 서비스 키 · 현장 가능 수에서도 빠짐)
+        지금 손님이 가진 열쇠를 분실 등록하면 그 열쇠는 반납 처리 (손님은 이미 나감) · 찾으면 [찾음 · 반납됨] → 열쇠판에 다시 · 지난 분실 기록
+     ③ 출근시확인: 관리자가 공지를 씀 → 근무자는 출근해서 읽고 자기 이름을 누름 (읽은 때가 남음 · 잘못 누르면 다시 눌러 취소) · 관리자가 [끝내기] → 지난 공지
+        근무자 = 운영 설정 → 근무자 등록 (읽음 표시할 이름) · 버튼 숫자 = 아직 다 읽지 않은 공지
+     - 앱: 이 PC 앱 폴더 staff-memo.json (staff-memo.js) · 두 PC 연결이면 연결 코드로 잠근 우편함으로 두 PC 가 같이 · 체험판: 이 브라우저
+     - 사무실 PC: 연락처 · 출근시확인은 그대로 쓰고 · 분실키는 보기만 (열쇠는 현장 POS 가 다룸) */
+  const MEMO_LS = "astanakiz-staffmemo";
   const MEMO_APP = () => APP && !!(window.desk && window.desk.memo);
   let memoTimer = 0;
-  /** 읽기: 2번 모양 · 체험판에 남은 1번 모양(평일 ↔ 주말 전달)은 전달로 (받는 사람 = 쓴 사람 빼고 모든 근무자) */
   function memoLoad(v) {
     if (!v || (v.v !== 1 && v.v !== 2)) return;
     MEMO.admin = String(v.admin || "관리자");
     MEMO.staff = (Array.isArray(v.staff) ? v.staff : []).map((s) => ({ id: s.id, name: s.name || "" }));
-    MEMO.notes = Array.isArray(v.notes) ? v.notes : [];
-    MEMO.msgs = Array.isArray(v.msgs) ? v.msgs : [];
-    for (const h of v.v === 1 && Array.isArray(v.hand) ? v.hand : []) {
-      const to = MEMO.staff.map((s) => s.id).filter((p) => p !== h.by);
-      if (to.length) MEMO.msgs.push({ id: h.id, from: h.by || "", to, text: h.text, at: h.at, st: h.ok ? Object.fromEntries(to.map((p) => [p, { ack: h.ok, done: h.ok }])) : {} });
-    }
+    for (const f of MEMO_LISTS) MEMO[f] = Array.isArray(v[f]) ? v[f] : [];
   }
-  if (MEMO_APP()) window.desk.memo.get().then((r) => { if (r && r.ok) { memoLoad(r.memo); renderMemoBoxes(); if (sheet.mode === "memo" || (sheet.mode === "settings" && sheet.tab === "staff")) renderSheet(); } }, () => {});
+  const TB_MODES = ["contacts", "lostkeys", "notice"];
+  const tbSheetOpen = () => TB_MODES.includes(sheet.mode) || (sheet.mode === "settings" && sheet.tab === "staff");
+  if (MEMO_APP()) window.desk.memo.get().then((r) => { if (r && r.ok) { memoLoad(r.memo); renderAll(); if (tbSheetOpen()) renderSheet(); } }, () => {});
   else try { memoLoad(JSON.parse(localStorage.getItem(MEMO_LS))); } catch (e) { /* 없음 */ }
   function memoSave() {
     clearTimeout(memoTimer); memoTimer = 0;
-    const d = { v: 2, admin: MEMO.admin, staff: MEMO.staff, notes: MEMO.notes, msgs: MEMO.msgs };
-    if (MEMO_APP()) window.desk.memo.set(d).then((r) => { if (!(r && r.ok)) toast(`메모 저장 실패: ${(r && r.why) || "응답 없음"}`, 8000); }, (e) => toast(`메모 저장 실패: ${e}`, 8000));
+    const d = Object.assign({ v: 2, admin: MEMO.admin, staff: MEMO.staff }, Object.fromEntries(MEMO_LISTS.map((f) => [f, MEMO[f]])));
+    if (MEMO_APP()) window.desk.memo.set(d).then((r) => { if (!(r && r.ok)) toast(`저장 실패: ${(r && r.why) || "응답 없음"}`, 8000); }, (e) => toast(`저장 실패: ${e}`, 8000));
     else try { localStorage.setItem(MEMO_LS, JSON.stringify(d)); } catch (e) { /* 저장 못 해도 화면은 동작 */ }
     renderMemoBoxes();
   }
@@ -5831,87 +5867,111 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const memoStamp = () => `${TODAY} ${hm(now)}`;
   /** "2026-10-21 13:40" → 오늘이면 13:40 · 아니면 10/21 13:40 */
   const memoWhen = (at) => (!at ? "" : at.slice(0, 10) === TODAY ? at.slice(11) : `${+at.slice(5, 7)}/${+at.slice(8, 10)} ${at.slice(11)}`);
-  /** 상자 차례: 근무자(등록한 차례) → 관리자 */
-  const memoPeople = () => MEMO.staff.map((s) => ({ id: s.id, name: s.name || "이름 없음" })).concat([{ id: MEMO_ADMIN, name: MEMO.admin || "관리자", admin: true }]);
   const staffName = (id) => { if (id === MEMO_ADMIN) return MEMO.admin || "관리자"; const x = id && MEMO.staff.find((s) => s.id === id); return x ? x.name || "이름 없음" : id ? "지운 근무자" : ""; };
-  const memoSt = (m, p) => (m.st || {})[p] || {};
-  const memoMsgDone = (m) => m.to.every((p) => memoSt(m, p).done);
-  /** 그 사람이 아직 완료 안 한 것: 내 메모 · 받은 전달 (fresh = 아직 접수 안 한 전달) */
-  function memoTodo(id) {
-    const notes = MEMO.notes.filter((n) => n.who === id && !n.done);
-    const inbox = MEMO.msgs.filter((m) => m.to.includes(id) && !memoSt(m, id).done);
-    return { notes, inbox, fresh: inbox.filter((m) => !memoSt(m, id).ack), n: notes.length + inbox.length };
-  }
-  /** 메인 화면 상자 (화면을 그릴 때마다) */
+  /** 출근시확인: 그 공지를 그 사람이 읽었나 · 아직 다 안 읽은 지금 공지 */
+  const readOf = (n, who) => MEMO.reads.find((r) => r.n === n && r.who === who);
+  const ntActive = () => MEMO.notices.filter((n) => !n.end);
+  const ntUnread = (n) => MEMO.staff.filter((s) => !readOf(n.id, s.id));
+  /** 메인 화면 왼쪽 위 버튼 셋 (화면을 그릴 때마다) */
   function renderMemoBoxes() {
     const el = $("memo-boxes");
     if (!el) return;
-    el.innerHTML = memoPeople().map((p) => {
-      const o = memoTodo(p.id);
-      const tip = `${p.name} 메모장${o.n ? ` — 완료 안 한 것 ${o.n} (내 메모 ${o.notes.length} · 받은 전달 ${o.inbox.length}${o.fresh.length ? ` · 새 전달 ${o.fresh.length}` : ""})` : ""}`;
-      return `<button class="mbox ${p.admin ? "adm" : ""}" data-act="memoOpen" data-id="${p.id}" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="mname">${esc(p.name)}</span>${o.n ? `<span class="mcnt num ${o.fresh.length ? "new" : ""}">${o.n}</span>` : ""}</button>`;
+    const lost = lostNow(), gone = lost.filter((x) => x.spare !== "use").length;
+    const unread = ntActive().filter((n) => !MEMO.staff.length || ntUnread(n).length).length;
+    const btn = (act, name, tip, cnt, hot) => `<button class="mbox tb" data-act="${act}" title="${esc(tip)}" aria-label="${esc(tip)}"><span class="mname">${name}</span>${cnt ? `<span class="mcnt num ${hot ? "new" : ""}">${cnt}</span>` : ""}</button>`;
+    el.innerHTML = [
+      btn("ctOpen", "연락처", `연락처 — 비상시 서로 연락 (${MEMO.contacts.length}명)`, 0, false),
+      btn("lkOpen", "분실키", `분실키${lost.length ? ` — 분실 중 ${lost.length}개 (예비키 사용 ${lost.length - gone} · 예비키 없음 ${gone})` : " — 없음"}`, lost.length, gone > 0),
+      btn("ntOpen", "출근시확인", `출근시확인${unread ? ` — 아직 다 읽지 않은 공지 ${unread}` : ""}`, unread, true),
+    ].join("");
+  }
+
+  // ① 연락처
+  /** 전화번호 보이기: 휴대폰 · 지역번호면 하이픈 · 그 밖은 쓴 그대로 */
+  const ctPhone = (p) => { const d = digits(p || ""); return /^02\d{7,8}$/.test(d) ? `02-${d.slice(2, -4)}-${d.slice(-4)}` : /^0\d{9,10}$/.test(d) ? `${d.slice(0, 3)}-${d.slice(3, -4)}-${d.slice(-4)}` : String(p || ""); };
+  function ctSheetHtml() {
+    const ed = sheet.edit ? MEMO.contacts.find((x) => x.id === sheet.edit) : null, f = sheet.cf || {};
+    const v = (id, def) => esc(f[id] ?? def ?? "");
+    const rows = MEMO.contacts.map((c) => `<div class="ctrow${ed && ed.id === c.id ? " on" : ""}"><b class="ctname">${esc(c.name)}</b><span class="ctphone num">${esc(ctPhone(c.phone)) || `<span class="help">번호 없음</span>`}</span><span class="ctnote">${esc(c.note)}</span>
+        <span class="ctbtns"><button class="btn btn-sm" data-act="ctEdit" data-id="${c.id}">고치기</button><button class="btn btn-sm" data-act="ctDel" data-id="${c.id}" aria-label="${esc(c.name)} 지우기">×</button></span></div>`).join("");
+    return `<h3 id="sheet-title">연락처 <span class="help">비상시 서로 연락 · ${APP ? "이 PC (두 PC 연결이면 같이)" : "체험판: 이 브라우저"}</span><button class="x" data-act="close" aria-label="닫기">×</button></h3>
+      <div class="ctlist" id="ct-list">${rows || `<span class="help">아직 없어요 — 아래에서 이름 · 전화번호를 넣고 [추가]</span>`}</div>
+      <div class="ctform"><h4>${ed ? `고치기 — ${esc(ed.name)}` : "연락처 추가"}</h4>
+        <div class="ctgrid"><label>이름<input id="ct-name" class="cfg" maxlength="20" autocomplete="off" value="${v("ct-name", ed && ed.name)}" placeholder="홍길동" data-autofocus></label>
+          <label>전화번호<input id="ct-phone" class="cfg num" inputmode="tel" maxlength="20" autocomplete="off" value="${v("ct-phone", ed && ed.phone)}" placeholder="010-0000-0000"></label>
+          <label class="wide">비고<input id="ct-note" class="cfg" maxlength="100" autocomplete="off" value="${v("ct-note", ed && ed.note)}" placeholder="예: 매니저 · 평일 오전 · 열쇠 담당"></label></div>
+        <div class="btns"><button class="btn btn-ink" data-act="ctSave">${ed ? "저장" : "추가"}</button>${ed ? `<button class="btn" data-act="ctCancel">취소</button>` : ""}</div></div>`;
+  }
+
+  // ② 분실키
+  const lkWho = (h) => (h.svc ? svcWho(h) : h.walk ? `현장${h.phone ? " " + fmtPhone(h.phone) : ""}` : h.name || "");
+  /** 열쇠 번호를 눌렀을 때 등록 칸 처음 값: 지금 가진 손님이 있으면 그 손님 (예약 날짜 · 시각 · 이름) */
+  function lkPrefill(k) {
+    const h = holderOf(k);
+    return h ? { "lk-day": h.day || TODAY, "lk-time": h.slot != null ? hm(h.slot) : "", "lk-name": lkWho(h) } : { "lk-day": TODAY, "lk-time": "", "lk-name": "" };
+  }
+  const lkMd = (day, time) => (day ? `${+day.slice(5, 7)}/${+day.slice(8, 10)}` : "") + (time ? ` ${time}` : "");
+  const lkSpareTxt = (x) => (x.spare === "use" ? "예비키 사용 중" : "예비키 없음 — 열쇠판 X");
+  function lkRowHtml(x) {
+    return `<button class="lkrow ${x.spare === "use" ? "spare" : "gone"}${x.back ? " back" : ""}" data-act="lkPick" data-k="${x.key}">
+      <b class="num">${x.key}번</b><span>${x.back ? `${esc(memoWhen(x.back))} 찾음` : esc(lkSpareTxt(x))}</span><span>${esc(x.name || "손님 모름")}${x.day || x.time ? ` · ${esc(lkMd(x.day, x.time))} 예약` : ""}</span>
+      <span class="help">${x.plan ? `반납: ${esc(x.plan)}` : "반납 일정 없음"} · 톡톡 ${x.talk ? "안내함 ✓" : "안 함"} · ${esc(memoWhen(x.at))} 등록</span></button>`;
+  }
+  function lkFormHtml(k) {
+    const rec = lostOf(k), h = holderOf(k), f = sheet.lf || {};
+    if (rec) return `<div class="lkrec ${rec.spare === "use" ? "spare" : "gone"}"><h4><b class="num">${k}번</b> 분실 · ${esc(lkSpareTxt(rec))}</h4>
+        <div class="kv"><span class="help">가져간 손님</span><span>${esc(rec.name || "손님 모름")}${rec.day || rec.time ? ` · ${esc(lkMd(rec.day, rec.time))} 예약` : ""}</span>
+          <span class="help">등록</span><span class="num">${esc(memoWhen(rec.at))}</span></div>
+        <label class="lkl">반납 일정 (통화한 내용)<input id="lk-plan2" class="cfg" maxlength="100" autocomplete="off" value="${esc(rec.plan)}" placeholder="예: 12/6 토요일에 가져다 주신다고 함"></label>
+        <label class="chk"><input type="checkbox" id="lk-talk2" ${rec.talk ? "checked" : ""}> 톡톡 안내함</label>
+        <div class="seg2 lkspare">${[["use", "예비키 사용"], ["none", "예비키 없음"]].map(([v, t]) => `<button class="${rec.spare === v ? "on" : ""}" data-act="lkSpare" data-v="${v}" aria-pressed="${rec.spare === v}">${t}</button>`).join("")}</div>
+        <div class="btns"><button class="btn btn-ink" data-act="lkBack">찾음 · 반납됨</button><button class="btn btn-sm" data-act="lkDel">잘못 등록 — 지우기</button></div></div>`;
+    const spare = f.spare || "", v = (id) => esc(f[id] ?? "");
+    return `<div class="lkform"><h4><b class="num">${k}번</b> 분실 등록</h4>
+        ${h ? `<div class="help lkheld">지금 ${esc(lkWho(h))}${h.slot != null ? ` (${hm(h.slot)})` : ""} 손님이 가진 열쇠예요 — 분실 등록하면 이 열쇠는 반납 처리돼요</div>` : ""}
+        <div class="lkgrid2"><label>예약 날짜<input id="lk-day" type="date" class="cfg num" value="${v("lk-day")}"></label>
+          <label>예약 시각<input id="lk-time" type="time" class="cfg num" step="1800" value="${v("lk-time")}"></label>
+          <label class="wide">이름<input id="lk-name" class="cfg" maxlength="20" autocomplete="off" value="${v("lk-name")}" placeholder="가져간 손님 이름"></label>
+          <label class="wide">반납 일정 (통화한 내용)<input id="lk-plan" class="cfg" maxlength="100" autocomplete="off" value="${v("lk-plan")}" placeholder="예: 12/6 토요일에 가져다 주신다고 함"></label></div>
+        <label class="chk"><input type="checkbox" id="lk-talk" ${f["lk-talk"] ? "checked" : ""}> 톡톡 안내함</label>
+        <div class="seg2 lkspare" role="group" aria-label="예비키">${[["use", "예비키 사용"], ["none", "예비키 없음"]].map(([x, t]) => `<button class="${spare === x ? "on" : ""}" data-act="lkSpare" data-v="${x}" aria-pressed="${spare === x}">${t}</button>`).join("")}</div>
+        <div class="help">${spare === "use" ? "예비키로 그대로 써요 — 열쇠판에 작은 '예비' 표시" : spare === "none" ? "열쇠판에 X — 그 번호는 누를 수 없어요 (현장 가능 수에서도 빠짐)" : "예비키가 있으면 [예비키 사용] · 없으면 [예비키 없음]"}</div>
+        <div class="btns"><button class="btn btn-ink" data-act="lkSave" ${spare ? "" : "disabled"}>분실 등록</button></div></div>`;
+  }
+  function lkSheetHtml() {
+    const k = sheet.k, lost = lostNow(), past = MEMO.lost.filter((x) => x.back).slice(-30).reverse();
+    let grid = "";
+    for (let i = 1; i <= RULES.keys; i++) {
+      const r = lostOf(i), h = holderOf(i);
+      grid += `<button class="lkkey ${r ? (r.spare === "use" ? "spare" : "gone") : h ? "held" : ""}${i === k ? " sel" : ""}" data-act="lkPick" data-k="${i}" aria-pressed="${i === k}" aria-label="${i}번${r ? ` 분실 · ${r.spare === "use" ? "예비키 사용" : "예비키 없음"}` : h ? " 사용 중" : ""}"><b class="num">${i}</b>${r ? `<small>${r.spare === "use" ? "예비" : "X"}</small>` : ""}</button>`;
+    }
+    return `<h3 id="sheet-title">분실키 <span class="help">잃어버린 열쇠 등록 · 예비키 · 찾으면 반납</span><button class="x" data-act="close" aria-label="닫기">×</button></h3>
+      <div class="lkwrap"><div class="lkleft"><div class="lkkeys">${grid}</div>
+          <div class="help lklegend"><span><i class="l-held"></i>사용 중</span><span><i class="l-spare"></i>예비키 사용</span><span><b class="l-x">X</b>예비키 없음 (열쇠판 X)</span></div></div>
+        <div class="lkright" id="lk-body">${k ? lkFormHtml(k) : `<div class="help lkhint">잃어버린 열쇠 번호를 누르세요 — 가져간 손님 · 반납 일정 · 톡톡 안내를 적고 예비키를 골라 [분실 등록] · 찾으면 [찾음 · 반납됨]</div>`}
+          <h4>분실 중 <span class="help num">${lost.length}개</span></h4><div class="lklist">${lost.slice().reverse().map(lkRowHtml).join("") || `<span class="help">없어요</span>`}</div>
+          ${past.length ? `<details class="lkpast"><summary>지난 분실 기록 <span class="help num">${past.length}</span></summary><div class="lklist">${past.map(lkRowHtml).join("")}</div></details>` : ""}</div></div>`;
+  }
+
+  // ③ 출근시확인
+  function ntCardHtml(n) {
+    const readers = MEMO.staff.map((s) => {
+      const r = readOf(n.id, s.id);
+      return `<button class="rd ${r ? "on" : ""}" data-act="ntRead" data-n="${n.id}" data-who="${s.id}" aria-pressed="${!!r}" title="${r ? `${esc(s.name)} ${esc(memoWhen(r.at))} 읽음 — 다시 누르면 취소` : `${esc(s.name)} — 읽었으면 눌러요`}">${esc(s.name || "이름 없음")}${r ? ` ✓<small class="num">${esc(memoWhen(r.at))}</small>` : ""}</button>`;
     }).join("");
+    const un = ntUnread(n).length;
+    return `<div class="ntcard ${n.end ? "ended" : un || !MEMO.staff.length ? "" : "allread"}"><div class="nttext">${esc(n.text)}</div>
+      <small class="num">${esc(memoWhen(n.at))} 관리자${n.end ? ` · ${esc(memoWhen(n.end))} 끝냄` : MEMO.staff.length ? ` · ${un ? `아직 ${un}명` : "모두 읽음"}` : ""}</small>
+      <div class="ntreads">${readers || `<span class="help">운영 설정 → 근무자 등록에 이름을 넣으면 여기 이름이 생겨요</span>`}</div>
+      <div class="ntadm">${n.end ? `<button class="btn btn-sm" data-act="ntEnd" data-id="${n.id}" data-v="0">다시 걸기</button>` : `<button class="btn btn-sm" data-act="ntEnd" data-id="${n.id}" data-v="1">끝내기</button>`}<button class="btn btn-sm" data-act="ntDel" data-id="${n.id}">지우기</button></div></div>`;
   }
-  const memoDraft = (k) => esc((sheet.draft || {})[k] || "");
-  const memoMark = (t, q) => { const e = esc(t); if (!q) return e; const i = t.toLowerCase().indexOf(q.toLowerCase()); return i < 0 ? e : esc(t.slice(0, i)) + `<mark>${esc(t.slice(i, i + q.length))}</mark>` + esc(t.slice(i + q.length)); };
-  /** 받는 사람마다 아직 · 접수 · 완료 */
-  const memoStatus = (m) => m.to.map((p) => { const x = memoSt(m, p); return `<span class="mst ${x.done ? "done" : x.ack ? "ack" : ""}" title="${esc(staffName(p))} ${x.done ? `${memoWhen(x.done)} 완료` : x.ack ? `${memoWhen(x.ack)} 접수` : "아직 접수 안 함"}">${esc(staffName(p))} ${x.done ? "완료" : x.ack ? "접수" : "아직"}</span>`; }).join("");
-  const memoFromTo = (m) => `${esc(staffName(m.from) || "?")} → ${esc(m.to.map(staffName).join(", "))}`;
-  function memoInHtml(m, me) {
-    const x = memoSt(m, me);
-    return `<div class="mitem ${x.ack ? "" : "fresh"} ${m.from === MEMO_ADMIN ? "fromadm" : ""}"><span>${esc(m.text)}<small class="num">${esc(staffName(m.from) || "?")}${m.to.length > 1 ? ` → ${m.to.length}명` : ""} · ${esc(memoWhen(m.at))}${x.ack ? ` · ${esc(memoWhen(x.ack))} 접수` : ""}</small></span>${x.ack ? "" : `<button class="btn btn-sm mack" data-act="memoAck" data-id="${m.id}" title="받았어요 — 보낸 사람이 봐요">접수</button>`}<button class="btn btn-sm mfin" data-act="memoFin" data-id="${m.id}" title="할 일을 마쳤거나 알리기만 한 것 → 지난 기록으로">완료</button></div>`;
-  }
-  function memoNowHtml() {
-    const me = sheet.who, o = memoTodo(me);
-    const others = memoPeople().filter((p) => p.id !== me);
-    const allOn = others.length > 0 && others.every((p) => sheet.to.includes(p.id));
-    const sent = MEMO.msgs.filter((m) => m.from === me && !memoMsgDone(m)).reverse();
-    const toNames = sheet.to.map(staffName).join(" · ");
-    const inbox = o.inbox.slice().reverse().map((m) => memoInHtml(m, me)).join("") || `<span class="help">없어요</span>`;
-    const notes = o.notes.slice().reverse().map((n) => `<div class="mitem"><button class="mchk" data-act="memoDone" data-id="${n.id}" aria-label="완료" title="마쳤으면 눌러요 → 지난 기록"></button><span>${esc(n.text)}<small class="num">${esc(memoWhen(n.at))}</small></span><button class="btn btn-sm" data-act="memoDel" data-id="${n.id}" aria-label="지우기" title="지우기">×</button></div>`).join("") || `<span class="help">할 일이 없어요</span>`;
-    const send = others.length ? `<div class="mto" role="group" aria-label="받을 사람">${others.length > 1 ? `<button class="${allOn ? "on" : ""}" aria-pressed="${allOn}" data-act="memoTo" data-id="*">모두</button>` : ""}${others.map((p) => `<button class="${sheet.to.includes(p.id) ? "on" : ""} ${p.admin ? "adm" : ""}" aria-pressed="${sheet.to.includes(p.id)}" data-act="memoTo" data-id="${p.id}">${esc(p.name)}</button>`).join("")}</div>
-        <div class="madd"><input id="memo-msg" class="cfg" maxlength="300" value="${memoDraft("memo-msg")}" placeholder="${toNames ? `${esc(toNames)}에게 — 쓰고 Enter` : "받을 사람을 먼저 고르세요"}" aria-label="전달할 말" autocomplete="off"><button class="btn btn-sm btn-ink" data-act="memoSend">전달</button></div>`
-      : `<span class="help">전달할 사람이 없어요 — 관리자가 운영 설정 → 근무자 등록에서 근무자를 넣어요</span>`;
-    const sentHtml = sent.map((m) => `<div class="mitem sent"><span>${esc(m.text)}<small class="num">${esc(memoWhen(m.at))} → ${memoStatus(m)}</small></span>${Object.keys(m.st || {}).length ? "" : `<button class="btn btn-sm" data-act="memoRecall" data-id="${m.id}" title="아무도 접수 안 했을 때만 거둘 수 있어요">회수</button>`}</div>`).join("") || `<span class="help">없어요</span>`;
-    return `<div class="mnow"><div class="mcol">
-        <section class="msec"><h4>받은 전달 ${o.inbox.length ? `<span class="help num">완료 안 한 것 ${o.inbox.length}${o.fresh.length ? ` · 새로 ${o.fresh.length}` : ""}</span>` : ""}</h4>${inbox}<span class="help">[접수] = 받았어요 (보낸 사람이 봐요) · 할 일을 마치면 [완료] · 알리기만 한 것은 바로 [완료]</span></section>
-        <section class="msec"><h4>내 메모 ${o.notes.length ? `<span class="help num">할 일 ${o.notes.length}</span>` : ""}</h4><div class="madd"><input id="memo-new" class="cfg" maxlength="300" value="${memoDraft("memo-new")}" placeholder="내 메모 — 쓰고 Enter" aria-label="내 메모 쓰기" autocomplete="off"><button class="btn btn-sm" data-act="memoAdd">추가</button></div><div class="mlist">${notes}</div></section>
-      </div><div class="mcol">
-        <section class="msec"><h4>${me === MEMO_ADMIN ? "근무자에게 전달" : "전달하기"} <span class="help">받을 사람 고르기 (여럿)</span></h4>${send}</section>
-        <section class="msec"><h4>보낸 전달 <span class="help">완료 안 된 것 · 사람마다 접수 / 완료</span></h4>${sentHtml}</section>
-      </div></div>`;
-  }
-  /** 지난 기록: 이 사람이 완료한 내 메모 · 받은 전달 · 모두 완료된 보낸 전달 (완료한 때 늦은 것부터) */
-  function memoPastHtml() {
-    const me = sheet.who;
-    const last = (m) => m.to.map((p) => memoSt(m, p).done || "").sort().pop() || m.at;
-    const rows = [
-      ...MEMO.notes.filter((n) => n.who === me && n.done).map((n) => ({ when: n.done, html: `<div class="mitem done"><span><i>${esc(n.text)}</i><small class="num">내 메모 · ${esc(memoWhen(n.at))} 씀 · ${esc(memoWhen(n.done))} 완료</small></span><button class="btn btn-sm" data-act="memoUndo" data-id="${n.id}" title="다시 할 일로">되돌리기</button></div>` })),
-      ...MEMO.msgs.filter((m) => m.to.includes(me) && memoSt(m, me).done).map((m) => ({ when: memoSt(m, me).done, html: `<div class="mitem done"><span><i>${esc(m.text)}</i><small class="num">받은 전달 · ${esc(staffName(m.from) || "?")} · ${esc(memoWhen(m.at))} · ${esc(memoWhen(memoSt(m, me).done))} 완료</small></span><button class="btn btn-sm" data-act="memoUnfin" data-id="${m.id}" title="다시 받은 전달로">되돌리기</button></div>` })),
-      ...MEMO.msgs.filter((m) => m.from === me && memoMsgDone(m)).map((m) => ({ when: last(m), html: `<div class="mitem done"><span><i>${esc(m.text)}</i><small class="num">보낸 전달 · ${esc(memoWhen(m.at))} → ${memoStatus(m)}</small></span></div>` })),
-    ].sort((a, b) => (a.when < b.when ? 1 : -1));
-    return `<div class="mlist">${rows.slice(0, 150).map((r) => r.html).join("") || `<span class="help">아직 완료한 것이 없어요</span>`}${rows.length > 150 ? `<span class="help">더 지난 것은 위 찾기로</span>` : ""}</div>`;
-  }
-  /** 전체 전달 기록: 누가 누구에게 · 사람마다 접수 / 완료 (모두 같이 봄 · 최근 것부터) */
-  function memoAllHtml() {
-    const all = MEMO.msgs.slice().reverse();
-    return `<div class="mlist">${all.slice(0, 200).map((m) => `<div class="mitem ${memoMsgDone(m) ? "okd" : ""}"><span>${esc(m.text)}<small class="num">${memoFromTo(m)} · ${esc(memoWhen(m.at))}</small><small>${memoStatus(m)}</small></span></div>`).join("") || `<span class="help">아직 전달이 없어요</span>`}${all.length > 200 ? `<span class="help">더 지난 것은 위 찾기로</span>` : ""}</div>`;
-  }
-  /** 찾기: 모든 전달 + 이 사람의 내 메모 (할 일 · 완료) — 글 또는 이름 */
-  function memoFindHtml(q) {
-    const me = sheet.who, k = q.toLowerCase(), hit = (t) => String(t || "").toLowerCase().includes(k);
-    const rows = [
-      ...MEMO.msgs.map((m) => ({ at: m.at, text: m.text, tag: `전달 ${staffName(m.from) || "?"} → ${m.to.map(staffName).join(", ")}`, st: memoStatus(m) })),
-      ...MEMO.notes.filter((n) => n.who === me).map((n) => ({ at: n.at, text: n.text, tag: "내 메모", st: n.done ? `${esc(memoWhen(n.done))} 완료` : "할 일" })),
-    ].filter((r) => hit(r.text) || hit(r.tag)).sort((a, b) => (a.at < b.at ? 1 : -1));
-    return `<div class="mlist mhit"><span class="help">'${esc(q)}' ${rows.length}개${rows.length > 100 ? " (최근 100개)" : ""}</span>${rows.slice(0, 100).map((r) => `<div class="mitem okd"><span>${memoMark(r.text, q)}<small class="num">${esc(r.tag)} · ${esc(memoWhen(r.at))}</small><small>${r.st}</small></span></div>`).join("")}</div>`;
-  }
-  const memoBodyHtml = () => ((sheet.q || "").trim() ? memoFindHtml(sheet.q.trim()) : sheet.tab === "past" ? memoPastHtml() : sheet.tab === "all" ? memoAllHtml() : memoNowHtml());
-  function memoSheetHtml() {
-    const me = sheet.who, o = memoTodo(me);
-    return `<h3 id="sheet-title"><span class="mme ${me === MEMO_ADMIN ? "adm" : ""}">${esc(staffName(me) || "?")}</span> 메모장 <span class="help">이 PC 에만 저장</span><input id="memo-q" class="cfg mq" placeholder="지난 기록 찾기" value="${esc(sheet.q || "")}" aria-label="메모 · 전달 기록 찾기" autocomplete="off"><button class="x" data-act="close" aria-label="닫기">×</button></h3>
-    <div class="seg2 sm mtabs">${[["now", `지금${o.n ? ` ${o.n}` : ""}`], ["past", "지난 기록"], ["all", "전체 전달 기록"]].map(([k, t]) => `<button class="${sheet.tab === k ? "on" : ""}" aria-pressed="${sheet.tab === k}" data-act="memoTab" data-t="${k}">${t}</button>`).join("")}</div>
-    <div class="mbody" id="memo-body">${memoBodyHtml()}</div>`;
+  function ntSheetHtml() {
+    const past = !!sheet.past, act = ntActive(), ended = MEMO.notices.filter((n) => n.end);
+    const list = (past ? ended : act).slice().reverse();
+    return `<h3 id="sheet-title">출근시확인 <span class="help">출근하면 공지를 읽고 내 이름을 눌러 주세요</span><button class="x" data-act="close" aria-label="닫기">×</button></h3>
+      <div class="ntwrite"><textarea id="nt-text" class="cfg" maxlength="500" rows="2" placeholder="관리자 공지 — 근무자가 출근해서 읽고 이름을 눌러요">${esc(sheet.nf || "")}</textarea><button class="btn btn-ink" data-act="ntAdd">공지 등록</button></div>
+      <div class="seg2 sm nttabs">${[["0", `지금 공지 ${act.length}`], ["1", `지난 공지 ${ended.length}`]].map(([v, t]) => `<button class="${(v === "1") === past ? "on" : ""}" data-act="ntTab" data-v="${v}">${t}</button>`).join("")}</div>
+      <div class="ntlist" id="nt-body">${list.map(ntCardHtml).join("") || `<span class="help">${past ? "지난 공지가 없어요" : "지금 공지가 없어요 — 위에 쓰고 [공지 등록]"}</span>`}</div>`;
   }
 
   // ── 재방문 간격 (사장님 10/19) ─────────────────────
@@ -6204,7 +6264,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const KEY_HOLD_MS = 1000;
   function moveKey(from, to) {
     const a = holderOf(from);
-    if (!a || from === to || to < 1 || to > RULES.keys) return "";
+    if (!a || from === to || to < 1 || to > RULES.keys || keyGone(to)) return ""; // 분실 · 예비키 없음 번호로는 못 옮김 (12/04)
     const b = holderOf(to);
     const nm = (h) => (h.svc ? svcWho(h) : h.walk ? "현장" : `${h.name}님`);
     const swap = (h, x, y) => { // h 의 열쇠 x 를 y 로 (자리 바꿈이면 b 는 거꾸로 따로 부름)
@@ -6957,43 +7017,98 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     staffDel(btn) {
       const s = MEMO.staff[Number(btn.dataset.i)];
       if (!s) return;
-      const n = MEMO.notes.filter((x) => x.who === s.id).length + MEMO.msgs.filter((m) => m.from === s.id || m.to.includes(s.id)).length;
-      if (!confirm(`${s.name || "이 근무자"}를 지울까요? 메인 화면 상자가 없어져요.${n ? `\n쓴 메모 · 전달 기록 ${n}개는 남고 '지운 근무자'로 보여요 (찾기로 볼 수 있음)` : ""}`)) return;
+      if (!confirm(`${s.name || "이 근무자"}를 지울까요? 출근시확인에서 그 이름이 빠져요 (읽은 기록은 남아요)`)) return;
       MEMO.staff = MEMO.staff.filter((x) => x !== s); memoSave(); renderSheet();
     },
     // 근무자 메뉴얼 (V2.0): 차례를 누르면 그 자리로
     manual() { openSheet({ mode: "manual" }); },
     manGo(btn) { const box = $("manual-body"), t = $(btn.dataset.s); if (box && t) box.scrollTo({ top: box.scrollTop + t.getBoundingClientRect().top - box.getBoundingClientRect().top - 4 }); },
-    // 메모장 (사장님 10/21 다시): 상자를 누르면 그 사람 메모장 · 관리자 상자는 받을 사람이 처음부터 모든 근무자
-    memoOpen(btn) { const id = btn.dataset.id; openSheet({ mode: "memo", who: id, tab: "now", q: "", draft: {}, to: id === MEMO_ADMIN ? MEMO.staff.map((x) => x.id) : [] }); },
-    memoTab(btn) { sheet.tab = ["past", "all"].includes(btn.dataset.t) ? btn.dataset.t : "now"; sheet.q = ""; renderSheet(); },
-    memoTo(btn) {
-      const id = btn.dataset.id, others = memoPeople().filter((p) => p.id !== sheet.who).map((p) => p.id);
-      if (id === "*") sheet.to = others.every((p) => sheet.to.includes(p)) ? [] : others.slice();
-      else sheet.to = sheet.to.includes(id) ? sheet.to.filter((x) => x !== id) : sheet.to.concat(id);
-      renderSheet();
+    // 왼쪽 위 버튼 셋 (2.48 · 사장님 12/04): ① 연락처
+    ctOpen() { openSheet({ mode: "contacts", cf: {}, edit: null }); },
+    ctEdit(btn) { sheet.edit = btn.dataset.id; sheet.cf = {}; renderSheet(); const n = $("ct-name"); if (n) n.focus(); },
+    ctCancel() { sheet.edit = null; sheet.cf = {}; renderSheet(); },
+    ctSave() {
+      const val = (id) => String(($(id) && $(id).value) || "").replace(/\s+/g, " ").trim();
+      const name = val("ct-name").slice(0, 20), phone = val("ct-phone").slice(0, 20), note = val("ct-note").slice(0, 100);
+      if (!name) { toast("이름을 넣어 주세요"); $("ct-name") && $("ct-name").focus(); return; }
+      if (digits(phone).length < 8) { toast("전화번호를 넣어 주세요"); $("ct-phone") && $("ct-phone").focus(); return; }
+      const ed = sheet.edit && MEMO.contacts.find((x) => x.id === sheet.edit);
+      if (ed) Object.assign(ed, { name, phone, note });
+      else {
+        if (MEMO.contacts.length >= 100) { toast("연락처는 100명까지예요"); return; }
+        MEMO.contacts.push({ id: memoId(), name, phone, note, at: memoStamp() });
+      }
+      sheet.edit = null; sheet.cf = {}; memoSave(); renderSheet(); toast(`${name} ${ed ? "고쳤어요" : "추가했어요"}`);
+      const n = $("ct-name"); if (n) n.focus();
     },
-    memoSend() {
-      const t = String(sheet.draft["memo-msg"] || "").trim(), to = sheet.to.filter((p) => p !== sheet.who && memoPeople().some((x) => x.id === p));
-      if (!to.length) { toast("받을 사람을 먼저 골라 주세요"); return; }
-      if (!t) { toast("전달할 말을 써 주세요"); $("memo-msg") && $("memo-msg").focus(); return; }
-      MEMO.msgs.push({ id: memoId(), from: sheet.who, to, text: t.slice(0, 300), at: memoStamp(), st: {} });
-      sheet.draft["memo-msg"] = ""; memoSave(); renderSheet(); toast(`${to.map(staffName).join(" · ")}에게 전달했어요`);
+    ctDel(btn) {
+      const c = MEMO.contacts.find((x) => x.id === btn.dataset.id);
+      if (!c || !confirm(`${c.name} 연락처를 지울까요?`)) return;
+      MEMO.contacts = MEMO.contacts.filter((x) => x !== c); if (sheet.edit === c.id) { sheet.edit = null; sheet.cf = {}; }
+      memoSave(); renderSheet(); toast(`${c.name} 지웠어요`);
     },
-    memoAck(btn) { const m = MEMO.msgs.find((x) => x.id === btn.dataset.id), me = sheet.who; if (!m || !m.to.includes(me)) return; m.st = Object.assign({}, m.st, { [me]: { ack: memoStamp(), done: "" } }); memoSave(); renderSheet(); },
-    memoFin(btn) { const m = MEMO.msgs.find((x) => x.id === btn.dataset.id), me = sheet.who; if (!m || !m.to.includes(me)) return; m.st = Object.assign({}, m.st, { [me]: { ack: memoSt(m, me).ack || memoStamp(), done: memoStamp() } }); memoSave(); renderSheet(); toast("완료 — 지난 기록으로 (찾기로 다시 볼 수 있어요)"); },
-    memoUnfin(btn) { const m = MEMO.msgs.find((x) => x.id === btn.dataset.id), me = sheet.who; if (!m || !m.to.includes(me)) return; m.st = Object.assign({}, m.st, { [me]: { ack: memoSt(m, me).ack || memoStamp(), done: "" } }); memoSave(); renderSheet(); toast("다시 받은 전달로"); },
-    memoRecall(btn) { const m = MEMO.msgs.find((x) => x.id === btn.dataset.id); if (!m || m.from !== sheet.who || Object.keys(m.st || {}).length || !confirm(`이 전달을 거둘까요?\n"${m.text.slice(0, 40)}"`)) return; MEMO.msgs = MEMO.msgs.filter((x) => x !== m); memoSave(); renderSheet(); },
-    memoAdd() {
-      const t = String(sheet.draft["memo-new"] || "").trim(), who = sheet.who;
-      if (!who) return;
-      if (!t) { toast("메모를 써 주세요"); $("memo-new") && $("memo-new").focus(); return; }
-      MEMO.notes.push({ id: memoId(), who, text: t.slice(0, 300), at: memoStamp(), done: "" });
-      sheet.draft["memo-new"] = ""; memoSave(); renderSheet();
+    // ② 분실키
+    lkOpen() { openSheet({ mode: "lostkeys", k: null, lf: {} }); },
+    lkPick(btn) { const k = Number(btn.dataset.k); if (!(k >= 1 && k <= RULES.keys)) return; sheet.k = k; sheet.lf = lostOf(k) ? {} : lkPrefill(k); renderSheet(); },
+    lkSpare(btn) {
+      const v = btn.dataset.v === "use" ? "use" : "none", rec = lostOf(sheet.k);
+      if (!rec) { sheet.lf = Object.assign({}, sheet.lf, { spare: v }); renderSheet(); return; }
+      if (rec.spare === v) return;
+      rec.spare = v; memoSave(); renderAll(); renderSheet();
+      toast(`${rec.key}번 ${v === "use" ? "예비키 사용 — 열쇠판에 다시 써요" : "예비키 없음 — 열쇠판에 X (누를 수 없음)"}`);
     },
-    memoDone(btn) { const n = MEMO.notes.find((x) => x.id === btn.dataset.id); if (!n) return; n.done = memoStamp(); memoSave(); renderSheet(); toast("완료 — 지난 기록으로 (찾기로 다시 볼 수 있어요)"); },
-    memoUndo(btn) { const n = MEMO.notes.find((x) => x.id === btn.dataset.id); if (!n) return; n.done = ""; memoSave(); renderSheet(); toast("다시 할 일로"); },
-    memoDel(btn) { const n = MEMO.notes.find((x) => x.id === btn.dataset.id); if (!n || !confirm(`이 메모를 지울까요?\n"${n.text.slice(0, 40)}"\n(마친 것이면 지우지 말고 ☐ 를 눌러 완료로)`)) return; MEMO.notes = MEMO.notes.filter((x) => x !== n); memoSave(); renderSheet(); },
+    lkSave() {
+      const k = sheet.k, f = sheet.lf || {};
+      if (!k || lostOf(k)) return;
+      if (!f.spare) { toast("[예비키 사용] 또는 [예비키 없음]을 골라 주세요"); return; }
+      const val = (id) => String(($(id) && $(id).value) || "").replace(/\s+/g, " ").trim();
+      const rec = { id: memoId(), key: k, day: /^\d{4}-\d{2}-\d{2}$/.test(val("lk-day")) ? val("lk-day") : "", time: /^\d{2}:\d{2}$/.test(val("lk-time")) ? val("lk-time") : "",
+        name: val("lk-name").slice(0, 20), plan: val("lk-plan").slice(0, 100), talk: !!($("lk-talk") && $("lk-talk").checked), spare: f.spare, at: memoStamp(), back: "" };
+      const h = holderOf(k);
+      if (h) returnKeys(h, [k]); // 손님은 이미 나감 — 그 열쇠만 반납 처리
+      MEMO.lost.push(rec); sheet.lf = {};
+      memoSave(); renderAll(); renderSheet();
+      toast(`${k}번 분실 등록 — ${rec.spare === "use" ? "예비키 사용" : "예비키 없음 · 열쇠판 X"}`, 4000);
+    },
+    lkBack() {
+      const rec = lostOf(sheet.k);
+      if (!rec || !confirm(`${rec.key}번 열쇠를 찾았나요?\n분실을 끝내고 열쇠판에 다시 써요 (기록은 지난 분실 기록에 남아요)`)) return;
+      rec.back = memoStamp(); memoSave(); renderAll(); renderSheet(); toast(`${rec.key}번 찾음 · 반납됨 — 열쇠판에 다시`);
+    },
+    lkDel() {
+      const rec = lostOf(sheet.k);
+      if (!rec || !confirm(`${rec.key}번 분실 기록을 지울까요? (잘못 등록했을 때만 — 찾았으면 [찾음 · 반납됨])`)) return;
+      MEMO.lost = MEMO.lost.filter((x) => x !== rec); sheet.lf = lkPrefill(rec.key); memoSave(); renderAll(); renderSheet(); toast(`${rec.key}번 분실 기록을 지웠어요`);
+    },
+    // ③ 출근시확인
+    ntOpen() { openSheet({ mode: "notice", past: false, nf: "" }); },
+    ntTab(btn) { sheet.past = btn.dataset.v === "1"; renderSheet(); },
+    ntAdd() {
+      const t = String(($("nt-text") && $("nt-text").value) || sheet.nf || "").replace(/\r/g, "").trim();
+      if (!t) { toast("공지를 써 주세요"); $("nt-text") && $("nt-text").focus(); return; }
+      MEMO.notices.push({ id: memoId(), text: t.slice(0, 500), at: memoStamp(), end: "" });
+      sheet.nf = ""; sheet.past = false; memoSave(); renderSheet(); toast("공지를 등록했어요 — 근무자가 읽고 이름을 눌러요");
+    },
+    ntRead(btn) {
+      const n = MEMO.notices.find((x) => x.id === btn.dataset.n), who = btn.dataset.who;
+      if (!n || !MEMO.staff.some((s) => s.id === who)) return;
+      const r = readOf(n.id, who);
+      if (r) {
+        if (!confirm(`${staffName(who)} 읽음을 취소할까요?`)) return;
+        MEMO.reads = MEMO.reads.filter((x) => x !== r);
+      } else MEMO.reads.push({ id: `${n.id}_${who}`, n: n.id, who, at: memoStamp() });
+      memoSave(); renderSheet(); if (!r) toast(`${staffName(who)} 읽음`);
+    },
+    ntEnd(btn) {
+      const n = MEMO.notices.find((x) => x.id === btn.dataset.id); if (!n) return;
+      n.end = btn.dataset.v === "1" ? memoStamp() : ""; memoSave(); renderSheet(); toast(n.end ? "끝냈어요 — 지난 공지로" : "다시 걸었어요 — 지금 공지로");
+    },
+    ntDel(btn) {
+      const n = MEMO.notices.find((x) => x.id === btn.dataset.id);
+      if (!n || !confirm(`이 공지를 지울까요?\n"${n.text.slice(0, 40)}"\n(지난 기록으로 남기려면 [끝내기])`)) return;
+      MEMO.notices = MEMO.notices.filter((x) => x !== n); MEMO.reads = MEMO.reads.filter((r) => r.n !== n.id);
+      memoSave(); renderSheet(); toast("공지를 지웠어요");
+    },
     // 시계를 1.5초 안에 두 번 누르면 운영 설정 (사장님 10/21 — 근무자는 몰라도 됨)
     clock() { const t = Date.now(); if (clockTapAt && t - clockTapAt <= 1500) { clockTapAt = 0; acts.settings(); } else clockTapAt = t; },
     async setTab(btn) {
@@ -7435,7 +7550,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   });
 
   // ── 두 PC 연결 (사장님 11/06): 현장 POS ↔ 사무실 PC · 같은 버전끼리 (앱 본체 desk-sync.js · docs/SYNC.md) ──
-  //   우편함으로 주고받는 것 (사장님 11/06 다시): 운영 설정 일체 · 관리자 메시지(메모장) · 자동 수량조절 켜고 끄기(설정) · 키 현황
+  //   우편함으로 주고받는 것 (사장님 11/06 다시): 운영 설정 일체 · 연락처 · 분실키 · 출근시확인(12/04 — 예전 관리자 메시지 · 메모장) · 자동 수량조절 켜고 끄기(설정) · 키 현황
   //   네이버 예약 · 고객 카드는 우편함으로 안 보냄 → 사무실 PC 가 네이버에서 직접 읽기만 (이용완료 · 수량 · 취소 · 재고는 현장 POS 만) · 주차는 사무실에 없음
   //   키 현황 = 입장한 예약의 열쇠 · 입장 · 반납 시각 (예약번호로 사무실 네이버 카드에 붙임) · 현장 · 서비스 키 — 이름 · 전화번호도 (사장님 11/27 — 열쇠 반납이 늦거나 고객 불만 때 사무실에서도 손님에게 연락 · 가운데 4자리를 받은 전체 번호 · 우편함은 연결 코드로 잠김) · 손님 메모는 안 보냄
   /* 현장 POS 화면 (사무실로 보낼 것 · 오늘만) — 사장님 11/27: "모든 정보를 키즈POS 내용을 복사해오듯 … 사무실 PC 에서 네이버를 확인하고 외부 데이터를 확인하는 행위는 없애자"
@@ -7467,7 +7582,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     naverMask = s.nm ? J(s.nm) : null;
     lastRefresh = todayAt = s.lr == null ? null : s.lr; naverErr = s.ne || ""; capLastAt = s.cl == null ? null : s.cl;
     renderAll();
-    if (sheet.mode && sheet.mode !== "settings" && sheet.mode !== "memo") syncSheetSoon();
+    if (sheet.mode && sheet.mode !== "settings" && !TB_MODES.includes(sheet.mode)) syncSheetSoon();
   }
   /** 글을 쓰는 중이면 그리기를 미룸 (사무실 · 현장 둘 다) */
   function syncSheetSoon() {
@@ -7513,7 +7628,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   /** 사무실 PC 에서 누른 버튼: 되는 것만 (네이버는 읽기만 · 근무자 일 · 네이버에 넣는 일 · 출력 · 주차는 현장 POS) */
   const OFFICE_OK = new Set(["maskOpen", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
-    "memoOpen", "memoTab", "memoTo", "memoSend", "memoAck", "memoFin", "memoUnfin", "memoRecall", "memoAdd", "memoDone", "memoUndo", "memoDel",
+    "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
     "staffAdd", "staffDel", "liveToggle", "svKeySave", "svKeyDel", "stToggle", "printMode", "drawerPin", "findPorts", "pickPort", "findPrinters", "pickPrinter", "bcFilter",
     "annTest", "annStop", "syncRole", "syncCodeNew", "syncCodeSave", "syncRelaunch", "syncOpen", "syncDemo", "rentOpen"]);
@@ -7566,7 +7681,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function officeGate(btn) {
     const a = btn.dataset.act;
     if (OFFICE_OK.has(a)) return true;
-    toast(/^(capNow|capTry|stNow|stDry)$/.test(a) ? "네이버 수량 · 재고는 현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 운영 설정 · 메모장)", 4000);
+    toast(/^(capNow|capTry|stNow|stDry)$/.test(a) ? "네이버 수량 · 재고는 현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 운영 설정 · 연락처 · 출근시확인)", 4000);
     return false;
   }
   /** 맨 위 작은 표시 */
@@ -7635,7 +7750,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         : "";
     const html = `
       <div class="setcard plain stack"><b>두 PC 연결 <span class="help">현장 POS ↔ 사무실 PC · 같은 버전끼리</span></b>
-        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>관리자 메시지(메모장)</b>가 현장 POS 에 바로 적용돼요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
+        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 출근시확인 공지</b>가 현장 POS 에 바로 적용돼요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
         <div class="field"><span class="label">이 PC 역할 <span class="help">바꾸면 프로그램을 다시 켜야 해요</span></span><div class="seg2 seg3">${seg}</div></div>
         ${codeHtml}
         <div class="field"><span class="label">상태</span><span id="sync-status" class="syncst">${syncStatusHtml()}</span></div>
@@ -7643,9 +7758,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         ${SYNC ? "" : `<div class="btns"><button class="btn" data-act="syncDemo">${SYNCV.demo ? "미리 보기 끝" : "사무실 PC 화면 미리 보기 (체험)"}</button></div>`}
       </div>
       <div class="setcard plain stack"><b>우편함으로 오가는 것 · 안 오가는 것</b>
-        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 메모장(근무자 · 메모 · 관리자 전달 · 접수 · 완료) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
+        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 연락처 · 분실키 · 출근시확인(근무자 · 공지 · 읽음) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
         <span class="help"><b>안 오감</b>: 주차 · 프린터 · API(아마노 · 네이버 · 톡톡 — 현장 POS 에서만) · 보고 열쇠 · 고객 세부 관리(손님 메모 · BC · 마일리지 SKIP — 현장 POS 에만)</span>
-        <span class="help"><b>사무실 PC 에서</b>: 현장 POS 화면 보기(오늘 · 예약 카드 · 열쇠 창 전화번호) · 운영 설정 · 메모장 · 맨 위 [오늘 수량조절]. 네이버 일(불러오기 · 이용완료 · 판매 수량 · 취소 · 재고 열기 · 개인정보 인증) · 입장 · 반납 · 결제 · 출력 · 주차는 현장 POS 에서만.</span>
+        <span class="help"><b>사무실 PC 에서</b>: 현장 POS 화면 보기(오늘 · 예약 카드 · 열쇠 창 전화번호) · 운영 설정 · 연락처 · 출근시확인 · 분실키 보기 · 맨 위 [오늘 수량조절]. 네이버 일(불러오기 · 이용완료 · 판매 수량 · 취소 · 재고 열기 · 개인정보 인증) · 입장 · 반납 · 결제 · 출력 · 주차는 현장 POS 에서만.</span>
       </div>`;
     return { html, after: syncInfo };
   }
@@ -7700,7 +7815,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   if (SYNC) {
     if (OFFICE) document.body.classList.add("office");
     SYNC.on("settings", (v) => syncSettings(v && v.keys, v && v.cfg));
-    SYNC.on("memo", (m) => { memoLoad(m); renderMemoBoxes(); if (sheet.mode === "memo" || (sheet.mode === "settings" && sheet.tab === "staff")) syncSheetSoon(); });
+    SYNC.on("memo", (m) => { memoLoad(m); renderAll(); if (tbSheetOpen()) syncSheetSoon(); }); // 분실키는 열쇠판도 (12/04)
     SYNC.on("status", (st) => {
       const was = !!(SYNCV.st && SYNCV.st.peer && SYNCV.st.peer.active);
       SYNCV.st = st; renderSyncChip(); syncStatusRefresh();
@@ -7720,13 +7835,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (e.target === $("overlay")) acts.close();
   });
   document.addEventListener("keydown", (e) => {
-    // 메모장: Enter = 추가 · 남기기 (한글 조합 중 Enter 는 빼고)
+    // 연락처: Enter = 추가 · 저장 (한글 조합 중 Enter 는 빼고)
     if (e.key === "Enter" && e.target && e.target.id === "ep-q") { e.preventDefault(); acts.epFind(); return; } // 연속이용 손님 주차 검색 (11/30)
-    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && sheet.mode === "memo") {
-      const t = e.target;
-      if (t.id === "memo-new") { e.preventDefault(); acts.memoAdd(); return; }
-      if (t.id === "memo-msg") { e.preventDefault(); acts.memoSend(); return; }
-    }
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && sheet.mode === "contacts" && /^ct-/.test((e.target || {}).id || "")) { e.preventDefault(); acts.ctSave(); return; } // 연락처: Enter = 추가 · 저장 (12/04)
     if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && sheet.mode === "rent" && (e.target.id === "rent-name" || e.target.id === "rent-paid")) { e.preventDefault(); rentSave(); return; }
     if (e.key !== "Escape" || !$("pos").hidden) return;
     if (sheet.mode) acts.close();
@@ -7734,15 +7845,16 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (t.id && t.id.startsWith("ann-")) { if (t.tagName === "TEXTAREA") { clearTimeout(t._ann); t._ann = setTimeout(() => annInput(t), 600); } else annInput(t); return; } // 안내 방송 (11/07)
-    // 메모장 (V2.0): 쓰던 글은 다시 그려도 남게 · 찾기는 아래만 다시
-    if (sheet.mode === "memo" && (t.id === "memo-new" || t.id === "memo-msg")) sheet.draft[t.id] = t.value;
+    // 왼쪽 위 버튼 셋 (12/04): 쓰던 글은 다시 그려도 남게
+    if (sheet.mode === "contacts" && /^ct-/.test(t.id || "")) (sheet.cf || (sheet.cf = {}))[t.id] = t.value; // 다시 그려도 쓰던 값 그대로 (12/04)
+    if (sheet.mode === "lostkeys" && /^lk-(day|time|name|plan|talk)$/.test(t.id || "")) (sheet.lf || (sheet.lf = {}))[t.id] = t.type === "checkbox" ? t.checked : t.value;
+    if (sheet.mode === "lostkeys" && (t.id === "lk-plan2" || t.id === "lk-talk2")) { const r = lostOf(sheet.k); if (r) { if (t.id === "lk-plan2") r.plan = t.value.replace(/\s+/g, " ").trim().slice(0, 100); else r.talk = t.checked; memoSaveSoon(); } }
+    if (sheet.mode === "notice" && t.id === "nt-text") sheet.nf = t.value;
     if (t.id === "rent-name") sheet.rn = t.value; // 대관: 쓰던 글은 다시 그려도 남게
     if (t.id === "rent-paid") sheet.rp = t.value;
     if (t.id === "wev-name") { WEV.name = t.value.trim().slice(0, 10); wevSave(); $("wev-preview").textContent = `[${wevLabel()}]`;  }
     if (t.id === "bc-q") { sheet.bcq = t.value; setListOnly("bc-q"); } // BC 손님 찾기 (사장님 10/26)
     if (t.id === "db-q") { sheet.dbq = t.value; setListOnly("db-q"); } // 고객 데이터베이스 찾기 (11/26)
-    if (t.id === "memo-admin") { MEMO.admin = t.value.trim().slice(0, 12) || "관리자"; memoSaveSoon(); }
-    if (t.id === "memo-q") { sheet.q = t.value; $("memo-body").innerHTML = memoBodyHtml(); }
     if (t.classList.contains("staffname")) { const s = MEMO.staff[Number(t.dataset.i)]; if (s) { s.name = t.value.trim().slice(0, 12); memoSaveSoon(); } }
     // 고객 메모 (사장님 10/20): 메모는 2줄에 맞춰 0.6초 뒤 저장 · 체크는 바로 저장하고 이름 색을 바꿈
     if (t.id === "note-m") { const b = noteTarget(); if (b) { noteFit(t); noteChange(b, { m: t.value }); } }
@@ -7867,7 +7979,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   // 편집 칸을 내리면 왼쪽 줄 수 칸도 같이
   window.addEventListener("resize", () => { if (sheet.mode === "settings" && sheet.tab === "prints") tplFit(); }); // 편집 칸 글씨 크기 다시 (창 크기)
   document.addEventListener("change", (e) => { if (/^cap-(target|max|ceil|p1|p2|p3|boost)$/.test(e.target.id)) renderSheet(); if (e.target.id === "note-m") noteFlush(); }); // 숫자를 다 넣으면 계획 다시
-  window.__deskTest = { rev: { targets: () => revTargets(), msg: (l) => revMsg(l), image: (l) => revImage(l), sent: () => revSent, rule: (last, day) => evRule(last, day), due: (d) => evDue(d), say: (l) => revSay(l), dueOf: (l) => revDue(l) }, CW, RT, qtyPicks: () => qtyPicks, rent: { list: () => rentals, payload: () => rentPayload(), RS, dirty: () => rentDirty() }, fitTop, golden: () => golden, goldenHold: () => goldenHold, longBuy: (id) => { const h = holders().find((x) => x.id === id); return h ? longBuy(h) : null; }, ann: { pink: () => annPink(), text: (ks) => annExitText(ks), state: () => ANNS, ANN, stop: () => annStop(), due: () => annAutoDue(), tick: () => annAutoTick() }, sync: SYNC_T, projection, capWalkOut, notes: () => Object.fromEntries(NOTES), evLoadCfg, today: () => TODAY, useDueText, printSecs, PRINT_: () => PRINT, sealOf, withSeal, SEAL, evSample: (i) => evSample(i), sealClear: () => sealCache.clear(), EV_: () => EV, liveSnap, LIVE, svcKeys: () => svcKeys, extScan, extFor: (id) => { const h = holders().find((x) => x.id === id || x.name === id); return h ? extFor(h) : null; }, addBooking: (...a) => { const b = booking(...a); return b.id; }, bk: (id) => (bookings[TODAY] || []).find((b) => b.id === id), useOf, holders2: () => holders().map((h) => ({ id: h.id, name: h.name, keys: h.keys.slice(), slot: h.slot, end: extEnd(h) })), planCaps, capRanges, capPlan, capRun, capApply, capTick, capMoving: () => capMoveN > 0, capTeamExtra, capState: () => JSON.parse(JSON.stringify(capState)), capLock: (ts) => { capState.locks = ts.slice(); saveCapState(); }, capKeysAt, capKeysParts, capWalkSold, capWalkDue: () => capWalkDue, returnKeys: (id, ks) => { const h = holders().find((x) => x.id === id); if (h) { returnKeys(h, ks); renderAll(); } }, capLog, capDemo, capMix, capNoHist, capForecast, capVisible, dayType, capPresent, RULES, walkin, setNow: (m) => { now = m; renderAll(); }, keyVals, receiptLines, escposParts, form: (v) => enterText(v), formFor: (v) => ticketText(v), splitForm, joinForms, lastPrint: () => LASTPRINT, BC2_: () => BC2, holders: () => holders(), LINE_COLS, receiptDocs, sendPrint, PRINT, renderSheet, sheet, evOf: (b) => evOf(b),
+  window.__deskTest = { memo: () => JSON.parse(JSON.stringify(MEMO)), memoLoad: (v) => { memoLoad(v); renderAll(); }, keyGone, freeKeys, lostNow, rev: { targets: () => revTargets(), msg: (l) => revMsg(l), image: (l) => revImage(l), sent: () => revSent, rule: (last, day) => evRule(last, day), due: (d) => evDue(d), say: (l) => revSay(l), dueOf: (l) => revDue(l) }, CW, RT, qtyPicks: () => qtyPicks, rent: { list: () => rentals, payload: () => rentPayload(), RS, dirty: () => rentDirty() }, fitTop, golden: () => golden, goldenHold: () => goldenHold, longBuy: (id) => { const h = holders().find((x) => x.id === id); return h ? longBuy(h) : null; }, ann: { pink: () => annPink(), text: (ks) => annExitText(ks), state: () => ANNS, ANN, stop: () => annStop(), due: () => annAutoDue(), tick: () => annAutoTick() }, sync: SYNC_T, projection, capWalkOut, notes: () => Object.fromEntries(NOTES), evLoadCfg, today: () => TODAY, useDueText, printSecs, PRINT_: () => PRINT, sealOf, withSeal, SEAL, evSample: (i) => evSample(i), sealClear: () => sealCache.clear(), EV_: () => EV, liveSnap, LIVE, svcKeys: () => svcKeys, extScan, extFor: (id) => { const h = holders().find((x) => x.id === id || x.name === id); return h ? extFor(h) : null; }, addBooking: (...a) => { const b = booking(...a); return b.id; }, bk: (id) => (bookings[TODAY] || []).find((b) => b.id === id), useOf, holders2: () => holders().map((h) => ({ id: h.id, name: h.name, keys: h.keys.slice(), slot: h.slot, end: extEnd(h) })), planCaps, capRanges, capPlan, capRun, capApply, capTick, capMoving: () => capMoveN > 0, capTeamExtra, capState: () => JSON.parse(JSON.stringify(capState)), capLock: (ts) => { capState.locks = ts.slice(); saveCapState(); }, capKeysAt, capKeysParts, capWalkSold, capWalkDue: () => capWalkDue, returnKeys: (id, ks) => { const h = holders().find((x) => x.id === id); if (h) { returnKeys(h, ks); renderAll(); } }, capLog, capDemo, capMix, capNoHist, capForecast, capVisible, dayType, capPresent, RULES, walkin, setNow: (m) => { now = m; renderAll(); }, keyVals, receiptLines, escposParts, form: (v) => enterText(v), formFor: (v) => ticketText(v), splitForm, joinForms, lastPrint: () => LASTPRINT, BC2_: () => BC2, holders: () => holders(), LINE_COLS, receiptDocs, sendPrint, PRINT, renderSheet, sheet, evOf: (b) => evOf(b),
     evLog: (from) => { const L = evLog(from); return { from: L.from, count: L.count, people: Object.fromEntries([...L.people].map(([k, p]) => [k, JSON.parse(JSON.stringify(p))])) }; },
     // 장부에 지난 방문 한 줄 넣기: o = { day, n(네이버 순번, 기본 = 지금 완료 수), base, st("안내" | "성공"), due, from(장부 · 기본 지금 이벤트), no }
     evsPayload: () => evsPayload(),

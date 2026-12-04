@@ -1,7 +1,7 @@
 /* V2.0 (사장님 10/21) — 새 디자인 · 시계로 운영 설정 · 열쇠 테두리 · 메모장 · 근무자 메뉴얼
    - 시계를 1.5초 안에 두 번 누르면 운영 설정 (버튼은 없앰) · 왼쪽 메뉴 7개 · 긴 설명은 [?]
    - 열쇠판: 띠지 · 글씨 없음 — 네이버 흰색 테두리 · 현장 파랑 테두리 · 서비스 흰 점선
-   - 메모장(10/21 다시): 시간표 위 상자 = 근무자마다 + 관리자 · 숫자 = 완료 안 한 것 · 전달(받을 사람 고름 · 관리자는 모두) [접수] · [완료] · 지난 기록 · 전체 기록 · 찾기
+   - 메모장(10/21)은 2.48 에서 없앰 → 왼쪽 위 버튼 셋(연락처 · 분실키 · 출근시확인 · top-buttons.test.js)
    - 평일 [오늘 수량조절](10/21): 비수기 평일에 체크하면 그날만 수량 자동조절
    - 현장 [결제 완료 · 열쇠 등록](10/21): ③ POS에 다녀와야 눌림 · [이벤트 입장]은 POS 없이
    - 열쇠 창 [입장권 다시 출력](10/21): 감열지가 끊겼을 때 · 네이버 · 현장 · 이벤트 (서비스 키 없음)
@@ -138,96 +138,7 @@ test("열쇠판: 띠지 · 사은권 표시 없이 테두리로 — 네이버 �
   }
 });
 
-test("메모장(사람마다 상자): 근무자 등록 → 상자 · 관리자는 모두에게 · 받을 사람 고르기 · [접수] · [완료] · 숫자 · 지난 기록 · 전체 기록 · 찾기 · 다시 켜도 그대로", async () => {
-  const browser = await launch();
-  try {
-    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
-    const page = await ctx.newPage();
-    const errs = [];
-    page.on("pageerror", (e) => errs.push(e.message));
-    page.on("dialog", (d) => d.accept());
-    await page.clock.install({ time: new Date("2026-10-05T13:50:00") });
-    await page.goto(DESK);
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    const boxes = () => page.$$eval(".mbox", (e) => e.map((x) => x.querySelector(".mname").textContent + (x.querySelector(".mcnt") ? `(${x.querySelector(".mcnt").textContent}${x.querySelector(".mcnt.new") ? "새" : ""})` : "")));
-    assert.deepStrictEqual(await boxes(), ["관리자"], "근무자가 없으면 관리자 상자만");
-    const pos = await page.evaluate(() => { const b = document.getElementById("memo-boxes").getBoundingClientRect(), p = document.querySelector(".leftcol .panel").getBoundingClientRect(); return b.bottom <= p.top && Math.abs(b.left - p.left) < 2; });
-    assert.ok(pos, "상자 = 시간표 위");
-    // 운영 설정 → 근무자 등록: 이름 · 별칭 · 성 → 상자가 늘어남
-    await page.dblclick("#now");
-    await page.click("[data-t=staff]");
-    for (const n of ["민지", "서준", "하늘"]) { await page.click("[data-act=staffAdd]"); await page.keyboard.type(n); }
-    await page.fill("#memo-admin", "사장님");
-    await page.clock.runFor(700);
-    assert.match(await page.textContent("#sheet .setnav [data-t=staff]"), /3명 \+ 관리자/);
-    await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(), ["민지", "서준", "하늘", "사장님"], "근무자마다 하나 + 관리자");
-    // 관리자: 처음부터 모든 근무자에게 → 쓰고 Enter
-    await page.click(".mbox.adm");
-    assert.deepStrictEqual(await page.$$eval(".mto button.on", (e) => e.map((x) => x.textContent)), ["모두", "민지", "서준", "하늘"]);
-    await page.fill("#memo-msg", "토요일 단체 20명 — 열쇠 미리 빼 두기");
-    await page.keyboard.press("Enter");
-    assert.match(await page.textContent(".mitem.sent"), /토요일 단체 20명.*민지 아직.*서준 아직.*하늘 아직/s);
-    await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(), ["민지(1새)", "서준(1새)", "하늘(1새)", "사장님"], "쓴 것이 없어도 받은 전달 수 · 새 전달은 칠함");
-    // 민지: 내 메모 · 하늘에게만 전달 · 관리자 전달 [접수]
-    await page.click(".mbox:has-text('민지')");
-    await page.fill("#memo-new", "카페 냉장고 온도 확인");
-    await page.keyboard.press("Enter");
-    await page.click("[data-act=memoSend]");
-    assert.match(await page.textContent("#toast"), /받을 사람을 먼저 골라 주세요/);
-    await page.click(".mto button:has-text('하늘')");
-    await page.fill("#memo-msg", "영수증 용지 주문 부탁");
-    await page.keyboard.press("Enter");
-    await page.click(".mitem.fresh [data-act=memoAck]");
-    assert.match(await page.textContent("#memo-body"), /토요일 단체 20명.*사장님 → 3명 · 13:50 · 13:50 접수/s);
-    assert.match(await page.textContent("[data-act=memoTab][data-t=now]"), /지금 2/);
-    await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(), ["민지(2)", "서준(1새)", "하늘(2새)", "사장님"], "접수하면 칠하지 않음 · 완료 전까지 셈");
-    // 하늘: 받은 전달 둘 다 [완료] (알리기만 한 것은 바로) → 숫자 없어짐 · 지난 기록
-    await page.click(".mbox:has-text('하늘')");
-    while (await page.$(".mitem [data-act=memoFin]")) await page.click(".mitem [data-act=memoFin] >> nth=0");
-    await page.click("[data-act=memoTab][data-t=past]");
-    assert.match(await page.textContent("#memo-body"), /영수증 용지 주문 부탁.*받은 전달 · 민지.*13:50 완료/s);
-    await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(), ["민지(2)", "서준(1새)", "하늘", "사장님"]);
-    // 보낸 사람이 봄: 민지가 보낸 전달은 하늘 완료 → 지난 기록 · 관리자 보낸 전달은 사람마다
-    await page.click(".mbox.adm");
-    assert.match(await page.textContent(".mitem.sent"), /민지 접수.*서준 아직.*하늘 완료/s);
-    // 전체 전달 기록 (모두 같이 봄)
-    await page.click("[data-act=memoTab][data-t=all]");
-    assert.match(await page.textContent("#memo-body"), /영수증 용지 주문 부탁.*민지 → 하늘.*하늘 완료.*토요일 단체 20명.*사장님 → 민지, 서준, 하늘/s);
-    await page.click("#sheet [data-act=close]");
-    // 민지: 내 메모 완료 → 지난 기록 → 되돌리기 · 찾기
-    await page.click(".mbox:has-text('민지')");
-    await page.click(".mitem:has-text('카페 냉장고') [data-act=memoDone]");
-    await page.click("[data-act=memoTab][data-t=past]");
-    assert.match(await page.textContent("#memo-body"), /카페 냉장고 온도 확인.*내 메모 · 13:50 씀 · 13:50 완료/s);
-    await page.fill("#memo-q", "냉장고");
-    assert.match(await page.textContent("#memo-body"), /'냉장고' 1개.*카페 냉장고 온도 확인.*내 메모/s);
-    await page.fill("#memo-q", "영수증");
-    assert.match(await page.textContent("#memo-body"), /'영수증' 1개.*전달 민지 → 하늘.*하늘 완료/s);
-    await page.fill("#memo-q", "");
-    await page.click("[data-act=memoUndo]");
-    await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(), ["민지(2)", "서준(1새)", "하늘", "사장님"], "되돌리면 다시 셈");
-    // 다시 켜도 그대로 (체험판 = 이 브라우저 · 앱 = staff-memo.json)
-    await page.reload();
-    assert.deepStrictEqual(await boxes(), ["민지(2)", "서준(1새)", "하늘", "사장님"]);
-    // 근무자를 더하면 상자가 하나 늘어남
-    await page.dblclick("#now");
-    await page.click("[data-t=staff]");
-    await page.click("[data-act=staffAdd]");
-    await page.keyboard.type("주말2");
-    await page.clock.runFor(700);
-    await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(), ["민지(2)", "서준(1새)", "하늘", "주말2", "사장님"]);
-    assert.deepStrictEqual(errs, []);
-  } finally {
-    await browser.close();
-  }
-});
+// 메모장(사람마다 상자 · 10/21) 시험은 2.48 에서 없앰 — 왼쪽 위 버튼 셋(연락처 · 분실키 · 출근시확인)은 top-buttons.test.js (사장님 12/04)
 
 test("맨 위 [오늘 수량조절] 스위치: 설정과 상관없이 그날만 켜고 끔 · 평일(무제한)에 켜면 같은 수량 조절 · 다음 날은 기본(평일 꺼짐 · 시간제인 날 = 설정) (사장님 10/21)", async () => {
   const browser = await launch();
@@ -663,7 +574,7 @@ test("근무자 메뉴얼: 맨 위 버튼 → 차례 8개 · 그림이 뜸 · �
     await page.goto(DESK);
     await page.click("[data-act=manual]");
     assert.match(await page.textContent("#sheet-title"), /근무자 메뉴얼/);
-    assert.deepStrictEqual(await page.$$eval(".mannav button", (e) => e.map((x) => x.textContent)), ["① 화면 한눈에", "② 예약 손님 입장", "③ 현장 손님 입장", "④ 퇴장 · 열쇠 반납", "⑤ 마감 · 일괄 반납", "⑥ 주차등록", "⑦ 메모장", "⑧ 이럴 땐"]);
+    assert.deepStrictEqual(await page.$$eval(".mannav button", (e) => e.map((x) => x.textContent)), ["① 화면 한눈에", "② 예약 손님 입장", "③ 현장 손님 입장", "④ 퇴장 · 열쇠 반납", "⑤ 마감 · 일괄 반납", "⑥ 주차등록", "⑦ 연락처 · 분실키 · 출근시확인", "⑧ 이럴 땐"]);
     await page.waitForFunction(() => [...document.querySelectorAll("#manual-body img")].every((i) => i.complete));
     const imgs = await page.$$eval("#manual-body img", (e) => e.map((i) => i.naturalWidth));
     assert.strictEqual(imgs.length, 7);
@@ -686,21 +597,18 @@ test("근무자 메뉴얼: 맨 위 버튼 → 차례 8개 · 그림이 뜸 · �
   }
 });
 
-test("근무자 이름 칸 (사장님 10/28): 글자 · 테두리 = 빈 열쇠 숫자와 같은 회색 · 관리자도", async () => {
+test("왼쪽 위 버튼 셋 칸 (사장님 10/28 · 12/04): 글자 · 테두리 = 빈 열쇠 숫자와 같은 회색", async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
     await page.goto(DESK);
     const r = await page.evaluate(() => {
-      const free = [...document.querySelectorAll(".keys .key")].find((k) => !/\b(in|pink|red|walk|svc|void|bulk)\b/.test(k.className));
+      const free = [...document.querySelectorAll(".keys .key")].find((k) => !/\b(in|pink|red|walk|svc|void|bulk|gone|spare)\b/.test(k.className));
       const gray = getComputedStyle(free).color;
-      // 체험판은 근무자 0명 → 근무자 칸과 같은 모양 하나를 관리자 칸 옆에 넣어 봄
-      const adm = document.querySelector(".mbox.adm"), staff = document.createElement("button");
-      staff.className = "mbox"; staff.innerHTML = '<span class="mname">근무자</span>'; adm.parentNode.insertBefore(staff, adm);
-      return { gray, boxes: [...document.querySelectorAll(".mbox")].map((b) => ({ adm: b.classList.contains("adm"), c: getComputedStyle(b).color, bd: getComputedStyle(b).borderTopColor })) };
+      return { gray, boxes: [...document.querySelectorAll("#memo-boxes .mbox")].map((b) => ({ t: b.textContent, c: getComputedStyle(b).color, bd: getComputedStyle(b).borderTopColor })) };
     });
-    assert.ok(r.boxes.some((b) => b.adm) && r.boxes.some((b) => !b.adm), "근무자 · 관리자 칸");
-    for (const b of r.boxes) assert.deepStrictEqual([b.c, b.bd], [r.gray, r.gray], `${b.adm ? "관리자" : "근무자"} 칸 색`);
+    assert.deepStrictEqual(r.boxes.map((b) => b.t), ["연락처", "분실키", "출근시확인"]);
+    for (const b of r.boxes) assert.deepStrictEqual([b.c, b.bd], [r.gray, r.gray], `${b.t} 칸 색`);
   } finally {
     await browser.close();
   }

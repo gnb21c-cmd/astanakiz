@@ -6,14 +6,22 @@
    - msgs: 전달 { id, from, to: [받는 사람], text, at, st: { 받는 사람: { ack: 접수한 때, done: 완료한 때 } } }
    - 이 PC 에만 · 클라우드로 안 보냄 · 손님 정보를 적는 칸이 아님
    - 1번 모양(V2.0 처음 · 평일 ↔ 주말 전달 hand)은 읽을 때 전달(msgs)로 바꿈: 받는 사람 = 쓴 사람 빼고 모든 근무자 · 확인한 것은 접수 · 완료로
-   - 저장할 때마다 바로 앞 파일을 staff-memo.bak.json 으로 남김 · 깨졌으면 bak 에서 읽음 · 둘 다 깨졌으면 옆에 두고 새로 (지우지 않음) */
+   - 저장할 때마다 바로 앞 파일을 staff-memo.bak.json 으로 남김 · 깨졌으면 bak 에서 읽음 · 둘 다 깨졌으면 옆에 두고 새로 (지우지 않음)
+   2.48 (사장님 12/04 — 직원 사이 전달은 카톡으로 · 메모 · 전달 화면은 없앰 · notes · msgs 는 파일에 그대로 둠): 메인 화면 왼쪽 위 버튼 셋
+   - contacts: 연락처 { id, name, phone, note, at } — 비상시 서로 연락
+   - lost: 분실키 { id, key(번호), day · time(가져간 손님 예약 날짜 · 시각), name, plan(반납 일정 · 통화한 내용), talk(톡톡 안내함), spare("use" 예비키 사용 | "none" 예비키 없음 → 키판 X), at(등록), back(찾음 · 반납된 때) }
+   - notices: 출근시확인 { id, text, at, end(끝낸 때 → 지난 공지) } · reads: 읽음 { id = 공지id_사람id, n(공지), who(근무자), at } — 두 PC 에서 따로 눌러도 안 지워지게 한 줄씩 */
 const fs = require("fs");
 const path = require("path");
 
 const FILE = "staff-memo.json", BAK = "staff-memo.bak.json";
 const TEXT_MAX = 300, NAME_MAX = 12, ADMIN = "admin";
-const LIMIT = { staff: 30, notes: 5000, msgs: 3000, to: 40 }; // 넘으면 오래된 것부터 (끝난 것 먼저)
-const empty = () => ({ v: 2, admin: "관리자", staff: [], notes: [], msgs: [] });
+const LIMIT = { staff: 30, notes: 5000, msgs: 3000, to: 40, contacts: 100, lost: 500, notices: 500, reads: 6000 }; // 넘으면 오래된 것부터 (끝난 것 먼저)
+const empty = () => ({ v: 2, admin: "관리자", staff: [], notes: [], msgs: [], contacts: [], lost: [], notices: [], reads: [] });
+const KEY_MAX = 60;
+const dayOk = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "");
+const hmOk = (v) => (/^\d{2}:\d{2}$/.test(String(v || "")) ? String(v) : "");
+const readId = (n, who) => `${n}_${who}`;
 
 const str = (v, n) => String(v == null ? "" : v).replace(/\r/g, "").trim().slice(0, n);
 const stamp = (v) => (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(String(v || "")) ? String(v) : "");
@@ -77,6 +85,40 @@ function clean(d) {
     out.msgs.push({ id: m.id, from: idOk(m.from) ? m.from : "", to, text, at: stamp(m.at), st });
   }
   out.msgs = trim(out.msgs, LIMIT.msgs, msgDone);
+  // 연락처 · 분실키 · 출근시확인 (2.48)
+  const seenC = new Set();
+  for (const c of Array.isArray(d && d.contacts) ? d.contacts : []) {
+    const name = str(c && c.name, 20).replace(/\n/g, " ");
+    if (!c || !idOk(c.id) || seenC.has(c.id) || !name) continue;
+    seenC.add(c.id);
+    out.contacts.push({ id: c.id, name, phone: str(c.phone, 20).replace(/\n/g, " "), note: str(c.note, 100).replace(/\n/g, " "), at: stamp(c.at) });
+  }
+  out.contacts = out.contacts.slice(0, LIMIT.contacts);
+  const seenL = new Set();
+  for (const x of Array.isArray(d && d.lost) ? d.lost : []) {
+    const key = Math.round(Number(x && x.key));
+    if (!x || !idOk(x.id) || seenL.has(x.id) || !(key >= 1 && key <= KEY_MAX)) continue;
+    seenL.add(x.id);
+    out.lost.push({ id: x.id, key, day: dayOk(x.day), time: hmOk(x.time), name: str(x.name, 20).replace(/\n/g, " "), plan: str(x.plan, 100).replace(/\n/g, " "), talk: !!x.talk, spare: x.spare === "use" ? "use" : "none", at: stamp(x.at), back: stamp(x.back) });
+  }
+  out.lost = trim(out.lost, LIMIT.lost, (x) => x.back);
+  const seenN = new Set();
+  for (const x of Array.isArray(d && d.notices) ? d.notices : []) {
+    const text = str(x && x.text, 500);
+    if (!x || !idOk(x.id) || seenN.has(x.id) || !text) continue;
+    seenN.add(x.id);
+    out.notices.push({ id: x.id, text, at: stamp(x.at), end: stamp(x.end) });
+  }
+  out.notices = trim(out.notices, LIMIT.notices, (x) => x.end);
+  const seenR = new Set();
+  for (const x of Array.isArray(d && d.reads) ? d.reads : []) {
+    if (!x || !idOk(x.n) || !(idOk(x.who) || x.who === ADMIN)) continue;
+    const id = readId(x.n, x.who);
+    if (seenR.has(id)) continue;
+    seenR.add(id);
+    out.reads.push({ id, n: x.n, who: x.who, at: stamp(x.at) });
+  }
+  out.reads = out.reads.slice(-LIMIT.reads);
   return out;
 }
 function parse(t) {
@@ -103,4 +145,4 @@ function save(dir, d) {
   fs.renameSync(f + ".tmp", f);
 }
 
-module.exports = { FILE, BAK, TEXT_MAX, NAME_MAX, LIMIT, ADMIN, load, save, clean, empty, msgDone };
+module.exports = { FILE, BAK, TEXT_MAX, NAME_MAX, LIMIT, ADMIN, KEY_MAX, load, save, clean, empty, msgDone, readId };

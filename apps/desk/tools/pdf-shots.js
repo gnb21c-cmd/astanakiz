@@ -30,7 +30,7 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(IMG, name) });
   console.log("사진", name);
 }
-/** 앱처럼: 체험판 시간 버튼 숨김 · 버전 · 메모 상자 (근무자 3명 + 관리자 전달 · 메모) */
+/** 앱처럼: 체험판 시간 버튼 숨김 · 버전 · 왼쪽 위 버튼 셋 (2.48: 근무자 3명 · 출근시확인 공지 · 연락처 — 지어낸 이름) */
 async function prep(page) {
   await page.evaluate((v) => {
     document.querySelectorAll("[data-act=time]").forEach((x) => (x.hidden = true));
@@ -41,15 +41,12 @@ async function prep(page) {
   for (const n of ["민지", "서준", "하늘"]) { await page.click("[data-act=staffAdd]"); await page.keyboard.type(n); }
   await page.waitForTimeout(700);
   await page.click("[data-act=close]");
-  await page.click(".mbox.adm");
-  await page.fill("#memo-msg", "토요일 10:00 어린이집 단체 20명 — 열쇠 미리 빼 두기");
-  await page.click("[data-act=memoSend]");
+  await page.click("[data-act=ntOpen]");
+  for (const t of ["영수증 용지 1롤 남음 — 월요일에 주문해 주세요", "토요일 10:00 어린이집 단체 20명 — 열쇠 미리 빼 두기"]) { await page.fill("#nt-text", t); await page.click("[data-act=ntAdd]"); }
+  await page.click('.ntcard:has-text("단체") [data-act=ntRead]:has-text("민지")');
   await page.click("[data-act=close]");
-  await page.click(".mbox >> nth=0");
-  await page.click(".mto button:has-text('하늘')");
-  await page.fill("#memo-msg", "영수증 용지 1롤 남음 — 월요일에 주문 부탁");
-  await page.click("[data-act=memoSend]");
-  for (const t of ["카페 냉장고 온도 확인 (오후 3시)", "환불 문의 손님 — 사장님께 전달"]) { await page.fill("#memo-new", t); await page.click("[data-act=memoAdd]"); }
+  await page.click("[data-act=ctOpen]");
+  for (const [n, p, x] of [["김매니저", "01012345678", "매니저 · 평일 오전"], ["이점장", "01098765432", "주말 마감 · 열쇠 담당"]]) { await page.fill("#ct-name", n); await page.fill("#ct-phone", p); await page.fill("#ct-note", x); await page.click("[data-act=ctSave]"); }
   await page.click("[data-act=close]");
   await quiet(page);
 }
@@ -109,9 +106,24 @@ const setTab = async (page, t) => { await page.click(`[data-t=${t}]`); await pag
       await page.click("#bulk-btn");
       await shot(page, "12-bulk.png");
       await page.keyboard.press("Escape");
-      await page.click(".mbox >> nth=0");
+      // 12장 · 왼쪽 위 버튼 셋 (2.48): 출근시확인 · 분실키 (분실은 사진만 찍고 지움 — 다른 사진의 열쇠판은 그대로)
+      await page.click("[data-act=ntOpen]");
       await shot(page, "21-memo.png");
       await page.click("[data-act=close]");
+      if (want("28-lost.png")) {
+        const TODAY_DEMO = await page.evaluate(() => window.__deskTest.today());
+        await page.click("[data-act=lkOpen]");
+        await page.click('[data-act=lkPick][data-k="44"]');
+        await page.fill("#lk-day", TODAY_DEMO); await page.fill("#lk-time", "14:00"); await page.fill("#lk-name", "홍길동");
+        await page.fill("#lk-plan", "토요일에 가져다 주신다고 함"); await page.check("#lk-talk");
+        await page.click('[data-act=lkSpare][data-v="none"]'); await page.click("[data-act=lkSave]");
+        await page.click('[data-act=lkPick][data-k="45"]');
+        await page.fill("#lk-day", TODAY_DEMO); await page.fill("#lk-time", "15:30"); await page.fill("#lk-name", "김영희");
+        await page.click('[data-act=lkSpare][data-v="none"]');
+        await shot(page, "28-lost.png");
+        await page.click('[data-act=lkPick][data-k="44"]'); await page.click("[data-act=lkDel]");
+        await page.click("[data-act=close]");
+      }
       // 3장 · 예약 없는 손님 (2.43 — 네이버 예약은 취소 · 수수료) 등록 창: 하나 등록해 두고 다음 손님을 적는 중 (지어낸 손님)
       if (want("27-man.png")) {
         const reg = async (o, save) => {

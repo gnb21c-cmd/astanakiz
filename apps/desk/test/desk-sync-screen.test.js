@@ -140,7 +140,7 @@ test("사무실 PC 버튼: 근무자 일 · 네이버 일 · 출력은 막힘 ·
     }
     for (const a of ["tplTest", "tplSampleAll", "testPrint"]) { assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), false, a); assert.match(await B.textContent("#toast"), /출력은 현장 POS 에서/); }
     for (const a of ["car", "discount", "talkOpen", "posGo", "bcSet", "walkDone", "svSendNow", "hvBackfill", "naverShow", "naverHome", "naverDump"]) assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), false, a);
-    for (const a of ["refresh", "day", "slot", "openRes", "memoSend", "memoAdd", "settings", "tplSave", "capCell", "stToggle", "cwToggle", "rtAutoToggle"]) assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), true, a);
+    for (const a of ["refresh", "day", "slot", "openRes", "ctSave", "ntAdd", "ntRead", "settings", "tplSave", "capCell", "stToggle", "cwToggle", "rtAutoToggle"]) assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), true, a);
     await B.click("[data-act=refresh]");
     assert.match(await B.textContent("#toast"), /현장 POS 화면을 받아 보여요/, "사무실 PC 는 네이버를 읽지 않음 (11/27)");
     await B.click('[data-act=day][data-d="1"]');

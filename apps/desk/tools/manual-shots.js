@@ -28,22 +28,15 @@ const shot = (loc, name) => loc.screenshot({ path: path.join(OUT, name), type: "
     document.querySelectorAll("[data-act=time]").forEach((x) => (x.hidden = true));
     const t = document.querySelector(".top .tag"); if (t && v) t.textContent = "ver." + v;
   }, process.argv[2] || "");
-  // 메모 상자: 예시 근무자 3명 + 관리자 전달 · 메모 (상자 숫자가 보이게)
+  // ⑦ 왼쪽 위 버튼 셋 (2.48): 예시 근무자 3명 · 출근시확인 공지 (버튼 숫자가 보이게 · 한 명 읽음) — 지어낸 이름
   await page.dblclick("#now");
   await page.click("[data-t=staff]");
   for (const n of ["민지", "서준", "하늘"]) { await page.click("[data-act=staffAdd]"); await page.keyboard.type(n); }
   await page.waitForTimeout(700);
   await page.click("[data-act=close]");
-  await page.click(".mbox.adm");
-  await page.fill("#memo-msg", "토요일 10:00 어린이집 단체 20명 — 열쇠 미리 빼 두기");
-  await page.click("[data-act=memoSend]");
-  await page.click("[data-act=close]");
-  await page.click(".mbox >> nth=0");
-  await page.click(".mto button:has-text('하늘')");
-  await page.fill("#memo-msg", "영수증 용지 1롤 남음 — 월요일에 주문 부탁");
-  await page.click("[data-act=memoSend]");
-  for (const t of ["카페 냉장고 온도 확인 (오후 3시)", "환불 문의 손님 — 사장님께 전달"]) { await page.fill("#memo-new", t); await page.click("[data-act=memoAdd]"); }
-  await page.click(".mitem.fresh [data-act=memoAck]");
+  await page.click("[data-act=ntOpen]");
+  for (const t of ["영수증 용지 1롤 남음 — 월요일에 주문해 주세요", "토요일 10:00 어린이집 단체 20명 — 열쇠 미리 빼 두기"]) { await page.fill("#nt-text", t); await page.click("[data-act=ntAdd]"); }
+  await page.click('.ntcard:has-text("단체") [data-act=ntRead]:has-text("민지")');
   await page.waitForTimeout(250);
   await page.evaluate(() => { const t = document.getElementById("toast"); if (t) t.hidden = true; });
   await shot(page.locator("#sheet"), "m7-memo.jpg");

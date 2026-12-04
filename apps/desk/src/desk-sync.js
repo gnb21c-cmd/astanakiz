@@ -124,7 +124,9 @@ const packSettings = (local, meta) => Object.fromEntries(SHARED.filter((k) => lo
 
 // ── 근무자 메모장: 메모 · 전달마다 늦게 바꾼 쪽 · 지운 것 · 근무자 목록 ──
 const GONE_KEEP = 60 * 24 * 3600 * 1000;
-const memoItems = (d) => [...(d.notes || []).map((x) => ["n", x]), ...(d.msgs || []).map((x) => ["m", x])];
+// 2.48: 연락처(c) · 분실키(k) · 출근시확인 공지(o) · 읽음(r — 공지마다 사람마다 한 줄이라 두 PC 에서 따로 눌러도 둘 다 남음)도 같은 방식
+const MEMO_KINDS = [["n", "notes"], ["m", "msgs"], ["c", "contacts"], ["k", "lost"], ["o", "notices"], ["r", "reads"]];
+const memoItems = (d) => MEMO_KINDS.flatMap(([k, f]) => (Array.isArray(d[f]) ? d[f] : []).map((x) => [k, x]));
 /** 이 PC 에서 메모장을 저장할 때: 바뀐 메모 · 전달은 u = 지금, 없어진 것은 gone · 근무자 목록이 바뀌면 su = 지금 */
 function stampMemo(prev, next, mm, nowMs) {
   const old = new Map(memoItems(prev || {}).map(([, x]) => [x.id, x]));
@@ -151,18 +153,18 @@ function mergeMemo(a, am, b, bm, tieB) {
     const t = (m.u && m.u[x.id]) || 1, cur = pick.get(x.id);
     if (!cur || t > cur[2] || (t === cur[2] && d === b && tieB)) pick.set(x.id, [k, x, t]);
   }
-  const u = {}, notes = [], msgs = [];
+  const u = {}, out = Object.fromEntries(MEMO_KINDS.map(([, f]) => [f, []])), field = Object.fromEntries(MEMO_KINDS);
   for (const [id, [k, x, t]] of pick) {
     if ((gone[id] || 0) >= t) continue;
     delete gone[id];
     u[id] = t;
-    (k === "n" ? notes : msgs).push(x);
+    out[field[k]].push(x);
   }
   const key = (x) => `${x.at || ""}|${x.id}`;
   const byAt = (p, q) => (key(p) < key(q) ? -1 : key(p) > key(q) ? 1 : 0);
-  notes.sort(byAt); msgs.sort(byAt);
+  for (const f of Object.keys(out)) out[f].sort(byAt);
   const headB = (bm.su || 0) > (am.su || 0) || ((bm.su || 0) === (am.su || 0) && tieB);
-  const memo = { v: 2, admin: headB ? b.admin : a.admin, staff: headB ? b.staff : a.staff, notes, msgs };
+  const memo = Object.assign({ v: 2, admin: headB ? b.admin : a.admin, staff: headB ? b.staff : a.staff }, out);
   return { memo, mm: { su: Math.max(am.su || 0, bm.su || 0), u, gone } };
 }
 
