@@ -64,12 +64,17 @@ test("찾기 칸 한글 조합: 고객 데이터베이스 · BC 손님 찾기에
     await page.click("#bc-q");
     await typeKo(page, cdp, "이예은");
     assert.strictEqual(await page.inputValue("#bc-q"), "이예은", "BC 손님 찾기도 조합 그대로");
-    // 메모장(근무자 메모)에 한글을 쓰는 중에 뒤에서 다시 그려도 그대로
+    // 출근시확인 공지 칸 · 연락처 이름 칸(2.48 — 예전 메모장 자리)에 한글을 쓰는 중에 뒤에서 다시 그려도 그대로
     await page.click("[data-act=close]");
-    await page.click(".mbox >> nth=0");
-    await page.click("#memo-new");
+    await page.click("[data-act=ntOpen]");
+    await page.click("#nt-text");
     await typeKo(page, cdp, "홍길동", () => page.evaluate(() => window.__deskTest.renderSheet()));
-    assert.strictEqual(await page.inputValue("#memo-new"), "홍길동", "메모 칸도 조합 그대로");
+    assert.strictEqual(await page.inputValue("#nt-text"), "홍길동", "공지 칸도 조합 그대로");
+    await page.click("[data-act=close]");
+    await page.click("[data-act=ctOpen]");
+    await page.click("#ct-name");
+    await typeKo(page, cdp, "이예은", () => page.evaluate(() => window.__deskTest.renderSheet()));
+    assert.strictEqual(await page.inputValue("#ct-name"), "이예은", "연락처 이름 칸도 조합 그대로");
     assert.deepStrictEqual(errs, []);
   } finally {
     await browser.close();
