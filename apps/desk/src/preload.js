@@ -130,6 +130,8 @@ contextBridge.exposeInMainWorld("desk", {
     set: (job) => ipcRenderer.invoke("sync:set", job), // { role } · { code } · { newCode: true }
     relaunch: () => ipcRenderer.invoke("sync:relaunch"),
     snap: (s) => ipcRenderer.send("sync:snap", s), // 현장 POS: 키 현황
-    on: (ch, cb) => { if (["settings", "memo", "snap", "status"].includes(ch)) ipcRenderer.on("sync:" + ch, (_e, v) => cb(v)); },
+    cmd: (act, args) => ipcRenderer.invoke("sync:cmd", { act, args }), // 사무실 PC: 현장 POS 에 시킴 (입장 · 반납 — 12/05) → { ok, id, why }
+    ack: (id, ok, msg) => ipcRenderer.send("sync:ack", { id, ok, msg }), // 현장 POS: 사무실 명령 결과
+    on: (ch, cb) => { if (["settings", "memo", "snap", "status", "cmd", "ack"].includes(ch)) ipcRenderer.on("sync:" + ch, (_e, v) => cb(v)); },
   },
 });

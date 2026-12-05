@@ -1672,7 +1672,8 @@ function syncStart() {
   };
   const on = {
     snap: (snap, at) => toDesk("sync:snap", { snap, at }),
-    cmd: (c) => syncEngine.ack(c.id, false, "이 버전은 사무실 명령을 받지 않아요 (설정 · 메모장 · 키 현황만)"),
+    // 사무실 명령 (12/05 — 사무실 PC 에서 입장 · 반납): 정한 명령만 데스크 화면으로 → 화면이 처리하고 결과(sync:ack) · 화면이 없으면 바로 '못 함'
+    cmd: (c) => (RUN_ROLE === "pos" && SYNC_CMDS[c.act] && deskWin && !deskWin.isDestroyed() ? toDesk("sync:cmd", c) : syncEngine.ack(c.id, false, SYNC_CMDS[c.act] ? "현장 POS 데스크 화면이 아직 안 떴어요 — 잠시 뒤 다시" : "이 버전은 그 명령을 받지 않아요")),
     ack: (a) => toDesk("sync:ack", a),
     status: (st) => toDesk("sync:status", st),
   };
@@ -1711,6 +1712,18 @@ ipcMain.handle("sync:set", (_e, job) => {
 });
 ipcMain.handle("sync:relaunch", () => { app.relaunch(); app.exit(0); });
 ipcMain.on("sync:snap", (_e, snap) => { if (syncEngine && RUN_ROLE === "pos") syncEngine.setSnap(snap); });
+/** 사무실 PC 에서 현장 POS 에 시키는 일 (사장님 12/05 — 사무실에서도 고객 카드 열쇠 · 번호 부여 · 반납) → 기한
+    enter = 예약 카드 입장 (열쇠 · 가린 번호 가운데 4자리 → 현장이 이용완료 · 입장권 · 장부) · ret = 열쇠 반납 (퇴장)
+    기한 2분: 늦게 닿은 입장 · 반납은 하지 않음 (그 사이 현장에서 이미 처리했을 수 있음) */
+const SYNC_CMDS = { enter: 2 * 60 * 1000, ret: 2 * 60 * 1000 };
+ipcMain.handle("sync:cmd", (_e, job) => {
+  const act = String((job && job.act) || ""), args = job && job.args && typeof job.args === "object" ? job.args : {};
+  if (!syncEngine || RUN_ROLE !== "office") return { ok: false, why: "사무실 PC 로 이어져 있을 때만 돼요" };
+  if (!SYNC_CMDS[act]) return { ok: false, why: "모르는 명령" };
+  if (JSON.stringify(args).length > 2000) return { ok: false, why: "보낼 글이 너무 길어요" };
+  return { ok: true, id: syncEngine.cmd(act, args, SYNC_CMDS[act]) };
+});
+ipcMain.on("sync:ack", (_e, a) => { if (syncEngine && RUN_ROLE === "pos" && a && /^[0-9a-f]{12}$/.test(String(a.id))) syncEngine.ack(String(a.id), !!a.ok, String(a.msg || "")); });
 
 // ── 영수증 프린터 (80mm 감열지) ──
 // Windows 에 설치된 프린터 목록 (POS 프린터도 Windows 에 드라이버가 깔려 있어야 보임 — '설정 → 프린터 및 스캐너' 에 있는 것)

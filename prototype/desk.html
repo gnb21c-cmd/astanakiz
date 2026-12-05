@@ -1702,6 +1702,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const p = hs.flatMap(giftPend);
     if (!p.length) return true;
     if (!confirm(`${p.map((x) => `${x.name}님 ${x.giftDue}번째 예약완료 ${RULES.giftName}을 아직 전달하지 않았어요.`).join("\n")}\n\n지금 드렸으면 [확인] — 전달함으로 남기고 반납\n아직이면 [취소] — 반납하지 않고 돌아가요 (먼저 드리세요)`)) return false;
+    if (OFFICE) return true; // 사무실 PC (12/05): 묻기만 — 전달함은 현장 POS 가 반납과 함께 남김
     for (const x of p) x.giftGiven = hm(now);
     saveState();
     return true;
@@ -2809,6 +2810,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const ch = chainOf(head), ci = ch.indexOf(head);
       const m = ch.length > 1 ? chainMinutes(ch) : bookMinutes(b);
       const canEnter = b.status === "확정" && b.day === TODAY && ci <= 0;
+      const owait = OFFICE && officeWaiting("e" + b.no); // 사무실 PC: 현장 POS 에 보낸 입장을 기다리는 중 (12/05)
       const early = canEnter && now < b.slot - RULES.earlyMinutes;
       let pickHtml = "";
       // 부분취소 (11/11): 같은 시간 예약 중 누구 것인지 모르는 카드가 있으면 그 장수를 먼저 고름 (열쇠 수가 달라지니)
@@ -2847,10 +2849,10 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <dt>결제상태</dt><dd>${esc(b.pay)}</dd>${noteRow(b)}
           ${b.status === "완료" ? `<dt>열쇠</dt><dd>${b.keys.length ? `<div class="bigkeys">${b.keys.map((k) => `<span class="bigkey num">${k}</span>`).join("")}</div>` : b.outAt != null ? `<span class="num">${b.enteredAt != null ? hm(b.enteredAt) + " 입장 · " : ""}${hm(b.outAt)} 퇴장 (반납함)</span>` : "-"}</dd>` : ""}
         </dl></div>
-        ${bc3Html(b)}${note}${pickHtml}${parkDay() && b.day === TODAY && ch.length > 1 && !OFFICE ? epHtml(ch[0]) : ""}
+        ${bc3Html(b)}${note}${OFFICE && canEnter ? officeNoteHtml("입장", owait) : ""}${pickHtml}${parkDay() && b.day === TODAY && ch.length > 1 && !OFFICE ? epHtml(ch[0]) : ""}
         <div class="sheet-foot">${b.status === "확정"
           ? `${sheet.naverErr ? `<div class="banner warn" style="flex-basis:100%">네이버 이용완료 실패: ${esc(sheet.naverErr)}</div><button class="btn" data-act="doEnter" data-skip-naver="1">네이버 없이 열쇠만 등록</button>` : ""}
-             ${b.manual ? `<button class="btn" data-act="manDel" data-id="${esc(b.no)}">등록 지우기</button>` : ""}<button class="btn" data-act="close">닫기</button><button class="btn btn-ink" id="enter-done" data-act="doEnter" ${canEnter && sheet.keys.length === need && !sheet.busy && !qLock && (!midNeed(b) || midOk(sheet.mid)) ? "" : "disabled"}>${sheet.busy ? "네이버 이용완료 중…" : sheet.naverErr ? "다시 시도" : "등록 완료"}</button>`
+             ${b.manual ? `<button class="btn" data-act="manDel" data-id="${esc(b.no)}">등록 지우기</button>` : ""}<button class="btn" data-act="close">닫기</button><button class="btn btn-ink" id="enter-done" data-act="doEnter" ${canEnter && sheet.keys.length === need && !sheet.busy && !owait && !qLock && (!midNeed(b) || midOk(sheet.mid)) ? "" : "disabled"}>${owait ? "현장 POS 처리 기다리는 중…" : sheet.busy ? "네이버 이용완료 중…" : sheet.naverErr ? "다시 시도" : OFFICE ? "등록 완료 (현장 POS 로)" : "등록 완료"}</button>`
           : `<button class="btn btn-ink" data-act="close" data-autofocus>닫기</button>`}</div>`;
       return;
     }
@@ -3048,6 +3050,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const over = overInfo(h);
       const many = h.keys.length > 1;
       const lock = over.due > 0 && !h.overPaid; // 초과요금이 있으면 결제 뒤에 반납
+      const owait = OFFICE && officeWaiting("r" + h.id); // 사무실 PC: 현장 POS 에 보낸 반납을 기다리는 중 (12/05)
       const e = extFor(h);
       // [서비스 키] (사장님 10/16): 이 손님에게 빈 열쇠 하나를 판매 아닌 열쇠로 더 줌 → 빈 열쇠 고르기
       const svcBtn = `<button class="btn btn-sm svcbtn ${sheet.svcPick ? "btn-ink" : ""}" data-act="svcPick" aria-pressed="${!!sheet.svcPick}" title="빈 열쇠 하나를 서비스로 더 줌 (판매수 · 인원에 안 셈)">서비스 키</button>`;
@@ -3087,9 +3090,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         ${noteRow(h)}</dl>
         ${sheet.svcPick ? svcPickHtml(h) : ""}
         <div id="meter">${meterHtml(h)}</div>
-        <div class="field"><span class="label">반납 ${lock ? `<span class="help">초과요금을 결제한 뒤 반납하세요</span>` : ""}</span>
-          ${many ? `<div class="rbtns">${h.keys.map((k) => `<button class="btn" data-act="returnKey" data-k="${k}" ${lock ? "disabled" : ""}>${k}번만</button>`).join("")}</div>` : ""}
-          <button class="btn btn-ink rall" data-act="returnAll" ${lock ? "disabled" : ""}>${many ? `모두 반납 (${h.keys.length}개)` : `${h.keys[0]}번 반납 · 퇴장`}</button>
+        <div class="field"><span class="label">반납 ${lock ? `<span class="help">초과요금을 결제한 뒤 반납하세요${OFFICE ? " (결제는 현장 POS 에서)" : ""}</span>` : ""}</span>${OFFICE && !lock ? officeNoteHtml("반납", owait) : ""}
+          ${many ? `<div class="rbtns">${h.keys.map((k) => `<button class="btn" data-act="returnKey" data-k="${k}" ${lock || owait ? "disabled" : ""}>${k}번만</button>`).join("")}</div>` : ""}
+          <button class="btn btn-ink rall" data-act="returnAll" ${lock || owait ? "disabled" : ""}>${owait ? "현장 POS 처리 기다리는 중…" : many ? `모두 반납 (${h.keys.length}개)` : `${h.keys[0]}번 반납 · 퇴장`}</button>
         </div></div>${e ? `<div class="extbox">${extHtml}</div>` : ""}</div>`;
       return;
     }
@@ -4823,11 +4826,13 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     renderAll();
     if (sheet.mode === "man") renderSheet();
   }
-  /** 예약 없는 손님 입장 뒤: 장부 · 고객 데이터베이스 · 저장(renderAll) → 알림 + 입장권 */
-  function manEntered(b) {
+  /** 예약 없는 손님 입장 뒤: 장부 · 고객 데이터베이스 · 저장(renderAll) → 알림 + 입장권 · 알림 글을 돌려줌 (via = 사무실 PC 가 시킴 · 12/05) */
+  function manEntered(b, via) {
     renderAll();
     const ev = evOf(b), ok = !!ev && ev.st === "성공";
-    toast(`${b.name}님 입장 (예약 없음 · 판매 아님) · 열쇠 ${b.keys.join(", ")}번${ev ? ` · ${ok ? `이벤트 도전 성공 — ${EV.gift || "사은품"} 드리세요` : evLabel(ev)}` : ""}${printForm("enter", keyVals(b))}`, ok ? 8000 : 0);
+    const msg = `${b.name}님 입장 (예약 없음 · 판매 아님) · 열쇠 ${b.keys.join(", ")}번${ev ? ` · ${ok ? `이벤트 도전 성공 — ${EV.gift || "사은품"} 드리세요` : evLabel(ev)}` : ""}${printForm("enter", keyVals(b))}`;
+    toast(via ? `사무실 PC 에서 입장 처리 · ${msg}` : msg, via || ok ? 8000 : 0);
+    return msg;
   }
   /** 지난 날짜 등록 = 그날 왔던 손님: 고객 데이터베이스 · (그날이 지금 이벤트 기간이면) 장부에 그날 방문 한 줄 — 현장 POS 만 · 한 번만 */
   function manPastSync() {
@@ -6248,7 +6253,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const free = freeKeys().filter((k) => !exclude.includes(k));
     return free.filter((k) => k >= from).concat(free.filter((k) => k < from))[0];
   }
-  function returnKeys(h, ks) {
+  function returnKeys(h, ks, via) { // via = 사무실 PC 가 시킴 (12/05) → 알림 앞에 '사무실 PC 에서' · 알림 글을 돌려줌
     // 예정 시간보다 일찍 반납 → 열쇠 여분이 생김 → 묶어 둔 타임을 다시 조절 (사장님 10/24)
     if (!h.svc && ks.some((k) => { const m = useOf(h, k); return m != null && now < h.slot + m; })) capUnlock(`${ks.join(", ")}번 열쇠 일찍 반납`);
     // 현장 손님 반납 → 줄여 둔 네이버를 다음 분에 바로 돌려놓음 (사장님 11/17: 성수기 주말 · 휴일에 인기 시간 빈자리는 3~5분 · 비수기 주말 · 휴일은 10분 안에 팔림)
@@ -6256,7 +6261,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     noteKeys(h);
     h.keys = h.keys.filter((k) => !ks.includes(k));
     if (!h.keys.length) h.outAt = now;
-    toast(`${ks.join(", ")}번 ${h.svc ? "서비스 키 " : ""}반납${h.keys.length ? "" : ` · ${h.svc ? svcWho(h) : h.walk ? "현장입장자" : h.name + "님"} 퇴장`}`);
+    const msg = `${ks.join(", ")}번 ${h.svc ? "서비스 키 " : ""}반납${h.keys.length ? "" : ` · ${h.svc ? svcWho(h) : h.walk ? "현장입장자" : h.name + "님"} 퇴장`}`;
+    toast(via ? `사무실 PC 에서 반납 처리 · ${msg}` : msg, via ? 8000 : 0);
+    return msg;
   }
   /* 열쇠 자리 맞바꿈 · 옮기기 (사장님 10/29 — 근무자가 열쇠 번호를 잘못 넣었을 때)
      쓰는 중인 열쇠를 1초 꾹 누르면(사장님 10/30 — 2초는 길다) 떠오름 → 끌어서 다른 쓰는 중인 열쇠에 놓으면 두 열쇠의 손님이 맞바뀜 · 빈 열쇠에 놓으면 그 번호로 옮김
@@ -6334,6 +6341,74 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     closeSheet(); toast(`${ev == null ? "현장입장자" : `${walkTag(w)} 입장 (결제 없음 · 총 판매수에는 안 셈)`} · 열쇠 ${w.keys.join(", ")}번 등록${printForm("enter", keyVals(w))}`); renderAll();
   }
 
+  /** 입장 처리 — 현장 POS 근무자가 [등록 완료] · 사무실 PC 가 시킨 입장(via = "office" · 12/05) 둘 다 여기로 → { ok, msg } · { ok: false, why, reset(고른 열쇠 비움) }
+      성공이면 열쇠 · 네이버 이용완료(뒤에서) · 입장권 · 장부 · 알림까지 (사무실이 시킨 것은 현장 알림 앞에 '사무실 PC 에서' · 오래) */
+  function enterRun(b, keys, mid, via) {
+    const party = partyOpen(b), need = partyNeed(b);
+    if (keys.length !== need) return { ok: false, why: `열쇠 ${need}개를 골라 주세요` };
+    const head0 = party[0] || b, grp = [b, ...party, ...chainOf(head0)];
+    // 창 닫기: 근무자가 누른 것이면 입장 창 · 사무실이 시킨 것이면 현장 근무자가 그 카드를 열어 둔 때만 (다른 창은 열쇠만 다시 그림)
+    const endSheet = () => { if (!via || (sheet.mode === "enter" && grp.some((x) => x.id === sheet.id))) closeSheet(); else if (sheet.mode) syncSheetSoon(); };
+    if (b.manual) { // 예약 없는 손님 (11/28): 네이버 이용완료 없이 열쇠 · 입장권 · 장부만
+      if (keys.some((k) => holderOf(k) || keyGone(k))) return { ok: false, why: "그 사이 다른 손님이 쓴 열쇠가 있어요. 다시 골라 주세요.", reset: true };
+      Object.assign(b, { status: "완료", keys: keys.slice(), enteredAt: now });
+      endSheet(); return { ok: true, msg: manEntered(b, via) };
+    }
+    // 전화번호 가운데 4자리 (사장님 11/26): 같은 손님 예약(같은 시간 · 연속예약)에 모두 → 전체 번호로 열쇠 현황 · 장부 · 재방문 확인
+    if (midNeed(b)) {
+      if (!midOk(mid)) return { ok: false, why: "전화번호 가운데 4자리를 넣어 주세요" };
+      const full = `010${mid}${p4Of(b.phone)}`;
+      for (const x of [b, ...party, ...chainOf(party[0] || b)]) if (maskedPhone(x.phone) && p4Of(x.phone) === p4Of(b.phone) && !fullPhone(x)) x.phoneFull = full;
+    }
+    if (keys.some((k) => holderOf(k) || keyGone(k))) return { ok: false, why: "그 사이 다른 손님이 쓴 열쇠가 있어요. 다시 골라 주세요.", reset: true };
+    // 열쇠는 바로 등록하고 네이버 이용완료는 뒤에서 (naverFlush) — 근무자가 기다리지 않음
+    if (APP) b.naverPending = true;
+    const head = party[0] || b, ch = chainOf(head); // 연속예약은 묶음 첫 카드 기준 (어느 카드에서 입장해도 · 11/20)
+    for (const x of [b, ...party, ...ch]) liftDone(x); // 오늘 이미 따로 입장한 만큼 (네이버를 다시 불러오기 전)
+    Object.assign(b, { status: "완료", keys: keys.slice(), enteredAt: now, visitNo: b.prevDone == null ? null : b.prevDone + 1 });
+    const moveSlot = (x) => { const nsl = (naverSlots[x.day] || {})[x.slot]; if (nsl) { nsl.conf = Math.max(0, nsl.conf - x.qty); nsl.done += x.qty; } }; // 다음 불러오기 전까지 칸 숫자도 확정 → 완료
+    moveSlot(b);
+    // 같은 시간 나눠 한 예약: 함께 이용완료 (열쇠는 대표에게 모두)
+    let doneNow = 1;
+    for (const x of party) {
+      if (x === b) continue;
+      Object.assign(x, { status: "완료", enteredAt: now, chainHead: b.id, naverPending: APP, visitNo: x.prevDone == null ? null : x.prevDone + 1 + doneNow });
+      doneNow++;
+      moveSlot(x);
+    }
+    if (ch.length > 1 && ch[0] === head) {
+      // 연속예약: 열쇠 이용시간을 묶음 전체로, 나머지 예약도 이용완료 (네이버는 뒤에서 차례로 · 실패하면 자동으로 다시)
+      const ms = chainKeyMinutes(ch, need);
+      b.keyUse = Object.fromEntries(b.keys.map((k, i) => [k, ms[i]]));
+      let prevQty = need;
+      for (const y of ch.slice(1)) {
+        if (y.status !== "확정") continue;
+        if (slotQty(y) > prevQty) break; // 뒤 타임에 사람이 늘면 그 예약은 따로 입장 처리 (열쇠를 더 줘야 함)
+        prevQty = slotQty(y);
+        for (const x of partyOpen(y)) {
+          Object.assign(x, { status: "완료", enteredAt: now, chainHead: b.id, naverPending: APP, visitNo: x.prevDone == null ? null : x.prevDone + 1 + doneNow });
+          doneNow++;
+          moveSlot(x);
+        }
+      }
+    }
+    endSheet();
+    if (APP) setTimeout(naverFlush, 0); // 네이버 이용완료는 뒤에서
+    // 방문 횟수를 아직 모르면(네이버 카드에서 못 읽음) 입장권은 뒤에서 네이버 이용완료 때 '완료 n'을 읽은 뒤 출력
+    b.visitEnd = b.prevDone == null ? null : b.prevDone + doneNow; // 이번에 함께 이용완료한 뒤의 네이버 '완료' 수 (입장권 {누계})
+    const waitVisit = APP && b.prevDone == null && PRINT.forms.enter.auto;
+    if (waitVisit) b.printWaiting = true;
+    // 재방문 이벤트인데 가린 정보라 장부로 같은 손님인지 모르고 네이버 지난 예약도 아직 못 읽음 → 읽은 뒤 출력 (늦어도 25초 · 11/26)
+    const waitEv = !!(evOf(b) && evOf(b).unsure) && PRINT.forms.enter.auto;
+    if (waitEv) { b.custWait = true; custScan(b); setTimeout(() => custPrint(b), 25000); }
+    // 10회 사은권 · 이벤트 성공 알림은 오래 (사장님 10/20: 바쁠 때 2.6초 알림을 놓침)
+    const giftNote = !evOf(b) && giftIn(b), evOk = !!evOf(b) && evOf(b).st === "성공";
+    const msg = `${b.name}님 입장 · 열쇠 ${b.keys.join(", ")}번${APP ? " · 네이버 이용완료는 뒤에서 처리 중" : " · 네이버 이용완료"}${doneNow > 1 ? ` · 네이버 ${doneNow}건 함께 이용완료` : ""}${evOf(b) && !evOf(b).unsure ? ` · ${evOk ? `이벤트 도전 성공 — ${EV.gift || "사은품"} 드리세요` : evLabel(evOf(b))}` : giftNote ? ` · ${giftNote}번째 예약완료, ${RULES.giftName}을 드리세요` : ""}${waitEv ? " · 네이버 지난 예약을 확인한 뒤 입장권 출력 (몇 초)" : waitVisit ? " · 입장권은 방문 횟수를 확인한 뒤 출력" : printForm("enter", keyVals(b))}`;
+    toast(via ? `사무실 PC 에서 입장 처리 · ${msg}` : msg, via || giftNote || evOk ? 8000 : 0);
+    renderAll();
+    return { ok: true, msg };
+  }
+
   let clockTapAt = 0; // 시계 두 번 누르기 (운영 설정)
   const acts = {
     // 새로고침: 자동 시각(매시 20분 · 50분) 사이에 들어온 예약을 바로 불러옴 (체험판은 화면만 다시 그림)
@@ -6352,6 +6427,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     openRes(el) { openSheet({ mode: "enter", id: el.dataset.id, keys: [] }); const b = findB(el.dataset.id); if (custWant(b)) custScan(b); }, // 지난 예약을 아직 안 읽은 손님은 지금 (11/26)
     pickKey(btn) {
       const k = Number(btn.dataset.k), b = findB(sheet.id), need = partyNeed(b);
+      if (OFFICE && officeWaiting("e" + b.no)) return; // 사무실 PC: 현장 POS 처리를 기다리는 중 (12/05)
       sheet.over = null;
       if (sheet.keys.includes(k)) sheet.keys = sheet.keys.filter((x) => x !== k);
       else if (sheet.keys.length < need) sheet.keys.push(k);
@@ -6369,68 +6445,16 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (h) { openSheet({ mode: "key", hid: h.id }); return; }
       openSheet({ mode: "walk", keys: [k], phone: "010", paid: false, flexOk: false }); // 010은 미리 넣어 둠
     },
-    midKey(btn) { const n = btn.dataset.n, v = String(sheet.mid || ""); midSet(n === "del" ? v.slice(0, -1) : v.length >= 4 ? v : v + n); },
+    midKey(btn) { const n = btn.dataset.n, v = String(sheet.mid || ""); if (OFFICE && officeWaiting("e" + (findB(sheet.id) || {}).no)) return; midSet(n === "del" ? v.slice(0, -1) : v.length >= 4 ? v : v + n); },
     async doEnter(btn) {
       const b = findB(sheet.id);
       if (!b) { closeSheet(); renderAll(); return; } // 그 사이 지운 등록 (예약 없는 손님)
-      const party = partyOpen(b), need = partyNeed(b);
-      if (sheet.keys.length !== need || sheet.busy) return; // 같은 시간 묶음은 어느 카드에서든 (11/20)
-      if (b.manual) { // 예약 없는 손님 (11/28): 네이버 이용완료 없이 열쇠 · 입장권 · 장부만
-        if (sheet.keys.some((k) => holderOf(k))) { toast("그 사이 다른 손님이 쓴 열쇠가 있어요. 다시 골라 주세요."); sheet.keys = []; renderSheet(); return; }
-        Object.assign(b, { status: "완료", keys: sheet.keys.slice(), enteredAt: now });
-        closeSheet(); manEntered(b); return;
-      }
-      // 전화번호 가운데 4자리 (사장님 11/26): 같은 손님 예약(같은 시간 · 연속예약)에 모두 → 전체 번호로 열쇠 현황 · 장부 · 재방문 확인
-      if (midNeed(b)) {
-        if (!midOk(sheet.mid)) { toast("전화번호 가운데 4자리를 넣어 주세요"); return; }
-        const full = `010${sheet.mid}${p4Of(b.phone)}`;
-        for (const x of [b, ...party, ...chainOf(party[0] || b)]) if (maskedPhone(x.phone) && p4Of(x.phone) === p4Of(b.phone) && !fullPhone(x)) x.phoneFull = full;
-      }
-      if (sheet.keys.some((k) => holderOf(k))) { toast("그 사이 다른 손님이 쓴 열쇠가 있어요. 다시 골라 주세요."); sheet.keys = []; renderSheet(); return; }
-      // 열쇠는 바로 등록하고 네이버 이용완료는 뒤에서 (naverFlush) — 근무자가 기다리지 않음
-      if (APP) b.naverPending = true;
-      const head = party[0] || b, ch = chainOf(head); // 연속예약은 묶음 첫 카드 기준 (어느 카드에서 입장해도 · 11/20)
-      for (const x of [b, ...party, ...ch]) liftDone(x); // 오늘 이미 따로 입장한 만큼 (네이버를 다시 불러오기 전)
-      Object.assign(b, { status: "완료", keys: sheet.keys.slice(), enteredAt: now, visitNo: b.prevDone == null ? null : b.prevDone + 1 });
-      const moveSlot = (x) => { const nsl = (naverSlots[x.day] || {})[x.slot]; if (nsl) { nsl.conf = Math.max(0, nsl.conf - x.qty); nsl.done += x.qty; } }; // 다음 불러오기 전까지 칸 숫자도 확정 → 완료
-      moveSlot(b);
-      // 같은 시간 나눠 한 예약: 함께 이용완료 (열쇠는 대표에게 모두)
-      let doneNow = 1;
-      for (const x of party) {
-        if (x === b) continue;
-        Object.assign(x, { status: "완료", enteredAt: now, chainHead: b.id, naverPending: APP, visitNo: x.prevDone == null ? null : x.prevDone + 1 + doneNow });
-        doneNow++;
-        moveSlot(x);
-      }
-      if (ch.length > 1 && ch[0] === head) {
-        // 연속예약: 열쇠 이용시간을 묶음 전체로, 나머지 예약도 이용완료 (네이버는 뒤에서 차례로 · 실패하면 자동으로 다시)
-        const ms = chainKeyMinutes(ch, need);
-        b.keyUse = Object.fromEntries(b.keys.map((k, i) => [k, ms[i]]));
-        let prevQty = need;
-        for (const y of ch.slice(1)) {
-          if (y.status !== "확정") continue;
-          if (slotQty(y) > prevQty) break; // 뒤 타임에 사람이 늘면 그 예약은 따로 입장 처리 (열쇠를 더 줘야 함)
-          prevQty = slotQty(y);
-          for (const x of partyOpen(y)) {
-            Object.assign(x, { status: "완료", enteredAt: now, chainHead: b.id, naverPending: APP, visitNo: x.prevDone == null ? null : x.prevDone + 1 + doneNow });
-            doneNow++;
-            moveSlot(x);
-          }
-        }
-      }
-      closeSheet();
-      if (APP) setTimeout(naverFlush, 0); // 네이버 이용완료는 뒤에서
-      // 방문 횟수를 아직 모르면(네이버 카드에서 못 읽음) 입장권은 뒤에서 네이버 이용완료 때 '완료 n'을 읽은 뒤 출력
-      b.visitEnd = b.prevDone == null ? null : b.prevDone + doneNow; // 이번에 함께 이용완료한 뒤의 네이버 '완료' 수 (입장권 {누계})
-      const waitVisit = APP && b.prevDone == null && PRINT.forms.enter.auto;
-      if (waitVisit) b.printWaiting = true;
-      // 재방문 이벤트인데 가린 정보라 장부로 같은 손님인지 모르고 네이버 지난 예약도 아직 못 읽음 → 읽은 뒤 출력 (늦어도 25초 · 11/26)
-      const waitEv = !!(evOf(b) && evOf(b).unsure) && PRINT.forms.enter.auto;
-      if (waitEv) { b.custWait = true; custScan(b); setTimeout(() => custPrint(b), 25000); }
-      // 10회 사은권 · 이벤트 성공 알림은 오래 (사장님 10/20: 바쁠 때 2.6초 알림을 놓침)
-      const giftNote = !evOf(b) && giftIn(b), evOk = !!evOf(b) && evOf(b).st === "성공";
-      toast(`${b.name}님 입장 · 열쇠 ${b.keys.join(", ")}번${APP ? " · 네이버 이용완료는 뒤에서 처리 중" : " · 네이버 이용완료"}${doneNow > 1 ? ` · 네이버 ${doneNow}건 함께 이용완료` : ""}${evOf(b) && !evOf(b).unsure ? ` · ${evOk ? `이벤트 도전 성공 — ${EV.gift || "사은품"} 드리세요` : evLabel(evOf(b))}` : giftNote ? ` · ${giftNote}번째 예약완료, ${RULES.giftName}을 드리세요` : ""}${waitEv ? " · 네이버 지난 예약을 확인한 뒤 입장권 출력 (몇 초)" : waitVisit ? " · 입장권은 방문 횟수를 확인한 뒤 출력" : printForm("enter", keyVals(b))}`, giftNote || evOk ? 8000 : 0);
-      renderAll();
+      if (sheet.keys.length !== partyNeed(b) || sheet.busy) return; // 같은 시간 묶음은 어느 카드에서든 (11/20)
+      if (OFFICE) { officeEnter(b); return; } // 사무실 PC (12/05): 현장 POS 에 시킴
+      const r = enterRun(b, sheet.keys.slice(), sheet.mid);
+      if (r.ok) return;
+      toast(r.why);
+      if (r.reset) { sheet.keys = []; renderSheet(); }
     },
     qty(btn) {
       const d = Number(btn.dataset.d);
@@ -6768,11 +6792,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       for (const h of hs) { noteKeys(h); h.keys = []; h.outAt = now; h.bulkOut = true; }
       closeSheet(); renderAll(); toast(`열쇠 ${n}개 일괄 반납 · ${hs.length}명 퇴장 처리`);
     },
-    returnAll() { const h = holderById(sheet.hid); if (!giftAsk([h])) return; returnKeys(h, h.keys.slice()); closeSheet(); renderAll(); },
+    returnAll() { const h = holderById(sheet.hid); if (OFFICE) { officeRet(h, h.keys.slice()); return; } if (!giftAsk([h])) return; returnKeys(h, h.keys.slice()); closeSheet(); renderAll(); },
     // 사은권 전달함 (추가 예약이 10번째 · 사장님 10/20)
     giftGiven(btn) { const x = (bookings[TODAY] || []).find((y) => y.no === btn.dataset.no); if (!x) return; x.giftGiven = hm(now); saveState(); renderAll(); renderSheet(); toast(`${x.name}님 ${x.giftDue}번째 ${RULES.giftName} 전달함`); },
     returnKey(btn) {
-      const h = holderById(sheet.hid); if (!giftAsk([h])) return; returnKeys(h, [Number(btn.dataset.k)]); renderAll();
+      const h = holderById(sheet.hid); if (OFFICE) { officeRet(h, [Number(btn.dataset.k)]); return; } if (!giftAsk([h])) return; returnKeys(h, [Number(btn.dataset.k)]); renderAll();
       if (h.keys.length) renderSheet(); else closeSheet();
     },
     // 네이버 재고 자동 오픈 (사장님 10/20) — 켜기 · 끄기 · 확인만 · 지금 한 번
@@ -7626,8 +7650,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (sheet.mode === "settings") syncSheetSoon();
     toast(`${OFFICE ? "현장 POS" : "사무실 PC"}에서 바꾼 설정을 받았어요`);
   }
-  /** 사무실 PC 에서 누른 버튼: 되는 것만 (네이버는 읽기만 · 근무자 일 · 네이버에 넣는 일 · 출력 · 주차는 현장 POS) */
-  const OFFICE_OK = new Set(["maskOpen", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
+  /** 사무실 PC 에서 누른 버튼: 되는 것만 (네이버는 읽기만 · 근무자 일 · 네이버에 넣는 일 · 출력 · 주차는 현장 POS) — 예약 카드 입장 · 열쇠 반납은 현장 POS 에 시킴 (12/05) */
+  const OFFICE_OK = new Set(["pickKey", "midKey", "doEnter", "returnKey", "returnAll", // 예약 카드 입장 · 열쇠 반납 → 현장 POS 에 시킴 (12/05)
+    "maskOpen", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
     "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
     "staffAdd", "staffDel", "liveToggle", "svKeySave", "svKeyDel", "stToggle", "printMode", "drawerPin", "findPorts", "pickPort", "findPrinters", "pickPrinter", "bcFilter",
@@ -7681,7 +7706,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function officeGate(btn) {
     const a = btn.dataset.act;
     if (OFFICE_OK.has(a)) return true;
-    toast(/^(capNow|capTry|stNow|stDry)$/.test(a) ? "네이버 수량 · 재고는 현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 운영 설정 · 연락처 · 출근시확인)", 4000);
+    toast(/^(capNow|capTry|stNow|stDry)$/.test(a) ? "네이버 수량 · 재고는 현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 예약 손님 입장 · 열쇠 반납 · 운영 설정 · 연락처 · 출근시확인)", 4000);
     return false;
   }
   /** 맨 위 작은 표시 */
@@ -7750,7 +7775,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         : "";
     const html = `
       <div class="setcard plain stack"><b>두 PC 연결 <span class="help">현장 POS ↔ 사무실 PC · 같은 버전끼리</span></b>
-        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 출근시확인 공지</b>가 현장 POS 에 바로 적용돼요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
+        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 출근시확인 공지</b>가 현장 POS 에 바로 적용돼요. 사무실에서 <b>예약 손님 입장</b>(열쇠 · 가운데 번호) · <b>열쇠 반납</b>을 누르면 현장 POS 가 대신 처리해요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
         <div class="field"><span class="label">이 PC 역할 <span class="help">바꾸면 프로그램을 다시 켜야 해요</span></span><div class="seg2 seg3">${seg}</div></div>
         ${codeHtml}
         <div class="field"><span class="label">상태</span><span id="sync-status" class="syncst">${syncStatusHtml()}</span></div>
@@ -7758,9 +7783,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         ${SYNC ? "" : `<div class="btns"><button class="btn" data-act="syncDemo">${SYNCV.demo ? "미리 보기 끝" : "사무실 PC 화면 미리 보기 (체험)"}</button></div>`}
       </div>
       <div class="setcard plain stack"><b>우편함으로 오가는 것 · 안 오가는 것</b>
-        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 연락처 · 분실키 · 출근시확인(근무자 · 공지 · 읽음) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
+        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 연락처 · 분실키 · 출근시확인(근무자 · 공지 · 읽음) · 입장 · 반납 명령(사무실 → 현장 · 한 번만 · 결과가 사무실로) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
         <span class="help"><b>안 오감</b>: 주차 · 프린터 · API(아마노 · 네이버 · 톡톡 — 현장 POS 에서만) · 보고 열쇠 · 고객 세부 관리(손님 메모 · BC · 마일리지 SKIP — 현장 POS 에만)</span>
-        <span class="help"><b>사무실 PC 에서</b>: 현장 POS 화면 보기(오늘 · 예약 카드 · 열쇠 창 전화번호) · 운영 설정 · 연락처 · 출근시확인 · 분실키 보기 · 맨 위 [오늘 수량조절]. 네이버 일(불러오기 · 이용완료 · 판매 수량 · 취소 · 재고 열기 · 개인정보 인증) · 입장 · 반납 · 결제 · 출력 · 주차는 현장 POS 에서만.</span>
+        <span class="help"><b>사무실 PC 에서</b>: 현장 POS 화면 보기(오늘 · 예약 카드 · 열쇠 창 전화번호) · 운영 설정 · 연락처 · 출근시확인 · 분실키 보기 · 맨 위 [오늘 수량조절] · <b>예약 카드 입장 · 열쇠 반납</b>(현장 POS 에 시켜서 — 네이버 이용완료 · 입장권 출력은 현장 POS 가 · 보통 5~10초 · 2분 안에 안 닿으면 안 함). 네이버 일(불러오기 · 판매 수량 · 취소 · 재고 열기 · 개인정보 인증) · 현장입장(결제) · 반납 시각 바꾸기 · 초과요금 · 출력 · 주차는 현장 POS 에서만.</span>
       </div>`;
     return { html, after: syncInfo };
   }
@@ -7783,6 +7808,126 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     else { OFFICE = false; SYNCV.demo = false; SYNCV.snapAt = 0; }
     renderAll(); renderSyncChip();
     if (sheet.mode === "settings") renderSheet();
+  }
+  /* 사무실 PC 에서 입장 · 반납 (사장님 12/05 — "사무실 PC에서도 고객카드 열쇠와 번호를 부여하고 종료시킬 수 있게")
+     사무실은 현장 POS 화면을 받아 보여 주기만 하고 열쇠 기록은 현장 POS 에 있음 → 사무실에서 누르면 현장 POS 에 명령 (두 PC 연결 우편함 · 연결 코드로 잠김)
+     → 현장 POS 가 근무자가 누른 것과 똑같이 처리 (열쇠 · 네이버 이용완료 · 입장권 출력 · 장부 · 반납 · 사은권 전달함) → 바뀐 화면 · 결과가 사무실로 (보통 5~10초)
+     명령 기한 2분 (늦게 닿은 입장 · 반납은 하지 않음) · 그 사이 현장에서 이미 처리했으면 '이미 입장했어요' 등으로 하지 않음 */
+  const OFFICE_WAIT = new Map(); // 명령 id → { key(e+예약번호 · r+열쇠 손님 id), cb }
+  const officeWaiting = (key) => [...OFFICE_WAIT.values()].some((w) => w.key === key);
+  /** 사무실 창 안내 한 줄 */
+  const officeNoteHtml = (what, wait) => `<div class="banner officenote">${wait ? `<b>현장 POS 로 보낸 ${what}을 기다리는 중</b> — 처리되면 알려 드려요 (보통 5~10초)` : `<b>사무실 PC</b> — [${what === "입장" ? "등록 완료" : "반납"}]을 누르면 <b>현장 POS 가 ${what} 처리</b>해요 (네이버 이용완료 · 입장권 출력은 현장 POS 에서${what === "입장" ? " · 열쇠는 현장에서 드려요" : ""})`}</div>`;
+  /** 사무실 → 현장 POS 와 지금 이어져 있나 → 안 되면 까닭 */
+  function officeLinkWhy() {
+    if (SYNCV.demo) return "";
+    const st = SYNCV.st;
+    if (!SYNC || !st || !st.ready) return "두 PC 연결이 아직 안 됐어요";
+    if (st.why || st.same === false) return "현장 POS 와 버전 · 연결 코드가 맞지 않아요";
+    if (SYNCV.dayOff) return "현장 POS 날짜가 달라요";
+    if (!(st.peer && st.peer.active)) return "현장 POS 소식이 없어요 (꺼짐 · 인터넷 확인)";
+    return "";
+  }
+  /** 사무실: 현장 POS 에 시킴 → 결과가 오면 cb({ ok, msg }) · 못 보내면 false */
+  function officeSend(act, key, args, cb) {
+    const why = officeLinkWhy();
+    if (why) { toast(`${why} — 현장 POS 에서 처리해 주세요`, 6000); return false; }
+    const tmp = "s" + Date.now() + Math.random();
+    OFFICE_WAIT.set(tmp, { key, cb });
+    if (SYNCV.demo) { // 체험판 미리 보기: 이 화면이 현장 POS 이기도 함 → 잠깐 현장 POS 로 처리
+      setTimeout(() => {
+        OFFICE = false;
+        let r;
+        try { r = officeRun(act, JSON.parse(JSON.stringify(args))); } catch (e) { r = { ok: false, why: String((e && e.message) || e) }; } finally { OFFICE = true; }
+        renderAll();
+        officeAck({ id: tmp, ok: r.ok, msg: r.ok ? r.msg : r.why });
+      }, 400);
+      return true;
+    }
+    SYNC.cmd(act, args).then((r) => {
+      OFFICE_WAIT.delete(tmp);
+      if (r && r.ok) { OFFICE_WAIT.set(r.id, { key, cb }); return; }
+      cb({ ok: false, msg: (r && r.why) || "못 보냈어요" });
+    }, (e) => { OFFICE_WAIT.delete(tmp); cb({ ok: false, msg: String((e && e.message) || e) }); });
+    return true;
+  }
+  /** 사무실: 현장 POS 결과 (또는 기한이 지나 '답이 없어요') */
+  function officeAck(a) {
+    const w = a && OFFICE_WAIT.get(a.id);
+    if (!w) return;
+    OFFICE_WAIT.delete(a.id);
+    w.cb({ ok: !!a.ok, msg: String(a.msg || "") });
+  }
+  /** 사무실: 예약 카드 [등록 완료] → 현장 POS 에 입장 */
+  function officeEnter(b) {
+    const key = "e" + b.no;
+    if (officeWaiting(key)) return;
+    if (midNeed(b) && !midOk(sheet.mid)) { toast("전화번호 가운데 4자리를 넣어 주세요"); return; }
+    const free = (k) => !holderOf(k) && !keyGone(k);
+    if (!sheet.keys.every(free)) { toast("그 사이 다른 손님이 쓴 열쇠가 있어요. 다시 골라 주세요."); sheet.keys = sheet.keys.filter(free); renderSheet(); return; }
+    const id = b.id;
+    const sent = officeSend("enter", key, { day: TODAY, no: b.no, keys: sheet.keys.slice(), mid: midNeed(b) ? sheet.mid : "" }, (r) => {
+      const here = sheet.mode === "enter" && sheet.id === id;
+      if (r.ok) { if (here) closeSheet(); toast(`현장 POS 가 입장 처리했어요 — ${r.msg}`, 8000); renderAll(); return; }
+      if (here) { sheet.keys = sheet.keys.filter(free); renderSheet(); }
+      toast(`현장 POS 에서 못 했어요 — ${r.msg}`, 8000);
+    });
+    if (sent) { renderSheet(); toast("현장 POS 로 보냈어요 — 처리되면 알려 드려요 (보통 5~10초)", 6000); }
+  }
+  /** 사무실: 열쇠 창 [반납] → 현장 POS 에 반납 (사은권 전달 전이면 여기서 먼저 물음) */
+  function officeRet(h, ks) {
+    if (!h) return;
+    const key = "r" + h.id, hid = h.id;
+    if (officeWaiting(key)) return;
+    const gift = giftPend(h).length > 0;
+    if (!giftAsk([h])) return;
+    const sent = officeSend("ret", key, { day: TODAY, hid, no: h.no || "", keys: ks, gift }, (r) => {
+      if (sheet.mode === "key" && sheet.hid === hid) { if (holderById(hid)) renderSheet(); else closeSheet(); }
+      toast(r.ok ? `현장 POS 가 반납 처리했어요 — ${r.msg}` : `현장 POS 에서 못 했어요 — ${r.msg}`, 8000);
+      renderAll();
+    });
+    if (sent) { renderSheet(); toast("현장 POS 로 보냈어요 — 처리되면 알려 드려요 (보통 5~10초)", 6000); }
+  }
+  /** 현장 POS: 사무실 PC 가 시킨 일 — 근무자가 누른 것과 같은 처리 → { ok, msg } · { ok: false, why } */
+  function officeRun(act, a) {
+    a = a || {};
+    if (APP && !stateReady) return { ok: false, why: "현장 POS 가 막 켜져 준비 중이에요 — 잠시 뒤 다시" };
+    if (String(a.day || "") !== TODAY) return { ok: false, why: `현장 POS 날짜(${TODAY})와 달라요` };
+    const keysOf = (v) => (Array.isArray(v) ? v.map(Number) : []);
+    if (act === "enter") {
+      const b = (bookings[TODAY] || []).find((x) => x.no && x.no === String(a.no || ""));
+      if (!b) return { ok: false, why: "그 예약을 현장 POS 에서 못 찾았어요 (취소됐을 수 있어요)" };
+      if (b.status !== "확정") return { ok: false, why: `${b.name}님은 ${b.status === "완료" ? "이미 입장했어요" : `예약이 '${b.status}' 상태예요`}` };
+      const head = partyOpen(b)[0] || b, ch = chainOf(head);
+      if (ch.indexOf(head) > 0) return { ok: false, why: `연속예약 첫 예약(${hm(ch[0].slot)}) 카드에서 입장해 주세요` };
+      // BC 손님 (손님 메모 · BC 는 현장 POS 에만 — 사무실 창엔 빨간 테두리가 없음) → 현장 근무자가 보고 입장 · 사무실엔 까닭(BC)을 말하지 않음
+      if ([b, ...partyOpen(b)].some((x) => bcOf(x) >= 1)) return { ok: false, why: "현장 POS 에서 확인할 것이 있는 손님이에요 — 현장 POS 에서 입장해 주세요" };
+      const keys = keysOf(a.keys), need = partyNeed(b);
+      if (keys.length !== need || new Set(keys).size !== keys.length || keys.some((k) => !(k >= 1 && k <= RULES.keys))) return { ok: false, why: `열쇠 ${need}개를 골라 주세요` };
+      return enterRun(b, keys, String(a.mid || ""), "office");
+    }
+    if (act === "ret") {
+      const h = holderById(String(a.hid || ""));
+      if (!h || (a.no && h.no !== a.no)) return { ok: false, why: "그 손님은 이미 반납했어요" };
+      const ks = keysOf(a.keys);
+      if (!ks.length || ks.some((k) => !h.keys.includes(k))) return { ok: false, why: `${ks.join(", ")}번은 이미 반납했거나 다른 손님 열쇠예요` };
+      if (overInfo(h).due > 0 && !h.overPaid) return { ok: false, why: "초과요금이 있어요 — 현장 POS 에서 결제한 뒤 반납해 주세요" };
+      const gp = giftPend(h);
+      if (gp.length && !a.gift) return { ok: false, why: "사은권 전달 전이에요 — 다시 눌러 확인해 주세요" };
+      for (const x of gp) x.giftGiven = hm(now);
+      const msg = returnKeys(h, ks, "office");
+      renderAll();
+      if (sheet.mode === "key" && sheet.hid === h.id) { if (h.keys.length) renderSheet(); else closeSheet(); }
+      else if (sheet.mode) syncSheetSoon();
+      return { ok: true, msg };
+    }
+    return { ok: false, why: "이 버전은 그 명령을 받지 않아요" };
+  }
+  /** 현장 POS: 사무실 명령 받음 → 처리 → 바뀐 화면을 먼저 · 결과 */
+  function syncCmd(c) {
+    let r;
+    try { r = officeRun(String((c && c.act) || ""), (c && c.args) || {}); } catch (e) { r = { ok: false, why: `현장 POS 오류: ${(e && e.message) || e}` }; }
+    SYNCV.sentAt = 0; SYNCV.lastSnap = ""; syncTick(); // 사무실이 결과를 받을 때 이미 바뀐 화면이게
+    SYNC.ack(c.id, r.ok, r.ok ? r.msg : r.why);
   }
   Object.assign(acts, {
     async syncRole(btn) {
@@ -7816,6 +7961,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (OFFICE) document.body.classList.add("office");
     SYNC.on("settings", (v) => syncSettings(v && v.keys, v && v.cfg));
     SYNC.on("memo", (m) => { memoLoad(m); renderAll(); if (tbSheetOpen()) syncSheetSoon(); }); // 분실키는 열쇠판도 (12/04)
+    if (OFFICE) SYNC.on("ack", officeAck); else SYNC.on("cmd", syncCmd); // 사무실 입장 · 반납 (12/05)
     SYNC.on("status", (st) => {
       const was = !!(SYNCV.st && SYNCV.st.peer && SYNCV.st.peer.active);
       SYNCV.st = st; renderSyncChip(); syncStatusRefresh();
@@ -7826,7 +7972,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   document.addEventListener("focusout", () => setTimeout(() => { if (SYNCV.stale && !(document.activeElement && $("sheet").contains(document.activeElement) && typable(document.activeElement))) { SYNCV.stale = false; if (sheet.mode) renderSheet(); } }, 0));
   setInterval(() => { renderSyncChip(); syncTick(); }, 1000);
-  const SYNC_T = { snap: syncSnap, apply: syncApply, gate: (act) => officeGate({ dataset: { act } }), demo: syncDemo, office: () => OFFICE, chip: () => syncChip(), settings: syncSettings };
+  const SYNC_T = { snap: syncSnap, apply: syncApply, gate: (act) => officeGate({ dataset: { act } }), demo: syncDemo, office: () => OFFICE, chip: () => syncChip(), settings: syncSettings, run: (act, a) => officeRun(act, a), waiting: () => OFFICE_WAIT.size };
 
   document.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-act]");

@@ -14,6 +14,7 @@
    - 현장 POS → 사무실: 고객 데이터베이스(cdb · 사장님 11/27 — 고객 불만 · 열쇠 반납이 늦을 때 사무실에서도 손님에게 연락) — 장부와 같게 사무실이 열려 있고 지문(ch)이 다를 때만
      (사무실은 보기만 · 문서가 너무 길면 오래전에 온 손님부터 덜어냄)
    - 사무실 → 현장 POS: 명령(cmds — 수량 조절 등, 현장 POS 가 네이버에 넣음) · 10분 넘게 늦은 명령은 안 함 · 같은 명령은 한 번만
+     (12/05 — 사무실에서 입장 · 반납: 명령마다 기한(ttl, 예: 2분)을 두고 · 기다리는 명령이 있으면 사무실은 1.5초마다 읽고 · 현장은 결과를 1초 안에 씀)
    이 파일은 Electron 없이 시험할 수 있게 우편함 읽기 · 쓰기(io)를 밖에서 받음 */
 const crypto = require("crypto");
 const zlib = require("zlib");
@@ -26,7 +27,10 @@ const ALPHA = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 헷갈리는 0 · 1 · I ·
 const CODE_LEN = 16;
 const CMD_TTL = 10 * 60 * 1000; // 명령은 10분 안에 닿아야 함
 const PEER_IDLE = 150 * 1000; // 반대편 소식이 2분 30초 넘게 없으면 꺼진 것으로
-const T = { activePull: 4000, idlePull: 15000, beat: 60000, minPush: 3000, officePush: 1000, ledgerGap: 60000 };
+const T = { activePull: 4000, idlePull: 15000, beat: 60000, minPush: 3000, officePush: 1000, ledgerGap: 60000, cmdPull: 1500, cmdGrace: 30000 };
+/** 명령의 기한 (ms) — 따로 정하지 않으면 10분 · 10분보다 길게는 안 됨 */
+const ttlOf = (c) => { const v = Number(c && c.ttl); return v > 0 && v < CMD_TTL ? v : CMD_TTL; };
+const ttlText = (ms) => (ms >= 60000 ? `${Math.round(ms / 60000)}분` : `${Math.round(ms / 1000)}초`);
 const MAX_DOC = 880000; // 우편함 한 문서 900,000자 미만 (보고 시스템 규칙) — 넘으면 장부를 덜어냄
 
 /** 고객 데이터베이스 덜어내기 (문서가 너무 길 때): 마지막으로 온 날이 오래된 손님부터 반씩 · 남는 손님이 없으면 null
@@ -186,6 +190,7 @@ class DeskSync {
     this.ledgerAt = 0; // 현장: 장부를 마지막으로 실어 보낸 때 · peer.lh = 사무실이 가진 장부 지문
     this.cdbAt = 0; // 현장: 고객 데이터베이스를 마지막으로 실어 보낸 때 · peer.ch = 사무실이 가진 지문 (11/27)
     this.acks = []; // 현장: 명령 결과 (15분)
+    this.ackNew = false; // 현장: 아직 안 쓴 결과가 있음 → 1초 안에 씀 (사무실이 기다림 · 12/05)
     this.peer = { n: -1, build: "", at: "", seen: 0, changed: 0, gotN: -1, lh: "", ch: "" };
     this.st = { ok: null, why: "", putWhy: "", getWhy: "", same: null, codeOk: null, ledger: "", cdb: "" };
   }
@@ -202,17 +207,21 @@ class DeskSync {
   peerActive() { return !!this.peer.changed && this.now() - this.peer.changed < PEER_IDLE; }
   touch() { this.dirty = true; }
   setSnap(s) { if (this.role !== "pos" || same(s, this.snap)) return; this.snap = s; this.snapDirty = true; }
-  /** 사무실: 명령 보내기 → id */
-  cmd(act, args) {
+  /** 사무실: 명령 보내기 → id · ttl = 이 명령의 기한 (ms · 없으면 10분 — 입장 · 반납은 2분: 늦게 닿은 입장은 안 함) */
+  cmd(act, args, ttl) {
     const id = crypto.randomBytes(6).toString("hex");
-    this.cmds.push({ id, t: this.now(), act: String(act), args: args || {} });
+    const c = { id, t: this.now(), act: String(act), args: args || {} };
+    if (ttlOf({ ttl }) < CMD_TTL) c.ttl = ttlOf({ ttl });
+    this.cmds.push(c);
     this.dirty = true;
     return id;
   }
+  /** 사무실: 기다리는 명령을 끝낼 때 — 기한 + 30초 (현장이 기한 바로 앞에 한 것의 결과를 받을 여유) */
+  cmdLimit(c) { return c.ttl ? c.ttl + T.cmdGrace : CMD_TTL; }
   /** 현장: 명령 결과 */
   ack(id, ok, msg) {
     this.acks = this.acks.filter((a) => a.id !== id && this.now() - a.t < 15 * 60 * 1000).concat([{ id, ok: !!ok, msg: String(msg || "").slice(0, 300), t: this.now() }]).slice(-40);
-    this.dirty = true;
+    this.dirty = true; this.ackNew = true;
   }
   status() {
     return Object.assign({}, this.st, {
@@ -247,7 +256,7 @@ class DeskSync {
       const C = this.cdbNow();
       if (C && C.h) { p.ch = C.h; if (this.cdbDue()) p.cdb = C.c; }
     } else {
-      p.cmds = this.cmds.filter((c) => this.now() - c.t < CMD_TTL); p.open = true;
+      p.cmds = this.cmds.filter((c) => this.now() - c.t < this.cmdLimit(c)); p.open = true;
       p.lh = this.local.ledgerHave ? String(this.local.ledgerHave() || "") : ""; // 내가 가진 장부 지문 → 현장이 다르면 실어 보냄
       p.ch = this.local.cdbHave ? String(this.local.cdbHave() || "") : ""; // 내가 가진 고객 데이터베이스 지문
     }
@@ -255,7 +264,7 @@ class DeskSync {
   }
   /** 쓸 때인가: 바뀐 것이 있으면 (현장은 3초 · 사무실은 1초 간격) · 사무실은 1분마다 '열려 있음' · 현장은 사무실이 열려 있으면 1분마다 */
   wantPut() {
-    const t = this.now(), gap = this.role === "pos" ? T.minPush : T.officePush;
+    const t = this.now(), gap = this.role === "pos" && !this.ackNew ? T.minPush : T.officePush; // 현장도 명령 결과는 1초 간격 (사무실이 기다림)
     if (t - this.lastPutTry < gap) return false;
     if (this.dirty) return true;
     if (this.role === "pos" && this.snapDirty && this.peerActive()) return true;
@@ -285,11 +294,11 @@ class DeskSync {
       json = env();
     }
     if (p.led) { this.ledgerAt = this.now(); this.st.ledger = p.lcut ? "장부가 길어 오래된 것은 빼고 보냈어요" : ""; }
-    const wasDirty = this.dirty, wasSnap = this.snapDirty;
-    this.dirty = false; this.snapDirty = false;
+    const wasDirty = this.dirty, wasSnap = this.snapDirty, wasAck = this.ackNew;
+    this.dirty = false; this.snapDirty = false; this.ackNew = false;
     const r = await this.io.put(this.role, json, p.at);
     if (r && r.ok) { this.lastPut = this.now(); this.st.putWhy = ""; }
-    else { this.dirty = this.dirty || wasDirty; this.snapDirty = this.snapDirty || wasSnap; this.st.putWhy = (r && r.why) || "못 씀"; }
+    else { this.dirty = this.dirty || wasDirty; this.snapDirty = this.snapDirty || wasSnap; this.ackNew = this.ackNew || wasAck; this.st.putWhy = (r && r.why) || "못 씀"; }
     this.st.ok = !!(r && r.ok) && !this.st.getWhy;
     this.emitStatus();
     return r;
@@ -299,10 +308,11 @@ class DeskSync {
     if (!this.ready()) return;
     this.lastGet = this.now();
     const r = await this.io.get(other(this.role));
-    if (!r || !r.ok) { this.st.getWhy = (r && r.why) || "못 읽음"; this.st.ok = false; this.emitStatus(); return; }
+    if (!r || !r.ok) { this.st.getWhy = (r && r.why) || "못 읽음"; this.st.ok = false; this.expireCmds(); this.emitStatus(); return; }
     this.st.getWhy = "";
     this.st.ok = !this.st.putWhy;
     if (r.json) this.take(r.json);
+    this.expireCmds();
     this.emitStatus();
   }
   take(json) {
@@ -343,7 +353,8 @@ class DeskSync {
       for (const c of Array.isArray(p.cmds) ? p.cmds : []) {
         if (!c || !/^[0-9a-f]{12}$/.test(c.id) || done.has(c.id)) continue;
         this.local.markDone(c.id); done.add(c.id);
-        if (this.now() - Number(c.t) > CMD_TTL) { this.ack(c.id, false, "10분 넘게 늦게 닿아 하지 않았어요"); continue; }
+        const ttl = ttlOf(c);
+        if (this.now() - Number(c.t) > ttl) { this.ack(c.id, false, `${ttlText(ttl)} 넘게 늦게 닿아 하지 않았어요`); continue; }
         if (this.on.cmd) this.on.cmd({ id: c.id, act: String(c.act || ""), args: c.args || {} });
         else this.ack(c.id, false, "현장 POS 가 아직 준비되지 않았어요");
       }
@@ -369,13 +380,18 @@ class DeskSync {
         const c = this.cmds.splice(i, 1)[0];
         if (this.on.ack) this.on.ack({ id: a.id, act: c.act, ok: !!a.ok, msg: String(a.msg || "") });
       }
-      const old = this.cmds.filter((c) => this.now() - c.t >= CMD_TTL);
-      this.cmds = this.cmds.filter((c) => this.now() - c.t < CMD_TTL);
-      for (const c of old) if (this.on.ack) this.on.ack({ id: c.id, act: c.act, ok: false, msg: "현장 POS 가 10분 동안 답이 없어요 (꺼짐 · 인터넷 확인)" });
     }
   }
-  /** 다음 읽기까지: 사무실 4초 · 현장은 사무실이 열려 있으면 4초 · 아니면 15초 */
-  pullGap() { return this.role === "office" || this.peerActive() ? T.activePull : T.idlePull; }
+  /** 사무실: 기한이 지나도록 답이 없는 명령은 '답이 없어요'로 끝냄 — 읽을 때마다 (현장 문서가 그대로여도 · 못 읽어도 · 12/05) */
+  expireCmds() {
+    if (this.role !== "office" || !this.cmds.length) return;
+    const old = this.cmds.filter((c) => this.now() - c.t >= this.cmdLimit(c));
+    if (!old.length) return;
+    this.cmds = this.cmds.filter((c) => this.now() - c.t < this.cmdLimit(c));
+    for (const c of old) if (this.on.ack) this.on.ack({ id: c.id, act: c.act, ok: false, msg: `현장 POS 가 ${ttlText(c.ttl || CMD_TTL)} 동안 답이 없어요 (꺼짐 · 인터넷 확인)` });
+  }
+  /** 다음 읽기까지: 사무실 4초 (결과를 기다리는 명령이 있으면 1.5초) · 현장은 사무실이 열려 있으면 4초 · 아니면 15초 */
+  pullGap() { return this.role === "office" && this.cmds.length ? T.cmdPull : this.role === "office" || this.peerActive() ? T.activePull : T.idlePull; }
   /** 1초마다 부름 — 읽기 · 쓰기 중 하나라도 하는 중이면 기다림 */
   async tick() {
     if (this.busy || !this.ready()) return;
