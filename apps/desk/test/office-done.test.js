@@ -151,8 +151,9 @@ test("사무실 PC 지난 예약 [이용완료 처리] (12/05): 이용 시간이
     }
 
     // ⑦ 현장 POS 소식이 없으면 보내지 않음 · 기한이 지나 답이 없다고 오면 다시 누를 수 있음
-    await A.evaluate(() => window.__deskTest.setNow(15 * 60)); // 15:00 → 12:30 예약도 이용 시간이 끝남 (14:20)
-    await B.evaluate(() => window.__deskTest.setNow(15 * 60));
+    // 15:00 → 12:30 예약도 이용 시간이 끝남 (14:20) — 앱은 1초마다 PC 시계로 '지금'을 맞추므로 시계를 옮김 (setNow 는 1초 뒤 되돌아감)
+    for (const pg of [A, B]) await pg.clock.setSystemTime(new Date(`${DAY}T15:00:00`));
+    await B.waitForFunction(() => /15:00/.test(document.getElementById("now").textContent), null, { timeout: 10000 });
     await live(B, false);
     await B.click('.slot[data-s="750"]');
     await card(B, "아직이용").locator("[data-act=doneOnly]").click();
