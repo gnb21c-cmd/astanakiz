@@ -14,7 +14,7 @@
    - 현장 POS → 사무실: 고객 데이터베이스(cdb · 사장님 11/27 — 고객 불만 · 열쇠 반납이 늦을 때 사무실에서도 손님에게 연락) — 장부와 같게 사무실이 열려 있고 지문(ch)이 다를 때만
      (사무실은 보기만 · 문서가 너무 길면 오래전에 온 손님부터 덜어냄)
    - 사무실 → 현장 POS: 명령(cmds — 수량 조절 등, 현장 POS 가 네이버에 넣음) · 10분 넘게 늦은 명령은 안 함 · 같은 명령은 한 번만
-     (12/05 — 사무실에서 입장 · 반납: 명령마다 기한(ttl, 예: 2분)을 두고 · 기다리는 명령이 있으면 사무실은 1.5초마다 읽고 · 현장은 결과를 1초 안에 씀)
+     (12/05 — 사무실 PC 의 지난 예약 [이용완료 처리]: 명령마다 기한(ttl, 예: 2분)을 두고 · 기다리는 명령이 있으면 사무실은 1.5초마다 읽고 · 현장은 결과를 1초 안에 씀)
    이 파일은 Electron 없이 시험할 수 있게 우편함 읽기 · 쓰기(io)를 밖에서 받음 */
 const crypto = require("crypto");
 const zlib = require("zlib");
@@ -207,7 +207,7 @@ class DeskSync {
   peerActive() { return !!this.peer.changed && this.now() - this.peer.changed < PEER_IDLE; }
   touch() { this.dirty = true; }
   setSnap(s) { if (this.role !== "pos" || same(s, this.snap)) return; this.snap = s; this.snapDirty = true; }
-  /** 사무실: 명령 보내기 → id · ttl = 이 명령의 기한 (ms · 없으면 10분 — 입장 · 반납은 2분: 늦게 닿은 입장은 안 함) */
+  /** 사무실: 명령 보내기 → id · ttl = 이 명령의 기한 (ms · 없으면 10분 — 이용완료 처리는 2분: 늦게 닿으면 안 함) */
   cmd(act, args, ttl) {
     const id = crypto.randomBytes(6).toString("hex");
     const c = { id, t: this.now(), act: String(act), args: args || {} };

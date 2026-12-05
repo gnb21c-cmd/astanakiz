@@ -186,27 +186,27 @@ test("명령: 사무실 → 현장 한 번만 · 결과가 사무실로 · 화�
   assert.strictEqual(off.sync.status().waiting, 0);
 });
 
-test("입장 · 반납 명령 (사장님 12/05 — 사무실에서 입장 · 반납): 기한 2분 · 기다리는 동안 사무실은 1.5초마다 읽고 현장은 결과를 1초 안에 → 8초 안에 왕복 · 2분 넘게 늦게 닿으면 안 함 · 현장이 꺼져 있으면 2분 30초 뒤 '답이 없어요'", async () => {
+test("사무실 명령 (사장님 12/05 — 지난 예약 이용완료 처리): 기한 2분 · 기다리는 동안 사무실은 1.5초마다 읽고 현장은 결과를 1초 안에 → 8초 안에 왕복 · 2분 넘게 늦게 닿으면 안 함 · 현장이 꺼져 있으면 2분 30초 뒤 '답이 없어요'", async () => {
   const clock = mkClock(Date.UTC(2026, 11, 5, 4, 0, 0)), mb = mailbox();
   const pos = pc("pos", mb, clock), off = pc("office", mb, clock);
   await run(clock, [pos, off], 20);
   assert.ok(pos.sync.peerActive() && off.sync.peerActive(), "이어짐");
   // 0.25초씩 돌려 결과가 사무실에 오는 때 (현장 화면이 곧바로 처리하고 답함)
   const t0 = clock.now();
-  const id = off.sync.cmd("enter", { day: "2026-12-05", no: "7300001", keys: [3, 4] }, 120000);
+  const id = off.sync.cmd("done", { day: "2026-12-05", no: "7300001" }, 120000);
   let tAck = 0;
   for (let i = 0; i < 80 && !tAck; i++) {
     for (const p of [pos, off]) await p.sync.tick();
-    if (pos.evs("cmd").some((e) => e[1].id === id) && !pos.sync.acks.some((a) => a.id === id)) pos.sync.ack(id, true, "사무실입장님 입장 · 열쇠 3, 4번");
+    if (pos.evs("cmd").some((e) => e[1].id === id) && !pos.sync.acks.some((a) => a.id === id)) pos.sync.ack(id, true, "지난손님님 10:00 예약 1장 이용완료 (열쇠 없이)");
     if (off.evs("ack").some((e) => e[1].id === id)) tAck = clock.now();
     clock.go(250);
   }
   assert.ok(tAck && tAck - t0 <= 8000, `왕복 ${(tAck - t0) / 1000}초`);
-  assert.deepStrictEqual(pos.evs("cmd").map((e) => e[1].args), [{ day: "2026-12-05", no: "7300001", keys: [3, 4] }], "한 번만");
-  assert.deepStrictEqual(off.evs("ack").map((e) => [e[1].act, e[1].ok, e[1].msg]), [["enter", true, "사무실입장님 입장 · 열쇠 3, 4번"]]);
+  assert.deepStrictEqual(pos.evs("cmd").map((e) => e[1].args), [{ day: "2026-12-05", no: "7300001" }], "한 번만");
+  assert.deepStrictEqual(off.evs("ack").map((e) => [e[1].act, e[1].ok, e[1].msg]), [["done", true, "지난손님님 10:00 예약 1장 이용완료 (열쇠 없이)"]]);
   assert.strictEqual(off.sync.pullGap(), S.T.activePull, "기다리는 명령이 없으면 다시 4초");
-  // 늦게 닿은 입장: 사무실이 우편함에 넣었는데 현장 POS 가 3분 뒤에야 읽음 → 하지 않고 까닭을 답함 (사무실에는 그 답이 감)
-  const late = off.sync.cmd("enter", { day: "2026-12-05", no: "7300003", keys: [9] }, 120000);
+  // 늦게 닿은 명령: 사무실이 우편함에 넣었는데 현장 POS 가 3분 뒤에야 읽음 → 하지 않고 까닭을 답함 (사무실에는 그 답이 감)
+  const late = off.sync.cmd("done", { day: "2026-12-05", no: "7300003" }, 120000);
   assert.strictEqual(off.sync.pullGap(), S.T.cmdPull, "기다리는 동안 1.5초마다 읽음");
   await off.sync.put();
   clock.go(3 * 60 * 1000);
@@ -217,13 +217,13 @@ test("입장 · 반납 명령 (사장님 12/05 — 사무실에서 입장 · 반
   assert.match(off.evs("ack").find((e) => e[1].id === late)[1].msg, /2분 넘게 늦게 닿아/);
   // 현장 POS 가 꺼짐 (현장 문서가 그대로) → 2분 30초 뒤 '답이 없어요' (예전엔 현장 문서가 바뀌어야만 끝냄)
   await run(clock, [pos, off], 10);
-  const lost = off.sync.cmd("ret", { day: "2026-12-05", hid: "b1", keys: [3] }, 120000);
+  const lost = off.sync.cmd("done", { day: "2026-12-05", no: "7300004" }, 120000);
   await run(clock, [off], 140);
   assert.ok(!off.evs("ack").some((e) => e[1].id === lost), "2분 20초엔 아직 기다림");
   await run(clock, [off], 15);
   const g = off.evs("ack").find((e) => e[1].id === lost);
   assert.ok(g, "2분 30초 뒤 끝냄");
-  assert.deepStrictEqual([g[1].act, g[1].ok], ["ret", false]);
+  assert.deepStrictEqual([g[1].act, g[1].ok], ["done", false]);
   assert.match(g[1].msg, /현장 POS 가 2분 동안 답이 없어요/);
   assert.strictEqual(off.sync.status().waiting, 0);
 });

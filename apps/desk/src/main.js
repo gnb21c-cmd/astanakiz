@@ -1672,7 +1672,7 @@ function syncStart() {
   };
   const on = {
     snap: (snap, at) => toDesk("sync:snap", { snap, at }),
-    // 사무실 명령 (12/05 — 사무실 PC 에서 입장 · 반납): 정한 명령만 데스크 화면으로 → 화면이 처리하고 결과(sync:ack) · 화면이 없으면 바로 '못 함'
+    // 사무실 명령 (12/05 — 사무실 PC 의 지난 예약 이용완료 처리): 정한 명령만 데스크 화면으로 → 화면이 처리하고 결과(sync:ack) · 화면이 없으면 바로 '못 함'
     cmd: (c) => (RUN_ROLE === "pos" && SYNC_CMDS[c.act] && deskWin && !deskWin.isDestroyed() ? toDesk("sync:cmd", c) : syncEngine.ack(c.id, false, SYNC_CMDS[c.act] ? "현장 POS 데스크 화면이 아직 안 떴어요 — 잠시 뒤 다시" : "이 버전은 그 명령을 받지 않아요")),
     ack: (a) => toDesk("sync:ack", a),
     status: (st) => toDesk("sync:status", st),
@@ -1712,10 +1712,11 @@ ipcMain.handle("sync:set", (_e, job) => {
 });
 ipcMain.handle("sync:relaunch", () => { app.relaunch(); app.exit(0); });
 ipcMain.on("sync:snap", (_e, snap) => { if (syncEngine && RUN_ROLE === "pos") syncEngine.setSnap(snap); });
-/** 사무실 PC 에서 현장 POS 에 시키는 일 (사장님 12/05 — 사무실에서도 고객 카드 열쇠 · 번호 부여 · 반납) → 기한
-    enter = 예약 카드 입장 (열쇠 · 가린 번호 가운데 4자리 → 현장이 이용완료 · 입장권 · 장부) · ret = 열쇠 반납 (퇴장)
-    기한 2분: 늦게 닿은 입장 · 반납은 하지 않음 (그 사이 현장에서 이미 처리했을 수 있음) */
-const SYNC_CMDS = { enter: 2 * 60 * 1000, ret: 2 * 60 * 1000 };
+/** 사무실 PC 에서 현장 POS 에 시키는 일 (사장님 12/05) → 기한
+    done = 이용 시간이 끝난 미입장 예약을 열쇠 없이 이용완료 (사무실 PC 예약 카드에만 있는 [이용완료 처리])
+    (2.49 의 enter · ret = 사무실 입장 · 반납은 사장님 12/05 "바로 이용완료 처리 하면 되니까 · 열쇠 지급 · 종료 기능은 없어도 돼"로 뺌)
+    기한 2분: 늦게 닿으면 하지 않음 (그 사이 현장에서 이미 처리했을 수 있음) */
+const SYNC_CMDS = { done: 2 * 60 * 1000 };
 ipcMain.handle("sync:cmd", (_e, job) => {
   const act = String((job && job.act) || ""), args = job && job.args && typeof job.args === "object" ? job.args : {};
   if (!syncEngine || RUN_ROLE !== "office") return { ok: false, why: "사무실 PC 로 이어져 있을 때만 돼요" };

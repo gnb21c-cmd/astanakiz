@@ -116,7 +116,7 @@ test("사무실 PC = 현장 POS 복사 화면 (사장님 11/27): 오늘 예약 �
   }
 });
 
-test("사무실 PC 버튼: 근무자 일 · 네이버 일 · 출력은 막힘 · 설정 · 메모장 · 수량 관찰 기록 · 톡톡 자동 보내기 켜고 끄기 · 예약 카드 입장 · 열쇠 반납(현장 POS 에 시킴 · 12/05)은 됨 · 주차 · 톡톡 없음", async () => {
+test("사무실 PC 버튼: 근무자 일 · 네이버 일 · 출력은 막힘 · 설정 · 메모장 · 수량 관찰 기록 · 톡톡 자동 보내기 켜고 끄기 · 지난 예약 이용완료 처리(현장 POS 에 시킴 · 12/05)는 됨 · 주차 · 톡톡 없음", async () => {
   const browser = await launch();
   try {
     const ctx = await browser.newContext();
@@ -127,7 +127,7 @@ test("사무실 PC 버튼: 근무자 일 · 네이버 일 · 출력은 막힘 ·
     const k = await B.evaluate(() => window.__deskTest.holders()[0].keys[0]);
     await B.click(`.key[data-k='${k}']`);
     assert.strictEqual(await B.$("#note-m"), null, "사무실 PC 에는 손님 메모 칸 없음");
-    const blocked = await B.$$eval("#sheet [data-act]:not([disabled])", (e) => e.map((x) => x.dataset.act).find((a) => /^(payOver|svcPick|plusSlot|endSlot|reprint)$/.test(a)));
+    const blocked = await B.$$eval("#sheet [data-act]:not([disabled])", (e) => e.map((x) => x.dataset.act).find((a) => /^(payOver|svcPick|plusSlot|endSlot|reprint|returnKey|returnAll)$/.test(a)));
     assert.ok(blocked, "막을 버튼이 있음");
     const before = await B.evaluate(() => JSON.stringify(window.__deskTest.holders2()));
     await B.click(`#sheet [data-act=${blocked}]:not([disabled]) >> nth=0`);
@@ -139,8 +139,8 @@ test("사무실 PC 버튼: 근무자 일 · 네이버 일 · 출력은 막힘 ·
       assert.match(await B.textContent("#toast"), /현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기/);
     }
     for (const a of ["tplTest", "tplSampleAll", "testPrint"]) { assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), false, a); assert.match(await B.textContent("#toast"), /출력은 현장 POS 에서/); }
-    for (const a of ["car", "discount", "talkOpen", "posGo", "bcSet", "walkDone", "plusSlot", "endDo", "payOver", "svcGive", "extOk", "bulkDo", "qtyPick", "mvDo", "svSendNow", "hvBackfill", "naverShow", "naverHome", "naverDump"]) assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), false, a);
-    for (const a of ["refresh", "day", "slot", "openRes", "ctSave", "ntAdd", "ntRead", "settings", "tplSave", "capCell", "stToggle", "cwToggle", "rtAutoToggle", "pickKey", "midKey", "doEnter", "returnKey", "returnAll"]) assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), true, a);
+    for (const a of ["car", "discount", "talkOpen", "posGo", "bcSet", "walkDone", "pickKey", "midKey", "doEnter", "returnKey", "returnAll", "plusSlot", "endDo", "payOver", "svcGive", "extOk", "bulkDo", "qtyPick", "mvDo", "svSendNow", "hvBackfill", "naverShow", "naverHome", "naverDump"]) assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), false, a);
+    for (const a of ["refresh", "day", "slot", "openRes", "ctSave", "ntAdd", "ntRead", "settings", "tplSave", "capCell", "stToggle", "cwToggle", "rtAutoToggle", "doneOnly"]) assert.strictEqual(await B.evaluate((x) => window.__deskTest.sync.gate(x), a), true, a);
     await B.click("[data-act=refresh]");
     assert.match(await B.textContent("#toast"), /현장 POS 화면을 받아 보여요/, "사무실 PC 는 네이버를 읽지 않음 (11/27)");
     await B.click('[data-act=day][data-d="1"]');
