@@ -51,7 +51,7 @@ test("21:00 회차: 시간표 줄 · 켜면 21:00 손님 카드가 바로 · 20:
   const browser = await launch();
   try {
     const { desk, errs, loads } = await open(browser, "20:40");
-    assert.deepStrictEqual(await row(desk, 1260), ["0", "3", "7"], "21:00 줄 (확정 3 · 잔여 7)");
+    assert.deepStrictEqual(await row(desk, 1260), ["0", "3", "7/10"], "21:00 줄 (확정 3 · 잔여 7 / 판매 10)");
     assert.strictEqual(await sel(desk), 1260, "19:30 이 지났으니 21:00 칸");
     assert.deepStrictEqual([(await desk.textContent("#res-title")).trim(), (await desk.textContent("#res-sub")).trim()], ["21:00 예약자", "2명 · 수량 3"]);
     assert.deepStrictEqual(await desk.$$eval(".res .name", (e) => e.map((x) => x.textContent.replace(/\s+|첫방문/g, ""))), ["밤손님가", "밤손님나"]);
@@ -82,7 +82,7 @@ test("늦은 회차: 낮에는 고르는 칸 그대로 · 늦은 회차가 없�
   try {
     let { desk, errs } = await open(browser, "13:56");
     assert.strictEqual(await sel(desk), 870, "낮에는 예전 그대로 (13:56 → 14:30) — 21:00 으로 안 감");
-    assert.deepStrictEqual(await row(desk, 1260), ["0", "3", "7"]);
+    assert.deepStrictEqual(await row(desk, 1260), ["0", "3", "7/10"]);
     assert.deepStrictEqual(errs, []);
     ({ desk, errs } = await open(browser, "19:10", ""));
     assert.match(await desk.textContent("#refresh-at"), /다음 19:20/);

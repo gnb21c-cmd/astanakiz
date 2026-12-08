@@ -47,7 +47,7 @@ test("데스크가 네이버 예약을 불러오고, 등록 완료 때 네이버
     // 오늘 14:00 칸: 네이버 확정 4 (입장권만, 단체 제외)
     await desk.waitForFunction(() => /불러옴/.test(document.getElementById("refresh-at").textContent), null, { timeout: 30000 });
     const slot14 = await desk.textContent('.slot[data-s="840"]');
-    assert.deepStrictEqual(await desk.$$eval('.slot[data-s="840"] .c', (e) => e.map((x) => x.textContent.trim())), ["0", "4", "6"], "14:00 완료 0 · 확정 4 · 잔여 6");
+    assert.deepStrictEqual(await desk.$$eval('.slot[data-s="840"] .c', (e) => e.map((x) => x.textContent.trim())), ["0", "4", "6/10"], "14:00 완료 0 · 확정 4 · 잔여 6 / 판매 10");
 
     await desk.click('.slot[data-s="840"]');
     const names = await desk.$$eval(".res .name", (e) => e.map((x) => x.textContent));
@@ -70,7 +70,7 @@ test("데스크가 네이버 예약을 불러오고, 등록 완료 때 네이버
     await desk.waitForFunction(() => document.getElementById("overlay").hidden, null, { timeout: 30000 });
     assert.match(await desk.textContent('.res:has-text("허정은")'), /이용완료/);
     assert.match(await desk.textContent('.res:has-text("허정은")'), /9번째 예약완료/);
-    assert.deepStrictEqual(await desk.$$eval('.slot[data-s="840"] .c', (e) => e.map((x) => x.textContent.trim())), ["1", "3", "6"], "입장하면 확정 → 완료, 잔여 그대로");
+    assert.deepStrictEqual(await desk.$$eval('.slot[data-s="840"] .c', (e) => e.map((x) => x.textContent.trim())), ["1", "3", "6/10"], "입장하면 확정 → 완료, 잔여 그대로");
     assert.deepStrictEqual(await desk.$$eval(".res .name", (e) => e.map((x) => x.textContent)), ["백연화", "송다온", "허정은"], "입장완료는 밑으로 (허정은은 원래 맨 밑)");
 
     // 네이버 이용완료는 뒤에서 — 끝날 때까지 기다림 (카드의 '네이버 이용완료 처리 중 · 대기'가 사라짐)
@@ -135,7 +135,7 @@ test("숏타임 (사장님 11/07): 네이버에서 읽은 10:00 칸 = 1시간 50
     await desk.goto(DESK);
     await desk.click("[data-act=refresh]");
     await desk.waitForFunction(() => /불러옴/.test(document.getElementById("refresh-at").textContent), null, { timeout: 30000 });
-    assert.deepStrictEqual(await desk.$$eval('.slot[data-s="600"] .c', (e) => e.map((x) => x.textContent.trim())), ["4", "2", "14"], "10:00 완료 4(3 + 숏 1) · 확정 2(숏) · 잔여 14 (판매 20)");
+    assert.deepStrictEqual(await desk.$$eval('.slot[data-s="600"] .c', (e) => e.map((x) => x.textContent.trim())), ["4", "2", "14/20"], "10:00 완료 4(3 + 숏 1) · 확정 2(숏) · 잔여 14 / 판매 20");
     await desk.click('.slot[data-s="600"]');
     const names = await desk.$$eval(".res .name", (e) => e.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
     assert.ok(names.some((n) => /숏손님/.test(n)) && names.some((n) => /숏완료/.test(n)), `10:00 카드에 숏타임 손님: ${names.join(" / ")}`);

@@ -180,7 +180,7 @@ test("카드 시간을 옮기면 네이버 판매 수량도: 원래 시간 +장�
     const log = await desk.evaluate(() => window.__deskTest.capLog.filter((x) => x.t && /허정은/.test(x.msg || "")).map((x) => [x.t, x.from, x.to, x.ok]));
     assert.deepStrictEqual(log, [["14:00", c0["14:00"], c0["14:00"] + 1, true], ["15:00", c0["15:00"], c0["15:00"] - 1, true]], "수량 조절 기록에 남김");
     const left = async (t) => (await desk.$$eval(`.slot[data-s="${t}"] .c`, (e) => e.map((x) => x.textContent.trim())))[2];
-    assert.strictEqual(await left(840), String(c0["14:00"] + 1 - 4), "시간표 잔여도 바로 (14:00 예약 4장)");
+    assert.strictEqual(await left(840), `${c0["14:00"] + 1 - 4}/${c0["14:00"] + 1}`, "시간표 잔여도 바로 (14:00 예약 4장 — 잔여 / 판매 수량)");
 
     // ② 되돌리기 15:00 → 14:00 : 원래 수량
     await move(900, "허정은", -2);
@@ -227,8 +227,9 @@ test("체험판: 수량 자동조절이 꺼진 날은 카드를 옮겨도 판매
     assert.deepStrictEqual(await caps(), c0, "꺼진 날: 그대로");
     assert.ok(!(await page.evaluate(() => window.__deskTest.capLog.some((x) => /고은우/.test(x.msg || "")))), "기록 없음");
     await page.evaluate(() => { window.__deskTest.RULES.capAuto.on = true; }); // 체험판 오늘 10/5 = 휴일 (시간제)
-    const left = async (t) => Number((await page.$$eval(`.slot[data-s="${t}"] .c`, (e) => e.map((x) => x.textContent.trim())))[2]);
+    const left = async (t) => parseInt((await page.$$eval(`.slot[data-s="${t}"] .c`, (e) => e.map((x) => x.textContent.trim())))[2], 10); // '7/10' → 7 (잔여 / 판매 수량)
     const l0 = [await left(840), await left(870)];
+    assert.ok(l0.every(Number.isFinite), "잔여 칸 숫자를 읽음");
     await move(870, -30); // 14:30 → 14:00 (원래 시간) : 14:30 +1 · 14:00 −1
     assert.deepStrictEqual([await left(840), await left(870)], [l0[0] - 1, l0[1] + 1]);
     assert.deepStrictEqual(errs, []);

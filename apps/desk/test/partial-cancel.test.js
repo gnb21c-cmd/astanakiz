@@ -72,7 +72,7 @@ test("부분취소: 카드 · 명단 수량은 남은 장수 · 열쇠도 남은
   try {
     const { desk, errs } = await open(browser);
     // 11:00 — 5장 예약 · 4장 부분취소 + 1장 손님 → 네이버 칸 확정 2
-    assert.deepStrictEqual(await cells(desk, 660), ["0", "2", "8"]);
+    assert.deepStrictEqual(await cells(desk, 660), ["0", "2", "8/10"]);
     await desk.click('.slot[data-s="660"]');
     assert.strictEqual((await desk.textContent("#res-sub")).trim(), "2명 · 수량 2", "명단 머리 수량도 남은 장수");
     assert.deepStrictEqual(await qtyRows(desk), { "부분취소가": "4인 입장권 1 부분취소 4장 · 처음 5장", "한장손님가": "4인 입장권 1" });
@@ -87,7 +87,7 @@ test("부분취소: 카드 · 명단 수량은 남은 장수 · 열쇠도 남은
     const live = await desk.evaluate(() => window.__deskTest.liveSnap().keys.holders.find((h) => h.name === "부분취소가"));
     assert.strictEqual(live.qty, 1, "폰 현황(보고 앱) 손님 줄도 1장");
     // 12:30 — 2장 · 3장(1장 부분취소) → 칸 4: 누구 것인지 몰라 예약 상세를 열어 환불정보로 맞춤
-    assert.deepStrictEqual(await cells(desk, 750), ["0", "4", "6"]);
+    assert.deepStrictEqual(await cells(desk, 750), ["0", "4", "6/10"]);
     await desk.click('.slot[data-s="750"]');
     assert.deepStrictEqual(await qtyRows(desk), { "두장손님나": "4인 입장권 2", "세장손님나": "4인 입장권 2 부분취소 1장 · 처음 3장" });
     await desk.click('.res:has-text("세장손님나")');
@@ -158,7 +158,7 @@ test("칸 숫자가 늦게 따라옴 (사장님 11/19): 같은 손님 같은 시
   const browser = await launch();
   try {
     const { desk, errs } = await open(browser, "&late=1");
-    assert.deepStrictEqual(await cells(desk, 990), ["0", "2", "8"], "네이버 칸 확정 2 · 잔여 8 (방금 한 1장 예약이 칸에 아직 없음)");
+    assert.deepStrictEqual(await cells(desk, 990), ["0", "2", "8/10"], "네이버 칸 확정 2 · 잔여 8 / 판매 10 (방금 한 1장 예약이 칸에 아직 없음)");
     await desk.click('.slot[data-s="990"]');
     const rows = () => desk.$$eval(".res", (e) => e.map((x) => [...x.querySelectorAll("dt")].find((d) => d.textContent === "수량").nextElementSibling.textContent.replace(/\s+/g, " ").trim()));
     assert.deepStrictEqual(await rows(), ["4인 입장권 2", "4인 입장권 1"], "2장 카드를 줄이지 않음 (예전: '4인 입장권 1 부분취소 1장 · 처음 2장')");

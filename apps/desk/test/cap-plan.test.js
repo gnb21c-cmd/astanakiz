@@ -528,7 +528,7 @@ test("데스크 [지금 한 번 조절] → 네이버 칸의 회차당 수량이
     assert.strictEqual(capAt("13:30"), 10, "이미 시작한 타임은 그대로");
     // 데스크 시간표 잔여도 바로 반영 (14:00: 매진 → 한 장 더 = 잔여 1)
     const c14 = await desk.$$eval('.slot[data-s="840"] .c', (e) => e.map((x) => x.textContent.trim()));
-    assert.strictEqual(c14[2], "1");
+    assert.strictEqual(c14[2], `1/${capAt("14:00")}`, "잔여 1 / 판매 수량 (12/08 — 남은 수 / 설정 수)");
     const st = await desk.evaluate(() => window.__deskTest.capState());
     assert.deepStrictEqual(st.loans.map((L) => [L.a, L.ok]), [[840, true]], "14:00 이 빌린 한 장 기록 (안 팔리면 돌려줌)");
 
