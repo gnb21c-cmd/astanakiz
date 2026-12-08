@@ -1712,11 +1712,12 @@ ipcMain.handle("sync:set", (_e, job) => {
 });
 ipcMain.handle("sync:relaunch", () => { app.relaunch(); app.exit(0); });
 ipcMain.on("sync:snap", (_e, snap) => { if (syncEngine && RUN_ROLE === "pos") syncEngine.setSnap(snap); });
-/** 사무실 PC 에서 현장 POS 에 시키는 일 (사장님 12/05) → 기한
-    done = 이용 시간이 끝난 미입장 예약을 열쇠 없이 이용완료 (사무실 PC 예약 카드에만 있는 [이용완료 처리])
+/** 사무실 PC 에서 현장 POS 에 시키는 일 → 기한 (늦게 닿으면 하지 않음 · 사무실은 기한 + 30초까지 결과를 기다림)
+    done = 이용 시간이 끝난 미입장 예약을 열쇠 없이 이용완료 (사무실 PC 예약 카드에만 있는 [이용완료 처리] · 사장님 12/05) — 2분: 그 사이 현장에서 이미 처리했을 수 있음
     (2.49 의 enter · ret = 사무실 입장 · 반납은 사장님 12/05 "바로 이용완료 처리 하면 되니까 · 열쇠 지급 · 종료 기능은 없어도 돼"로 뺌)
-    기한 2분: 늦게 닿으면 하지 않음 (그 사이 현장에서 이미 처리했을 수 있음) */
-const SYNC_CMDS = { done: 2 * 60 * 1000 };
+    cap = 판매 수량 바꾸기 (2분) · capNow = 지금 한 번 조절 · capTry = 한 칸 시험 (3분 — 하는 중인 조절을 기다렸다가 네이버를 새로 읽음)
+      사장님 12/08 "수량 주요 통제 위치가 사무실 PC · 현장에서도 사무실에서도" — 네이버 창은 현장 POS 에만 → 사무실이 보내면 현장 POS 가 넣음 */
+const SYNC_CMDS = { done: 2 * 60 * 1000, cap: 2 * 60 * 1000, capNow: 3 * 60 * 1000, capTry: 3 * 60 * 1000 };
 ipcMain.handle("sync:cmd", (_e, job) => {
   const act = String((job && job.act) || ""), args = job && job.args && typeof job.args === "object" ? job.args : {};
   if (!syncEngine || RUN_ROLE !== "office") return { ok: false, why: "사무실 PC 로 이어져 있을 때만 돼요" };

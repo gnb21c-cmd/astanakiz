@@ -1827,7 +1827,42 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   /* 판매 수량 바꾸기 (사장님 12/08 — "잔여 버튼을 누르면 수량 조절을 데스크에서 변경 지정"):
      잔여 칸 → 창 '설정 10 → [  ]' → [확인] → 현장 POS 가 네이버 예약현황에서 그 시간 '예약가능' 칸을 눌러 회차당 수량을 바꾸고 [설정변경] (naver.setCap — 자동 수량조절과 같은 길)
-     예약(확정 + 완료)보다 적게는 안 됨 · 오늘 바꾼 시간은 그날 자동 수량조절에서 빠짐 (사람이 정한 수를 다시 안 바꿈 · capState.manual) · 사무실 PC 는 현장 POS 에서 */
+     예약(확정 + 완료)보다 적게는 안 됨 · 오늘 바꾼 시간은 그날 자동 수량조절에서 빠짐 (사람이 정한 수를 다시 안 바꿈 · capState.manual)
+     사무실 PC (사장님 12/08 — "수량 주요 통제 위치가 사무실 PC · 현장에서도 사무실에서도"): 네이버 창은 현장 POS 에만 있음 → 사무실은 오늘 칸을 눌러 같은 창 → 현장 POS 에 명령('cap') → 현장 POS 가 네이버에 넣고 결과 · 바뀐 화면 */
+  const capKey = (day, s) => `c${day}-${s}`; // 사무실이 기다리는 명령 (같은 칸을 두 번 안 보냄)
+  /** 현장 POS: 판매 수량 바꾸기 — 데스크 잔여 창 · 사무실 PC 명령이 같은 처리 → { ok, msg, from, to, same } · { ok: false, why }
+      a = { day, s, product, n } · who = 기록에 붙임 ('데스크' · '사무실 PC') · wait = 자동 수량조절이 네이버를 쓰는 중이면 끝날 때까지 (30초까지 — 사무실 명령) */
+  async function capSetRun(a, who, wait) {
+    const day = String(a.day || ""), s = Number(a.s), n = Number(a.n);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < TODAY) return { ok: false, why: "지난 날짜는 못 바꿔요" };
+    if (!SLOTS.includes(s)) return { ok: false, why: "그런 입장 시간이 없어요" };
+    if (!Number.isInteger(n) || n < 0 || n > 99) return { ok: false, why: "바꿀 수량을 0 ~ 99 숫자로 넣어 주세요" };
+    for (let i = 0; wait && capBusy && i < 60; i++) await new Promise((r) => setTimeout(r, 500));
+    if (capBusy) return { ok: false, why: "자동 수량조절이 네이버를 쓰는 중이에요 — 잠시 뒤 다시" };
+    const prods = capProds(day, s), cur = a.product ? prods.find((x) => x.product === a.product) || null : prods[0] || null;
+    if (APP && !cur) return { ok: false, why: `네이버에 ${hm(s)} ${a.product ? `'${a.product}' ` : ""}판매 칸이 없어요 — [새로고침] 뒤 다시` };
+    const st = slotStats(day).find((x) => x.s === s) || { cap: 0, conf: 0, done: 0 };
+    const from = cur ? cur.cap : st.cap, booked = cur ? cur.conf + cur.done : st.conf + st.done;
+    if (n < booked) return { ok: false, why: `예약이 ${booked}장 있어요 — ${booked}보다 적게는 못 바꿔요` };
+    if (n === from) return { ok: true, same: true, from, to: n, msg: `${hm(s)} 이미 ${n}장이에요` };
+    capBusy = true;
+    let r;
+    try { r = APP ? await window.desk.naver.setCap({ day, product: cur.product, time: hm(s), n }).catch((e) => ({ ok: false, why: String(e) })) : { ok: true, from, to: n }; }
+    finally { capBusy = false; }
+    const was = r && r.from != null ? r.from : from, at = `${day === TODAY ? "" : day.slice(5) + " "}${hm(s)}`;
+    capNote({ t: `${at} (${who})`, from: was, to: n, ok: !!(r && r.ok), why: r && !r.ok ? r.why : "" });
+    if (!(r && r.ok)) return { ok: false, why: `네이버 수량을 못 바꿨어요: ${(r && r.why) || "응답 없음"}` };
+    // 화면 숫자도 바로 (다음 불러오기 전까지)
+    if (cur) cur.cap = n; else if (day === TODAY) capDemo[s] = n;
+    const ns = (naverSlots[day] || {})[s]; if (ns) ns.cap += n - was;
+    if (day === TODAY) { // 오늘 자동 수량조절에서 이 시간은 뺌 (빌린 자리 · 줄인 수도 정리)
+      capState.manual = Object.assign({}, capState.manual, { [s]: n });
+      capState.loans = (capState.loans || []).filter((L) => L.a !== s && L.v !== s);
+      if (capState.trims) delete capState.trims[s];
+      saveCapState();
+    }
+    return { ok: true, same: !!r.same, from: was, to: n, msg: r.same ? `${at} 이미 ${n}장이에요` : `네이버 ${at} 판매 수량 ${was} → ${n}장으로 바꿨어요` };
+  }
   /** 그 날 그 시간 네이버 상품 칸들 [{ product, cap, conf, done }] — 바꿀 상품을 고름 (보통 하나) */
   function capProds(day, s) {
     const raw = (naverRaw[day] || []).filter((x) => toMin(x.time) === s);
@@ -1837,19 +1872,19 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const { day, s } = sheet, st = slotStats(day).find((x) => x.s === s) || { cap: 0, conf: 0, done: 0, left: 0 };
     const prods = capProds(day, s), cur = prods.find((x) => x.product === sheet.prod) || prods[0] || null;
     const from = cur ? cur.cap : st.cap, booked = cur ? cur.conf + cur.done : st.conf + st.done;
-    const n = sheet.n == null ? "" : sheet.n, auto = day === TODAY && capToday();
+    const n = sheet.n == null ? "" : sheet.n, auto = day === TODAY && capToday(), busy = sheet.busy || (OFFICE && officeWaiting(capKey(day, s)));
     return `<h3 id="sheet-title">${hm(s)} 판매 수량 <span class="help">${esc(dateLabel(day))} · 네이버 '예약가능' 수량을 바꿔요</span><button class="x" data-act="close" aria-label="닫기">×</button></h3>
       <div class="capedit">
         <div class="capnow num">지금 <b>${st.left}/${st.cap}</b> <span class="help">잔여 ${st.left} · 설정 ${st.cap} · 확정 ${st.conf} · 완료 ${st.done}</span></div>
         ${prods.length > 1 ? `<div class="seg2 sm capprod" role="group" aria-label="바꿀 상품">${prods.map((x) => `<button class="${x === cur ? "on" : ""}" data-act="capProd" data-p="${esc(x.product)}" aria-pressed="${x === cur}">${esc(x.product)} · ${x.cap}</button>`).join("")}</div>` : cur ? `<div class="help">${esc(cur.product)}</div>` : ""}
         <div class="capin"><span class="num">${from}</span><span>→</span><button class="btn" data-act="capStep" data-d="-1" aria-label="하나 줄이기">−</button><input id="cap-new" type="number" inputmode="numeric" min="${booked}" max="99" value="${esc(String(n))}" placeholder="${from}" aria-label="바꿀 수량" data-autofocus><button class="btn" data-act="capStep" data-d="1" aria-label="하나 늘리기">+</button><span>장</span></div>
-        <div class="help">예약(확정 + 완료) <b class="num">${booked}</b>장보다 적게는 안 돼요${auto ? " · 오늘 이 시간은 바꾸면 자동 수량조절에서 빠져요 (정한 수 그대로)" : ""}${OFFICE ? " · 사무실 PC 는 현장 POS 에서 바꿔요" : ""}</div>
+        <div class="help">예약(확정 + 완료) <b class="num">${booked}</b>장보다 적게는 안 돼요${auto ? " · 오늘 이 시간은 바꾸면 자동 수량조절에서 빠져요 (정한 수 그대로)" : ""}${OFFICE ? " · 사무실 PC → 현장 POS 가 네이버에 넣어요 (보통 10 ~ 30초)" : ""}</div>
       </div>
-      <div class="sheet-foot"><button class="btn" data-act="close">취소</button><button class="btn btn-ink" data-act="capSet" ${sheet.busy ? "disabled" : ""}>${sheet.busy ? "네이버에 바꾸는 중…" : "확인 · 네이버 수량 바꾸기"}</button></div>`;
+      <div class="sheet-foot"><button class="btn" data-act="close">취소</button><button class="btn btn-ink" data-act="capSet" ${busy ? "disabled" : ""}>${busy ? (OFFICE ? "현장 POS 가 바꾸는 중…" : "네이버에 바꾸는 중…") : "확인 · 네이버 수량 바꾸기"}</button></div>`;
   }
-  /** 잔여 칸 = '잔여/설정' (사장님 12/08 — 설정 10 · 잔여 7 → 7/10) · 오늘 · 앞날은 누르면 판매 수량 바꾸기 (네이버) */
+  /** 잔여 칸 = '잔여/설정' (사장님 12/08 — 설정 10 · 잔여 7 → 7/10) · 오늘 · 앞날은 누르면 판매 수량 바꾸기 (네이버) — 사무실 PC 는 오늘 칸 (현장 POS 에서 받는 화면이 오늘만) */
   function capCellHtml(s, cap, left) {
-    const go = viewDay >= TODAY && !OFFICE; // 사무실 PC 는 보기만 (네이버는 현장 POS)
+    const go = OFFICE ? viewDay === TODAY : viewDay >= TODAY;
     return `<span class="c num cap ${left ? "lf" : "full"}${go ? " go" : ""}"${go ? ` data-act="capEdit" data-s="${s}" role="button" aria-label="${hm(s)} 잔여 ${left} · 판매 수량 ${cap} — 누르면 바꾸기"` : ""} title="잔여 ${left} · 네이버 판매 수량 ${cap}${go ? " — 누르면 바꾸기" : ""}">${left}<small>/${cap}</small></span>`;
   }
   function renderSlots() {
@@ -2586,6 +2621,40 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const capWalkSold = () => { if (capToday()) capWalkDue = true; };
   const capLog = (() => { try { return JSON.parse(localStorage.getItem("astanakiz-caplog-" + TODAY)) || []; } catch (e) { return []; } })();
   function capNote(x) { capLog.unshift(Object.assign({ at: hm(now) }, x)); capLog.length = Math.min(capLog.length, 60); try { localStorage.setItem("astanakiz-caplog-" + TODAY, JSON.stringify(capLog)); } catch (e) { /* 저장 못 해도 동작 */ } }
+  /** 현장 POS: 한 칸 시험 (설정 → 네이버 설정) — 근무자 · 사무실 PC 명령이 같은 처리 → { ok, msg } · { ok: false, why } */
+  async function capTryRun(a, who) {
+    const day = String(a.day || ""), time = String(a.time || ""), n = Number(a.n);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < TODAY) return { ok: false, why: "날짜를 오늘이나 앞날로 골라 주세요" };
+    if (!SLOTS.some((t) => hm(t) === time)) return { ok: false, why: "그런 입장 시간이 없어요" };
+    if (!Number.isInteger(n) || n < 0 || n > 30) return { ok: false, why: "수량은 0 ~ 30장" };
+    if (!APP) return { ok: false, why: "체험판에서는 네이버가 없어 시험할 수 없어요" };
+    for (let i = 0; who && capBusy && i < 60; i++) await new Promise((r) => setTimeout(r, 500));
+    if (capBusy) return { ok: false, why: "자동 수량조절이 네이버를 쓰는 중이에요 — 잠시 뒤 다시" };
+    const prod = Object.values(naverRaw).flat().find((x) => capMain(x.product));
+    if (!prod) return { ok: false, why: "네이버를 먼저 불러와 주세요 (새로고침)" };
+    capBusy = true; if (sheet.mode === "settings") renderSheet();
+    let r;
+    try { r = await window.desk.naver.setCap({ day, product: prod.product, time, n }).catch((e) => ({ ok: false, why: String(e) })); }
+    finally { capBusy = false; }
+    capNote({ t: `시험 ${day.slice(5)} ${time}${who ? ` (${who})` : ""}`, from: r && r.from != null ? r.from : "?", to: n, ok: !!(r && r.ok), why: r && !r.ok ? r.why : "" });
+    if (sheet.mode === "settings") renderSheet();
+    return r && r.ok ? { ok: true, msg: r.same ? `이미 ${n}장이에요` : `네이버 ${day.slice(5)} ${time} 수량 ${r.from} → ${r.to} 바뀜 — 네이버 화면에서 확인해 보세요` } : { ok: false, why: `실패: ${(r && r.why) || "응답 없음"}` };
+  }
+  /** 현장 POS: 사무실 PC 의 [지금 한 번 조절] — 하는 중인 조절 · 불러오기가 끝나면(30초까지) 한 번 조절 → 이번에 남긴 기록을 한 줄로 */
+  async function capNowRun() {
+    for (let i = 0; (capBusy || naverBusy) && i < 60; i++) await new Promise((r) => setTimeout(r, 500));
+    if (capBusy) return { ok: false, why: "현장 POS 가 네이버 수량을 바꾸는 중이에요 — 잠시 뒤 다시" };
+    toast("사무실 PC 에서 [지금 한 번 조절] — 네이버를 새로 읽고 조절해요", 6000);
+    const top = capLog[0];
+    const r = await capRun(true);
+    if (r === "wait") return { ok: false, why: "현장 POS 가 네이버를 불러오는 중이에요 — 잠시 뒤 다시" };
+    if (r && r.skip) return { ok: true, msg: `안 바꿈 — ${r.skip}` };
+    const fresh = []; for (const x of capLog) { if (x === top) break; fresh.push(x); }
+    fresh.reverse();
+    const bad = fresh.filter((x) => !x.ok).length;
+    const txt = fresh.map((x) => (x.t ? `${x.t} ${x.from}→${x.to}${x.ok ? "" : " 실패"}` : x.msg || x.why || "")).filter(Boolean).join(" · ") || "바꿀 것 없음";
+    return { ok: true, msg: (txt.length > 220 ? txt.slice(0, 220) + "…" : txt) + (bad ? ` (실패 ${bad}건 — 운영 설정 → 네이버 설정 기록)` : "") };
+  }
   /** 한 번 조절: 네이버를 새로 읽고 → 계획 → 바뀌는 타임만 네이버에 넣음 (manual = 근무자가 누름) */
   // 네이버 이용완료가 먼저 (사장님 10/24 저녁 ver.2.5: 수량 조절이 네이버 창을 오래 붙잡아 이용완료가 안 됨) — 처리 중이거나 아직 한 번도 시도 안 한 이용완료가 있으면 기다림
   const completeWaiting = () => flushing || (bookings[TODAY] || []).some((b) => b.naverPending && b.no && b.status === "완료" && !b.naverWhy);
@@ -2598,7 +2667,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (APP) { if (naverBusy) { toast("네이버를 불러오는 중이에요 — 잠시 뒤에 다시"); return "wait"; } await loadNaver(TODAY, false); if (naverErr && /로그인/.test(naverErr)) { capNote({ ok: false, why: naverErr }); return; } }
       const p = capPlan();
       capLastAt = now;
-      if (p.skip) { if (manual) toast(p.skip); return; }
+      if (p.skip) { if (manual) toast(p.skip); return { skip: p.skip }; }
       capRemember(p.slots);
       if (!p.changes.length) { capCommit(p, () => true); capNote({ ok: true, msg: `바꿀 것 없음${p.plan.some((c) => c.why) ? ` (${p.plan.filter((c) => c.why).map((c) => `${hm(c.t)} ${c.why}`).join(" · ")})` : ""}` }); return; }
       const done = [], okSet = new Set(), failSet = new Set();
@@ -3540,7 +3609,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
               <label class="help" for="cap-ceil" title="안에 있을 손님 최대 — 네이버 + 현장 열쇠 + 서비스 키 + 아직 안 온 예약 + 네이버 남은 수량. 넘을 것 같으면 아직 안 팔린 네이버 수량을 줄이고 · 현장 가능 = 상한 − 그 손님이 있을 동안 가장 많을 때 (사장님 11/07)">상한 <small>(네이버 + 현장)</small></label><input id="cap-ceil" type="number" min="30" max="50" value="${A.ceiling}" class="cfg" style="width:76px">
               <label class="help" for="cap-max" title="곧 다가오는 타임이 매진일 때 여기까지 (저녁 몰림 시간은 제한 없이 네 타임 합까지)">곧 다가오는 타임 최대</label><input id="cap-max" type="number" min="5" max="20" value="${A.max}" class="cfg" style="width:76px">
               <label class="help" for="cap-vis">보이는 잔여 최대</label><input id="cap-vis" type="number" min="1" max="20" value="${A.visible}" class="cfg" style="width:76px">
-              <button class="btn btn-sm btn-ink" data-act="capNow" ${capBusy ? "disabled" : ""}>${capBusy ? "조절 중…" : "지금 한 번 조절"}</button></div>
+              <button class="btn btn-sm btn-ink" data-act="capNow" ${capBusy || officeWaiting("capNow") ? "disabled" : ""}>${officeWaiting("capNow") ? "현장 POS 가 조절 중…" : capBusy ? "조절 중…" : "지금 한 번 조절"}</button></div>
             <div class="capgrid" role="group" aria-label="손님이 고르는 차례 · 저녁 몰림"><span class="cg-l"></span>${SLOTS.map((t) => `<span class="cg-t num">${hm(t)}</span>`).join("")}
               ${[["1", "1순위"], ["2", "2순위"], ["3", "3순위"], ["b", "저녁 몰림"]].map(([r, lb]) => `<span class="cg-l">${lb}</span>${SLOTS.map((t) => { const on = r === "b" ? inRanges(capRanges(A.boost), t) : capLevel(t) === Number(r); return `<button class="cg cg${r}${on ? " on" : ""}" data-act="capCell" data-r="${r}" data-t="${t}" aria-pressed="${on}" aria-label="${hm(t)} ${lb}">${on ? (r === "b" ? "●" : r) : ""}</button>`; }).join("")}`).join("")}</div>
             <span class="help">손님이 고르는 차례 (성수기 휴일) — 입장 시간마다 <b>1 · 2 · 3순위 중 하나</b> (누르면 그 순위 · 다른 순위는 꺼짐) · <b>저녁 몰림</b>은 따로 켜고 끔 · 순위는 '뒤 3타임이 모두 1순위인지'와 저녁 몰림 시간에서 줄일 타임(3순위)을 고를 때 씀 · 저녁 몰림 = 매진이면 미리부터 ${A.max} 넘게</span></div>
@@ -3552,7 +3621,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             <div class="btns" style="align-items:center"><input type="date" id="cap-t-day" value="${esc(capTry.day)}" class="date-in">
               <select id="cap-t-time" class="cfg" style="width:96px">${SLOTS.map((t) => `<option ${hm(t) === capTry.time ? "selected" : ""}>${hm(t)}</option>`).join("")}</select>
               <input id="cap-t-n" type="number" min="0" max="30" value="${capTry.n}" class="cfg" style="width:70px"><span class="help">장으로</span>
-              <button class="btn btn-sm" data-act="capTry" ${capBusy || !APP ? "disabled" : ""}>${capBusy ? "넣는 중…" : "네이버에 넣기"}</button></div>
+              <button class="btn btn-sm" data-act="capTry" ${capBusy || !APP || officeWaiting("capTry") ? "disabled" : ""}>${officeWaiting("capTry") ? "현장 POS 가 넣는 중…" : capBusy ? "넣는 중…" : "네이버에 넣기"}</button></div>
             ${APP ? "" : `<span class="help">체험판에서는 네이버가 없어 시험할 수 없어요</span>`}</div>
           <div class="field"><span class="label">기록 <span class="help">${capLastAt == null ? "아직 안 함" : `마지막 ${hm(capLastAt)}`}</span></span>
             <div class="caplog">${capLog.length ? capLog.slice(0, 14).map((x) => `<div class="${x.ok ? "" : "bad"}"><span class="num">${esc(x.at)}</span> ${x.t ? `${esc(x.t)} ${x.from} → <b>${x.to}</b>${x.ok ? "" : ` 실패: ${esc(x.why || "")}`}${x.msg ? ` <span class="help">${esc(x.msg)}</span>` : ""}` : esc(x.msg || x.why || "")}</div>`).join("") : `<span class="help">없음</span>`}</div></div></div>`;
@@ -6855,9 +6924,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     // 판매 수량 바꾸기 (12/08): 잔여 칸 → 창
     capEdit(btn) {
       const s = Number(btn.dataset.s);
-      if (viewDay < TODAY) return;
+      if (viewDay < TODAY || (OFFICE && viewDay !== TODAY)) return;
       selSlot = s; selAuto = false; renderAll();
-      if (APP && !capProds(viewDay, s).length) { toast(`네이버에 ${hm(s)} 판매 칸이 없어요 — [새로고침] 뒤 다시`); return; }
+      if (APP && !capProds(viewDay, s).length) { toast(OFFICE ? `현장 POS 화면에 ${hm(s)} 네이버 판매 칸이 아직 없어요 — 잠시 뒤 다시` : `네이버에 ${hm(s)} 판매 칸이 없어요 — [새로고침] 뒤 다시`); return; }
       openSheet({ mode: "capedit", day: viewDay, s, n: null, prod: "" });
     },
     capProd(btn) { sheet.prod = btn.dataset.p; sheet.n = null; renderSheet(); },
@@ -6871,30 +6940,32 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const st = slotStats(day).find((x) => x.s === s) || { cap: 0, conf: 0, done: 0 };
       const i = $("cap-new"), raw = i ? i.value.trim() : String(sheet.n ?? "");
       const n = Number(raw), from = cur ? cur.cap : st.cap, booked = cur ? cur.conf + cur.done : st.conf + st.done;
+      // 화면에서 먼저 봄 (현장 POS 도 넣기 전에 한 번 더 — capSetRun)
       if (raw === "" || !Number.isInteger(n) || n < 0 || n > 99) { toast("바꿀 수량을 0 ~ 99 숫자로 넣어 주세요"); if (i) i.focus(); return; }
       if (n < booked) { toast(`예약이 ${booked}장 있어요 — ${booked}보다 적게는 못 바꿔요`); if (i) i.focus(); return; }
       if (n === from) { toast(`이미 ${n}장이에요`); return; }
       if (APP && !cur) { toast(`네이버에 ${hm(s)} 판매 칸이 없어요 — [새로고침] 뒤 다시`); return; }
-      if (capBusy) { toast("자동 수량조절이 네이버를 쓰는 중이에요 — 잠시 뒤 다시"); return; }
-      sheet.busy = true; sheet.n = n; capBusy = true; renderSheet();
-      let r;
-      try { r = APP ? await window.desk.naver.setCap({ day, product: cur.product, time: hm(s), n }).catch((e) => ({ ok: false, why: String(e) })) : { ok: true, from, to: n }; }
-      finally { capBusy = false; }
-      const was = r && r.from != null ? r.from : from;
-      capNote({ t: `${day === TODAY ? "" : day.slice(5) + " "}${hm(s)} (데스크)`, from: was, to: n, ok: !!(r && r.ok), why: r && !r.ok ? r.why : "" });
-      if (!(r && r.ok)) { if (sheet.mode === "capedit") { sheet.busy = false; renderSheet(); } toast(`네이버 수량을 못 바꿨어요: ${(r && r.why) || "응답 없음"}`, 8000); return; }
-      // 화면 숫자도 바로 (다음 불러오기 전까지)
-      if (cur) cur.cap = n; else if (day === TODAY) capDemo[s] = n;
-      const ns = (naverSlots[day] || {})[s]; if (ns) ns.cap += n - was;
-      if (day === TODAY) { // 오늘 자동 수량조절에서 이 시간은 뺌 (빌린 자리 · 줄인 수도 정리)
-        capState.manual = Object.assign({}, capState.manual, { [s]: n });
-        capState.loans = (capState.loans || []).filter((L) => L.a !== s && L.v !== s);
-        if (capState.trims) delete capState.trims[s];
-        saveCapState();
+      const args = { day, s, product: cur ? cur.product : "", n };
+      if (OFFICE) { // 사무실 PC → 현장 POS 가 네이버에 (12/08)
+        const key = capKey(day, s);
+        if (officeWaiting(key)) return;
+        sheet.busy = true; sheet.n = n; renderSheet();
+        const sent = officeSend("cap", key, args, (r) => {
+          if (sheet.mode === "capedit" && sheet.day === day && sheet.s === s) { if (r.ok) closeSheet(); else { sheet.busy = false; renderSheet(); } }
+          renderAll();
+          toast(r.ok ? `현장 POS 가 처리했어요 — ${r.msg}` : `현장 POS 에서 못 바꿨어요 — ${r.msg}`, 8000);
+        });
+        if (!sent) { sheet.busy = false; renderSheet(); return; }
+        toast("현장 POS 로 보냈어요 — 네이버에 넣으면 알려 드려요 (보통 10 ~ 30초)", 6000);
+        return;
       }
+      if (capBusy) { toast("자동 수량조절이 네이버를 쓰는 중이에요 — 잠시 뒤 다시"); return; }
+      sheet.busy = true; sheet.n = n; renderSheet();
+      const r = await capSetRun(args, "데스크");
+      if (!r.ok) { if (sheet.mode === "capedit") { sheet.busy = false; renderSheet(); } toast(r.why, 8000); return; }
       if (sheet.mode === "capedit") closeSheet();
       renderAll();
-      toast(r.same ? `이미 ${n}장이에요` : `네이버 ${day === TODAY ? "" : day.slice(5) + " "}${hm(s)} 판매 수량 ${was} → ${n}장으로 바꿨어요`, 6000);
+      toast(r.msg, 6000);
     },
     soldList() { const back = sheet.mode === "rec" ? { day: sheet.listDay, key: sheet.listKey } : {}; openSheet({ mode: "sold", day: back.day || viewDay, key: back.key || "" }); },
     soldDay(btn) { sheet.day = shiftDay(sheet.day || viewDay, Number(btn.dataset.d)); renderSheet(); },
@@ -7323,18 +7394,32 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       PRINT.msg = `프린터 ${PRINT.list.length}대 찾음${PRINT.sel ? ` · ${PRINT.sel} 고름` : " · 영수증 프린터를 직접 골라 주세요"}${APP ? "" : " (체험)"}`;
       savePrint(); renderSheet();
     },
-    capNow() { capRun(true); },
+    capNow() {
+      if (OFFICE) { // 사무실 PC → 현장 POS 가 네이버를 새로 읽고 조절 (12/08)
+        if (officeWaiting("capNow")) return;
+        const sent = officeSend("capNow", "capNow", { day: TODAY }, (r) => {
+          toast(r.ok ? `현장 POS 가 조절했어요 — ${r.msg}` : `현장 POS 에서 못 했어요 — ${r.msg}`, 10000);
+          renderAll(); if (sheet.mode === "settings") renderSheet();
+        });
+        if (sent) { toast("현장 POS 로 보냈어요 — 네이버를 새로 읽고 조절해요 (보통 30초 ~ 1분)", 6000); if (sheet.mode === "settings") renderSheet(); }
+        return;
+      }
+      capRun(true);
+    },
     // 한 칸 시험: 고른 날짜 · 타임의 회차당 수량을 그대로 넣어 봄 (계산 없이)
     async capTry() {
+      if (OFFICE) { // 사무실 PC → 현장 POS 가 네이버에 (12/08)
+        if (officeWaiting("capTry")) return;
+        const sent = officeSend("capTry", "capTry", { day: capTry.day, time: capTry.time, n: capTry.n }, (r) => {
+          toast(r.ok ? `현장 POS: ${r.msg}` : `현장 POS 에서 못 했어요 — ${r.msg}`, 10000);
+          if (sheet.mode === "settings") renderSheet();
+        });
+        if (sent) { toast("현장 POS 로 보냈어요 — 네이버에 넣으면 알려 드려요", 6000); if (sheet.mode === "settings") renderSheet(); }
+        return;
+      }
       if (!APP || capBusy) return;
-      const prod = Object.values(naverRaw).flat().find((x) => capMain(x.product));
-      if (!prod) { toast("네이버를 먼저 불러와 주세요 (새로고침)"); return; }
-      capBusy = true; renderSheet();
-      const r = await window.desk.naver.setCap({ day: capTry.day, product: prod.product, time: capTry.time, n: capTry.n }).catch((e) => ({ ok: false, why: String(e) }));
-      capBusy = false;
-      capNote({ t: `시험 ${capTry.day.slice(5)} ${capTry.time}`, from: r && r.from != null ? r.from : "?", to: capTry.n, ok: !!(r && r.ok), why: r && !r.ok ? r.why : "" });
-      toast(r && r.ok ? (r.same ? `이미 ${capTry.n}장이에요` : `네이버 ${capTry.day.slice(5)} ${capTry.time} 수량 ${r.from} → ${r.to} 바뀜 — 네이버 화면에서 확인해 보세요`) : `실패: ${(r && r.why) || "응답 없음"}`);
-      renderSheet();
+      const r = await capTryRun(capTry, "");
+      toast(r.ok ? r.msg : r.why);
     },
     addPeak() { const last = RULES.peaks[RULES.peaks.length - 1]; RULES.peaks.push({ from: last ? last.to : TODAY, to: last ? last.to : TODAY }); savePeaks(); renderSheet(); },
     delPeak(btn) { RULES.peaks.splice(Number(btn.dataset.i), 1); savePeaks(); renderSheet(); renderAll(); },
@@ -7740,7 +7825,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function syncSnap() {
     const b = (bookings[TODAY] || []).map((x) => Object.fromEntries(Object.entries(x).filter(([k, v]) => !SNAP_SKIP.has(k) && v !== undefined)));
     return { v: 3, day: TODAY, at: hm(now), b, w: walkins, s: svcKeys, x: [...testOut], ig: [...extIgnored], mv: [...moved], g: golden, r: rentals.map((r) => ({ id: r.id, name: r.name, paidOn: r.paidOn })),
-      ns: naverSlots[TODAY] || null, nr: naverRaw[TODAY] || null, nm: naverMask, lr: lastRefresh, ne: naverErr || "", cl: capLastAt };
+      ns: naverSlots[TODAY] || null, nr: naverRaw[TODAY] || null, nm: naverMask, lr: lastRefresh, ne: naverErr || "", cl: capLastAt,
+      cs: capState, lg: capLog.slice(0, 20) }; // 수량 조절 상태 · 기록 (12/08 — 사무실 설정 표 · 기록이 현장 POS 와 같게)
   }
   /** 사무실 PC: 현장 POS 화면을 그대로 (오늘 예약 · 시간 칸 · 개인정보 · 열쇠) — 사무실은 네이버를 읽지 않음 */
   function syncApply(s, at) {
@@ -7761,6 +7847,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (s.nr) naverRaw[TODAY] = J(s.nr); else delete naverRaw[TODAY];
     naverMask = s.nm ? J(s.nm) : null;
     lastRefresh = todayAt = s.lr == null ? null : s.lr; naverErr = s.ne || ""; capLastAt = s.cl == null ? null : s.cl;
+    if (s.cs && typeof s.cs === "object") { for (const k of Object.keys(capState)) delete capState[k]; Object.assign(capState, J(s.cs)); } // 사무실은 저장하지 않음 (보기만)
+    if (Array.isArray(s.lg)) capLog.splice(0, capLog.length, ...J(s.lg));
     renderAll();
     if (sheet.mode && sheet.mode !== "settings" && !TB_MODES.includes(sheet.mode)) syncSheetSoon();
   }
@@ -7808,6 +7896,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   /** 사무실 PC 에서 누른 버튼: 되는 것만 (네이버는 읽기만 · 근무자 일 · 네이버에 넣는 일 · 출력 · 주차는 현장 POS) — 지난 예약 이용완료 처리는 현장 POS 에 시킴 (12/05) */
   const OFFICE_OK = new Set(["doneOnly", // 지난 예약 이용완료 처리 → 현장 POS 에 시킴 (12/05)
+    "capEdit", "capProd", "capStep", "capSet", "capNow", "capTry", // 네이버 판매 수량 → 현장 POS 에 시킴 (12/08 — 수량 통제는 사무실에서도)
     "maskOpen", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
     "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntWho", "ntWhoPick", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04 · 직원소통 12/08) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
@@ -7862,7 +7951,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function officeGate(btn) {
     const a = btn.dataset.act;
     if (OFFICE_OK.has(a)) return true;
-    toast(/^(capNow|capTry|capSet|capEdit|stNow|stDry)$/.test(a) ? "네이버 수량 · 재고는 현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 지난 예약 이용완료 처리 · 운영 설정 · 연락처 · 직원소통)", 4000);
+    toast(/^(stNow|stDry)$/.test(a) ? "네이버 재고 열기는 현장 POS 가 해요 — 사무실은 재고 자동 오픈 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 지난 예약 이용완료 처리 · 네이버 판매 수량 · 운영 설정 · 연락처 · 직원소통)", 4000);
     return false;
   }
   /** 맨 위 작은 표시 */
@@ -7931,7 +8020,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         : "";
     const html = `
       <div class="setcard plain stack"><b>두 PC 연결 <span class="help">현장 POS ↔ 사무실 PC · 같은 버전끼리</span></b>
-        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 직원소통 공지</b>가 현장 POS 에 바로 적용돼요. 이용 시간이 끝났는데 미입장인 예약은 사무실 카드의 <b>[이용완료 처리]</b>로 현장 POS 가 열쇠 없이 이용완료해요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
+        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 직원소통 공지</b>가 현장 POS 에 바로 적용돼요. 이용 시간이 끝났는데 미입장인 예약은 사무실 카드의 <b>[이용완료 처리]</b>로 현장 POS 가 열쇠 없이 이용완료해요. <b>네이버 판매 수량</b>(잔여 칸 · [지금 한 번 조절] · [한 칸 시험])도 사무실에서 누르면 현장 POS 가 네이버에 넣어요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
         <div class="field"><span class="label">이 PC 역할 <span class="help">바꾸면 프로그램을 다시 켜야 해요</span></span><div class="seg2 seg3">${seg}</div></div>
         ${codeHtml}
         <div class="field"><span class="label">상태</span><span id="sync-status" class="syncst">${syncStatusHtml()}</span></div>
@@ -7939,7 +8028,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         ${SYNC ? "" : `<div class="btns"><button class="btn" data-act="syncDemo">${SYNCV.demo ? "미리 보기 끝" : "사무실 PC 화면 미리 보기 (체험)"}</button></div>`}
       </div>
       <div class="setcard plain stack"><b>우편함으로 오가는 것 · 안 오가는 것</b>
-        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 연락처 · 분실키 · 직원소통(근무자 · 공지 · 읽음) · 이용완료 처리 명령(사무실 → 현장 · 한 번만 · 결과가 사무실로) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
+        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 연락처 · 분실키 · 직원소통(근무자 · 공지 · 읽음) · 이용완료 처리 · 판매 수량 명령(사무실 → 현장 · 한 번만 · 결과가 사무실로) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 수량 조절 기록 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
         <span class="help"><b>안 오감</b>: 주차 · 프린터 · API(아마노 · 네이버 · 톡톡 — 현장 POS 에서만) · 보고 열쇠 · 고객 세부 관리(손님 메모 · BC · 마일리지 SKIP — 현장 POS 에만)</span>
         <span class="help"><b>사무실 PC 에서</b>: 현장 POS 화면 보기(오늘 · 예약 카드 · 열쇠 창 전화번호) · 운영 설정 · 연락처 · 직원소통 · 분실키 보기 · 맨 위 [오늘 수량조절] · <b>지난 예약 [이용완료 처리]</b>(이용 시간이 끝난 미입장 예약 — 현장 POS 에 시켜서 열쇠 없이 네이버 이용완료 · 보통 5~10초 · 2분 안에 안 닿으면 안 함). 네이버 일(불러오기 · 판매 수량 · 취소 · 재고 열기 · 개인정보 인증) · 입장 · 반납 · 결제 · 초과요금 · 출력 · 주차는 현장 POS 에서만.</span>
       </div>`;
@@ -7965,7 +8054,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     renderAll(); renderSyncChip();
     if (sheet.mode === "settings") renderSheet();
   }
-  /* 사무실 PC → 현장 POS 명령 (사장님 12/05) — 지금은 '지난 예약 이용완료 처리' 하나 (2.49 의 사무실 입장 · 반납은 사장님 12/05 "바로 이용완료 처리 하면 되니까 · 열쇠 지급 · 종료 기능은 없어도 돼"로 뺌)
+  /* 사무실 PC → 현장 POS 명령 (사장님 12/05) — '지난 예약 이용완료 처리' + 12/08 네이버 판매 수량(잔여 창 · 지금 한 번 조절 · 한 칸 시험 — "수량 주요 통제 위치가 사무실 PC")
+     (2.49 의 사무실 입장 · 반납은 사장님 12/05 "바로 이용완료 처리 하면 되니까 · 열쇠 지급 · 종료 기능은 없어도 돼"로 뺌)
      사무실은 현장 POS 화면을 받아 보여 주기만 하고 예약 · 열쇠 기록은 현장 POS 에 있음 → 사무실에서 누르면 현장 POS 에 명령 (두 PC 연결 우편함 · 연결 코드로 잠김)
      → 현장 POS 가 처리 → 바뀐 화면 · 결과가 사무실로 (보통 5~10초) · 명령 기한 2분 (늦게 닿으면 안 함) · 그 사이 현장에서 이미 처리했으면 까닭만 */
   var OFFICE_WAIT = new Map(); // 명령 id → { key(e+예약번호), cb } — var: 처음 그리기(이 줄 앞)에서 불러도 오류 없게
@@ -7991,8 +8081,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         OFFICE = false;
         let r;
         try { r = officeRun(act, JSON.parse(JSON.stringify(args))); } catch (e) { r = { ok: false, why: String((e && e.message) || e) }; } finally { OFFICE = true; }
-        renderAll();
-        officeAck({ id: tmp, ok: r.ok, msg: r.ok ? r.msg : r.why });
+        Promise.resolve(r).catch((e) => ({ ok: false, why: String((e && e.message) || e) })).then((r) => { renderAll(); officeAck({ id: tmp, ok: r.ok, msg: r.ok ? r.msg : r.why }); }); // 네이버 수량은 결과가 나중에 (12/08)
       }, 400);
       return true;
     }
@@ -8026,11 +8115,19 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     });
     if (sent) { renderAll(); toast("현장 POS 로 보냈어요 — 처리되면 알려 드려요 (보통 5~10초)", 6000); }
   }
-  /** 현장 POS: 사무실 PC 가 시킨 일 — 근무자가 누른 것과 같은 처리 → { ok, msg } · { ok: false, why } */
+  /** 현장 POS: 사무실 PC 가 시킨 일 — 근무자가 누른 것과 같은 처리 → { ok, msg } · { ok: false, why } (네이버 수량은 Promise — 넣은 뒤 결과)
+      done = 지난 예약 이용완료 (12/05) · cap = 판매 수량 바꾸기 · capNow = 지금 한 번 조절 · capTry = 한 칸 시험 (12/08 — 수량 통제는 사무실에서도) */
   function officeRun(act, a) {
     a = a || {};
     if (APP && !stateReady) return { ok: false, why: "현장 POS 가 막 켜져 준비 중이에요 — 잠시 뒤 다시" };
+    if (act === "capTry") return capTryRun(a, "사무실 PC"); // 앞날 아무 날 (시험)
     if (String(a.day || "") !== TODAY) return { ok: false, why: `현장 POS 날짜(${TODAY})와 달라요` };
+    if (act === "cap") return capSetRun(a, "사무실 PC", true).then((r) => {
+      if (r.ok && !r.same) toast(`사무실 PC 에서 판매 수량 바꿈 · ${r.msg}`, 8000);
+      renderAll(); if (sheet.mode === "settings" && sheet.tab === "naver") syncSheetSoon();
+      return r.ok ? { ok: true, msg: r.msg } : r;
+    });
+    if (act === "capNow") return capNowRun();
     if (act === "done") {
       const b = (bookings[TODAY] || []).find((x) => x.no && x.no === String(a.no || ""));
       if (!b) return { ok: false, why: "그 예약을 현장 POS 에서 못 찾았어요 (취소됐을 수 있어요)" };
@@ -8051,10 +8148,15 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   /** 현장 POS: 사무실 명령 받음 → 처리 → 바뀐 화면을 먼저 · 결과 */
   function syncCmd(c) {
+    const fin = (r) => {
+      r = r || { ok: false, why: "응답 없음" };
+      SYNCV.sentAt = 0; SYNCV.lastSnap = ""; syncTick(); // 사무실이 결과를 받을 때 이미 바뀐 화면이게
+      SYNC.ack(c.id, r.ok, r.ok ? r.msg : r.why);
+    };
+    const bad = (e) => ({ ok: false, why: `현장 POS 오류: ${(e && e.message) || e}` });
     let r;
-    try { r = officeRun(String((c && c.act) || ""), (c && c.args) || {}); } catch (e) { r = { ok: false, why: `현장 POS 오류: ${(e && e.message) || e}` }; }
-    SYNCV.sentAt = 0; SYNCV.lastSnap = ""; syncTick(); // 사무실이 결과를 받을 때 이미 바뀐 화면이게
-    SYNC.ack(c.id, r.ok, r.ok ? r.msg : r.why);
+    try { r = officeRun(String((c && c.act) || ""), (c && c.args) || {}); } catch (e) { r = bad(e); }
+    if (r && typeof r.then === "function") r.then(fin, (e) => fin(bad(e))); else fin(r); // 네이버 수량은 넣은 뒤 (12/08)
   }
   Object.assign(acts, {
     async syncRole(btn) {
