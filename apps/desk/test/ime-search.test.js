@@ -64,7 +64,7 @@ test("찾기 칸 한글 조합: 고객 데이터베이스 · BC 손님 찾기에
     await page.click("#bc-q");
     await typeKo(page, cdp, "이예은");
     assert.strictEqual(await page.inputValue("#bc-q"), "이예은", "BC 손님 찾기도 조합 그대로");
-    // 출근시확인 공지 칸 · 연락처 이름 칸(2.48 — 예전 메모장 자리)에 한글을 쓰는 중에 뒤에서 다시 그려도 그대로
+    // 직원소통 글 칸 · 연락처 이름 칸(2.48 — 예전 메모장 자리)에 한글을 쓰는 중에 뒤에서 다시 그려도 그대로
     await page.click("[data-act=close]");
     await page.click("[data-act=ntOpen]");
     await page.click("#nt-text");

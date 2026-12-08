@@ -2,7 +2,7 @@
    ① 연락처: 이름 · 전화번호 · 비고 (비상시 서로 연락)
    ② 분실키: 열쇠 45개 → 가져간 손님(예약 날짜 · 시각 · 이름) · 반납 일정 · 톡톡 안내 → [예비키 사용] / [예비키 없음] → [분실 등록]
       예비키 없음 = 열쇠판 X · 누를 수 없음 (입장 창 · 현장입장 · 현장 가능 수에서도 빠짐) · 찾으면 [찾음 · 반납됨]
-   ③ 출근시확인: 관리자 공지 → 근무자가 읽고 자기 이름을 누름 · 근무자 등록은 이 이름으로만
+   ③ 직원소통 (12/08 · 예전 출근시확인): 누구나 씀 — 글쓴이 ▼ 에서 내 이름을 고르고 씀 → 읽은 사람이 이름을 누르면 '홍길동 확인'(회색 글씨) · 근무자 등록은 이 이름으로만
    지어낸 손님 · 근무자만 */
 const test = require("node:test");
 const assert = require("node:assert");
@@ -59,6 +59,11 @@ test("메모 파일: 연락처 · 분실키 · 공지 · 읽음 — 모르는 �
     { id: "l2", key: 7, day: "", time: "", name: "가".repeat(20), plan: "", talk: false, spare: "use", at: "2026-12-04 18:01", back: "" },
   ], "열쇠 번호 1 ~ 60 · 날짜 · 시각 모양 · 이름 20자");
   assert.deepStrictEqual(d.notices, [{ id: "o1", text: "단체 20명", at: "2026-12-04 09:00", end: "" }]);
+  // 직원소통 글쓴이 (12/08) · 고객 카드 분실 등록의 전화번호 (12/08) — 있을 때만
+  const d2 = M.clean({ v: 2, staff: [{ id: "a1", name: "민지" }], notices: [{ id: "o3", text: "물티슈", at: "2026-12-08 09:00", end: "", by: "a1", bn: "민지민지민지민지민지민지민지" }, { id: "o4", text: "용지", at: "2026-12-08 09:01", by: "BAD!", bn: "가짜" }],
+    lost: [{ id: "l5", key: 3, name: "홍길동", phone: "010-1234-5678", spare: "none", at: "2026-12-08 18:00" }] });
+  assert.deepStrictEqual(d2.notices.map((n) => [n.id, n.by, n.bn]), [["o3", "a1", "민지민지민지민지민지민지"], ["o4", undefined, undefined]], "글쓴이 id · 이름 12자 · 틀린 id 는 버림");
+  assert.strictEqual(d2.lost[0].phone, "01012345678", "전화번호는 숫자만");
   assert.deepStrictEqual(d.reads, [{ id: "o1_a1", n: "o1", who: "a1", at: "2026-12-04 09:30" }, { id: "o1_admin", n: "o1", who: "admin", at: "2026-12-04 09:31" }], "공지마다 사람마다 한 줄");
   assert.deepStrictEqual(Object.keys(M.empty()).sort(), ["admin", "contacts", "lost", "msgs", "notes", "notices", "reads", "staff", "v"]);
 });
@@ -79,20 +84,20 @@ test("두 PC: 연락처 · 분실키 · 공지가 양쪽으로 · 한 공지를 
   assert.deepStrictEqual(x.memo.notices.map((n) => n.id), ["o1"]);
 });
 
-test("버튼 셋 · 연락처 · 출근시확인: 시간표 위 [연락처][분실키][출근시확인] · 연락처 추가 · 고치기 · 지우기 · 공지 → 근무자가 이름을 눌러 읽음 · 숫자 · 끝내기 · 다시 켜도 그대로 · 예전 메모 창은 없음", async () => {
+test("버튼 셋 · 연락처 · 직원소통: 시간표 위 [연락처][분실키][직원소통] · 연락처 추가 · 고치기 · 지우기 · 글쓴이 ▼ 고르고 글 → 이름을 눌러 '확인'(회색 글씨 · 민트 바탕 없음) · 숫자 · 끝내기 · 다시 켜도 그대로 · 예전 메모 창은 없음", async () => {
   const browser = await launch();
   try {
     const page = await open(browser);
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "출근시확인"]);
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "직원소통"]);
     assert.ok(await page.evaluate(() => { const b = document.getElementById("memo-boxes").getBoundingClientRect(), p = document.querySelector(".leftcol .panel").getBoundingClientRect(); return b.bottom <= p.top && b.height < 50; }), "시간표 위 한 줄");
-    // 근무자 등록 = 출근시확인 이름 (관리자 상자 글은 없음)
+    // 근무자 등록 = 직원소통 이름 (관리자 상자 글은 없음)
     await page.dblclick("#now");
     await page.click("[data-t=staff]");
-    assert.match(sp(await page.textContent("#setbody")), /\[출근시확인\]에서 공지를 읽고 누를 이름/);
+    assert.match(sp(await page.textContent("#setbody")), /\[직원소통\]에서 글쓴이로 고르고 · 읽으면 누를 이름/);
     assert.strictEqual(await page.$("#memo-admin"), null, "관리자 상자 글은 없앰");
     await page.click("#sheet [data-act=close]");
     await staff(page, ["민지", "서준", "하늘"]);
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "출근시확인"], "근무자를 넣어도 이름 상자는 안 생김");
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "직원소통"], "근무자를 넣어도 이름 상자는 안 생김");
     // ① 연락처
     await page.click("[data-act=ctOpen]");
     assert.match(await page.textContent("#sheet-title"), /연락처/);
@@ -116,27 +121,43 @@ test("버튼 셋 · 연락처 · 출근시확인: 시간표 위 [연락처][분�
     await page.click('.ctrow:has-text("김매니저") [data-act=ctDel]');
     assert.deepStrictEqual(await page.$$eval(".ctrow .ctname", (e) => e.map((x) => x.textContent)), ["이점장"]);
     await page.click("#sheet [data-act=close]");
-    // ③ 출근시확인
+    // ③ 직원소통 (12/08 — 예전 출근시확인)
     await page.click("[data-act=ntOpen]");
-    assert.match(sp(await page.textContent("#nt-body")), /지금 공지가 없어요/);
+    assert.match(sp(await page.textContent("#sheet-title")), /^직원소통/);
+    assert.match(sp(await page.textContent("#nt-body")), /지금 글이 없어요/);
+    assert.ok(!/관리자/.test(sp(await page.textContent("#sheet"))) && !/관리자/.test(await page.getAttribute("#nt-text", "placeholder")), "'관리자' 글씨 없음 (직원이 쓰면 안 되는 것으로 보였음)");
+    assert.strictEqual(await page.locator("[data-act=ntWhoPick]").count(), 0, "글쓴이 이름은 평소 접혀 있음");
+    assert.strictEqual(sp(await page.textContent("[data-act=ntWho]")), "글쓴이 ▼");
     await page.fill("#nt-text", "오늘 16시 단체 20명 — 열쇠 미리 빼 두기");
+    await page.click("[data-act=ntAdd]");
+    assert.match(await page.textContent("#toast"), /글쓴이\(내 이름\)를 먼저 골라 주세요/, "글쓴이 없이는 안 올라감");
+    assert.deepStrictEqual(await page.$$eval("[data-act=ntWhoPick]", (e) => e.map((x) => x.textContent)), ["민지", "서준", "하늘"], "고르라고 펼쳐짐");
+    assert.strictEqual(await page.inputValue("#nt-text"), "오늘 16시 단체 20명 — 열쇠 미리 빼 두기", "쓰던 글 그대로");
+    await page.click('[data-act=ntWhoPick]:has-text("서준")');
+    assert.strictEqual(await page.locator("[data-act=ntWhoPick]").count(), 0, "고르면 다시 접힘");
+    assert.strictEqual(sp(await page.textContent("[data-act=ntWho]")), "글쓴이 서준 ▼");
     await page.click("[data-act=ntAdd]");
     await page.fill("#nt-text", "영수증 용지 1롤 남음");
     await page.click("[data-act=ntAdd]");
+    assert.match(sp(await page.locator(".ntcard").first().textContent()), /13:50 · 서준 · 아직 3명/, "글쓴이 이름");
     assert.deepStrictEqual(await page.$$eval(".ntcard .nttext", (e) => e.map((x) => x.textContent)), ["영수증 용지 1롤 남음", "오늘 16시 단체 20명 — 열쇠 미리 빼 두기"], "최근 것부터");
     await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "출근시확인(2!)"], "아직 다 읽지 않은 공지 2");
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "직원소통(2!)"], "아직 다 읽지 않은 공지 2");
     await page.click("[data-act=ntOpen]");
     const card = (t) => page.locator(".ntcard", { hasText: t });
     for (const n of ["민지", "서준", "하늘"]) await card("단체").locator(`[data-act=ntRead]:has-text("${n}")`).click();
-    assert.match(sp(await card("단체").textContent()), /모두 읽음/);
+    assert.match(sp(await card("단체").textContent()), /모두 확인/);
     await card("용지").locator('[data-act=ntRead]:has-text("서준")').click();
-    assert.match(sp(await card("용지").textContent()), /서준 ✓13:50/);
+    assert.deepStrictEqual(await card("용지").locator("[data-act=ntRead]").allTextContents(), ["민지", "서준 확인", "하늘"], "'서준 확인'만 (시각 없음)");
+    const look = await card("용지").locator('[data-act=ntRead]:has-text("서준")').evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, color: c.color }; });
+    const look0 = await card("용지").locator('[data-act=ntRead]:has-text("민지")').evaluate((e) => getComputedStyle(e).color);
+    assert.strictEqual(look.bg, "rgba(0, 0, 0, 0)", "민트 바탕 없음");
+    assert.notStrictEqual(look.color, look0, "확인한 이름은 회색 글씨 (안 읽은 이름과 다름)");
     assert.match(sp(await card("용지").textContent()), /아직 2명/);
     await card("용지").locator('[data-act=ntRead]:has-text("서준")').click(); // 잘못 누름 → 다시 눌러 취소 (확인 창)
     assert.match(sp(await card("용지").textContent()), /아직 3명/);
     await page.click("#sheet [data-act=close]");
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "출근시확인(1!)"]);
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "직원소통(1!)"]);
     // 끝내기 → 지난 공지 · 다시 걸기
     await page.click("[data-act=ntOpen]");
     await card("단체").locator("[data-act=ntEnd]").click();
@@ -147,14 +168,15 @@ test("버튼 셋 · 연락처 · 출근시확인: 시간표 위 [연락처][분�
     // 다시 켜도 그대로
     await page.clock.runFor(1000);
     await page.reload();
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "출근시확인(1!)"]);
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "직원소통(1!)"]);
     const m = await page.evaluate(() => window.__deskTest.memo());
     assert.deepStrictEqual([m.contacts.map((c) => c.name), m.notices.length, m.reads.length, m.staff.map((s) => s.name)], [["이점장"], 2, 3, ["민지", "서준", "하늘"]]);
+    assert.deepStrictEqual(m.notices.map((n) => n.bn), ["서준", "서준"], "글쓴이가 파일에 남음");
     // 예전 메모 창 · 동작은 없음
     assert.deepStrictEqual(await page.evaluate(() => ["memoOpen", "memoSend", "memoAdd"].map((a) => !!document.querySelector(`[data-act=${a}]`))), [false, false, false]);
-    // 사무실 PC: 연락처 · 출근시확인은 그대로 · 분실키는 보기만
-    assert.deepStrictEqual(await page.evaluate(() => ["ctSave", "ntAdd", "ntRead", "lkOpen", "lkPick"].map((a) => window.__deskTest.sync.gate(a))), [true, true, true, true, true]);
-    for (const a of ["lkSave", "lkSpare", "lkBack", "lkDel"]) {
+    // 사무실 PC: 연락처 · 직원소통은 그대로 · 분실키는 보기만
+    assert.deepStrictEqual(await page.evaluate(() => ["ctSave", "ntWho", "ntWhoPick", "ntAdd", "ntRead", "lkOpen", "lkPick"].map((a) => window.__deskTest.sync.gate(a))), [true, true, true, true, true, true, true]);
+    for (const a of ["lkSave", "lkSpare", "lkBack", "lkDel", "lkRec", "lkRecKey", "lkRecSpare"]) {
       assert.strictEqual(await page.evaluate((x) => window.__deskTest.sync.gate(x), a), false, a);
       assert.match(await page.textContent("#toast"), /분실키 등록 · 반납은 현장 POS 에서/);
     }
@@ -193,7 +215,7 @@ test("분실키: 손님이 가진 열쇠를 분실 등록 → 그 열쇠 반납 
     assert.strictEqual(await page.evaluate(() => window.__deskTest.freeKeys().length), free0, "반납된 열쇠도 X 라 빈 열쇠 수 그대로");
     assert.ok(!(await page.evaluate((k) => window.__deskTest.freeKeys().includes(k), h.k)));
     assert.match(await page.textContent("#key-stat"), /사용 \d+\/44 · 분실 1/);
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키(1!)", "출근시확인"]);
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키(1!)", "직원소통"]);
     // 입장 창 열쇠 고르기에서도 못 고름
     await page.click('.slot[data-s="840"]');
     await page.click(".res:has-text('미입장') >> nth=0");
@@ -206,7 +228,7 @@ test("분실키: 손님이 가진 열쇠를 분실 등록 → 그 열쇠 반납 
     await page.click("#sheet [data-act=close]");
     assert.deepStrictEqual(await page.$eval(`.keys .key[data-k="${h.k}"]`, (e) => [e.className, e.disabled, e.textContent.replace(/\s+/g, "")]), ["key free spare", false, `${h.k}예비`]);
     assert.ok(await page.evaluate((k) => window.__deskTest.freeKeys().includes(k), h.k));
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키(1)", "출근시확인"], "예비키 사용은 칠하지 않음");
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키(1)", "직원소통"], "예비키 사용은 칠하지 않음");
     // 찾음 · 반납됨 → 지난 분실 기록 · 열쇠판 그대로
     await page.click("[data-act=lkOpen]");
     await page.click(`[data-act=lkPick][data-k="${h.k}"]`);
@@ -215,7 +237,7 @@ test("분실키: 손님이 가진 열쇠를 분실 등록 → 그 열쇠 반납 
     assert.match(sp(await page.textContent(".lkpast")), new RegExp(`지난 분실 기록 1.*${h.k}번 ?13:50 찾음`));
     await page.click("#sheet [data-act=close]");
     assert.deepStrictEqual(await page.$eval(`.keys .key[data-k="${h.k}"]`, (e) => e.className), "key free");
-    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "출근시확인"]);
+    assert.deepStrictEqual(await boxes(page), ["연락처", "분실키", "직원소통"]);
     // 빈 열쇠를 분실 등록 (손님 모름) → 잘못 등록 — 지우기
     await page.click("[data-act=lkOpen]");
     await page.click('[data-act=lkPick][data-k="45"]');

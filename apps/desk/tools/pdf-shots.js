@@ -3,7 +3,7 @@
             ONLY=01,02 node tools/pdf-shots.js 2.41             (그 번호 사진만 다시 · PDF 는 늘 다시)
             PDF_ONLY=1 node tools/pdf-shots.js                   (사진은 그대로 · PDF 만)
    - 화면이 바뀌면 바뀐 사진만 다시 찍고 PDF 를 다시 만든다 (astanakiz CLAUDE.md) · 체험판 예시 손님만 나옴 (실제 손님 정보 없음)
-   - 13(반납안내 커튼 그림)만 예전 사진 그대로 — 나머지는 모두 여기서 찍음 (27 = 예약 없는 손님 등록 창 · 2.43) */
+   - 13(반납안내 커튼 그림)만 예전 사진 그대로 — 나머지는 모두 여기서 찍음 (27 = 예약 없는 손님 등록 창 · 2.43 · 29 = 고객 카드 분실시 정보등록 · 30 = 판매 수량 바꾸기 · 12/08) */
 const path = require("path");
 const fs = require("fs");
 let chromium;
@@ -30,7 +30,7 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(IMG, name) });
   console.log("사진", name);
 }
-/** 앱처럼: 체험판 시간 버튼 숨김 · 버전 · 왼쪽 위 버튼 셋 (2.48: 근무자 3명 · 출근시확인 공지 · 연락처 — 지어낸 이름) */
+/** 앱처럼: 체험판 시간 버튼 숨김 · 버전 · 왼쪽 위 버튼 셋 (2.48: 근무자 3명 · 직원소통 글 · 연락처 — 지어낸 이름) */
 async function prep(page) {
   await page.evaluate((v) => {
     document.querySelectorAll("[data-act=time]").forEach((x) => (x.hidden = true));
@@ -42,6 +42,7 @@ async function prep(page) {
   await page.waitForTimeout(700);
   await page.click("[data-act=close]");
   await page.click("[data-act=ntOpen]");
+  await page.click("[data-act=ntWho]"); await page.click('[data-act=ntWhoPick]:has-text("서준")'); // 직원소통 (12/08): 글쓴이를 고르고 씀
   for (const t of ["영수증 용지 1롤 남음 — 월요일에 주문해 주세요", "토요일 10:00 어린이집 단체 20명 — 열쇠 미리 빼 두기"]) { await page.fill("#nt-text", t); await page.click("[data-act=ntAdd]"); }
   await page.click('.ntcard:has-text("단체") [data-act=ntRead]:has-text("민지")');
   await page.click("[data-act=close]");
@@ -106,7 +107,7 @@ const setTab = async (page, t) => { await page.click(`[data-t=${t}]`); await pag
       await page.click("#bulk-btn");
       await shot(page, "12-bulk.png");
       await page.keyboard.press("Escape");
-      // 12장 · 왼쪽 위 버튼 셋 (2.48): 출근시확인 · 분실키 (분실은 사진만 찍고 지움 — 다른 사진의 열쇠판은 그대로)
+      // 12장 · 왼쪽 위 버튼 셋 (2.48): 직원소통 · 분실키 (분실은 사진만 찍고 지움 — 다른 사진의 열쇠판은 그대로)
       await page.click("[data-act=ntOpen]");
       await shot(page, "21-memo.png");
       await page.click("[data-act=close]");
@@ -137,6 +138,22 @@ const setTab = async (page, t) => { await page.click(`[data-t=${t}]`); await pag
         await reg({ slot: 900, name: "구본희", phone: "01024681357", qty: 2, note: "4장 중 2장 수수료 취소" }, false);
         await shot(page, "27-man.png");
         await page.click("[data-act=close]");
+      }
+      // 12장 · 고객 카드 → 분실시 정보등록 (12/08): 입장권 목록에서 손님 줄 → 조치사항을 적는 중 (등록은 안 함 — 다른 사진의 열쇠판은 그대로)
+      if (want("29-reclost.png")) {
+        await page.click("#sold");
+        await page.click(".soldlist .srow >> nth=0");
+        await page.waitForSelector("#rl-note");
+        await page.fill("#rl-note", "통화함 · 토요일에 가져다 주신다고 함 · 톡톡 안내함");
+        await shot(page, "29-reclost.png");
+        await page.click("#sheet [data-act=close] >> nth=0");
+      }
+      // 1장 · 잔여 칸 → 판매 수량 바꾸기 (12/08): 10 → 7 을 넣는 중 (바꾸지는 않음)
+      if (want("30-cap.png")) {
+        await page.click('.slot[data-s="840"] [data-act=capEdit]');
+        await page.fill("#cap-new", "7");
+        await shot(page, "30-cap.png");
+        await page.click("#sheet [data-act=close] >> nth=0");
       }
       if (want("08-park.png")) {
         await page.fill("#car-q", "5514");

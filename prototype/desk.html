@@ -174,6 +174,14 @@ body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="ct"]):not([d
 .soldnav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .soldnav select { min-height: 34px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--surface-2); color: var(--fg); font-size: 14px; padding: 0 8px; }
 .reccard dd.phone { font-size: 22px; font-weight: 800; }
+/* 고객 카드 → 분실시 정보등록 (사장님 12/08) */
+.reclost { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1.5px dashed var(--red); border-radius: 11px; }
+.reclost h4 { margin: 0; font-size: 15px; color: var(--red); }
+.reclost textarea { width: 100%; box-sizing: border-box; min-height: 56px; resize: vertical; font: inherit; font-size: 14px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); }
+.reclost .rlkeys { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.reclost .rlkeys .btn { min-width: 52px; }
+.reclost .rlrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.reclost .rlgone { color: var(--red); font-weight: 700; font-size: 13.5px; }
 .top .btn { white-space: nowrap; flex-shrink: 0; }
 .top .sold b { font-size: 19px; color: var(--accent); }
 
@@ -185,7 +193,7 @@ body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="ct"]):not([d
 .panel { height: 100%; }
 /* 가운데 칸: 위에 새로고침 버튼, 그 아래로 예약자 명단 상자를 내림 */
 .midcol, .leftcol { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; min-height: 0; min-width: 0; }
-.memoboxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; } /* 2.48: 연락처 · 분실키 · 출근시확인 */
+.memoboxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; } /* 2.48: 연락처 · 분실키 · 직원소통 */
 .mbox { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 38px; padding: 0 4px; border-radius: 9px; border: 1px solid var(--faint); background: var(--surface); color: var(--faint); font-size: 13.5px; font-weight: 700; cursor: pointer; } /* 글자 · 테두리 = 빈 열쇠 숫자 회색 (사장님 10/28 — 관리자도) */
 .mbox .mname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mbox .mcnt { position: absolute; top: -7px; right: -5px; min-width: 18px; height: 18px; line-height: 15px; box-sizing: border-box; border-radius: 9px; padding: 0 4px; font-size: 11px; font-weight: 800; text-align: center; border: 1.5px solid var(--todo); color: var(--todo); }
@@ -211,6 +219,18 @@ body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="ct"]):not([d
 .slot.unl { position: relative; }
 .slot.unl::before { content: ""; position: absolute; left: 4px; right: 4px; top: -2px; height: 2px; border-radius: 1px; background: var(--red); pointer-events: none; } /* 17:30 과 18:00 사이: 18:00부터 무제한 */
 .slot .c.full, .slot-sum .full { color: var(--red); }
+/* 잔여 = 잔여/설정 (사장님 12/08) · 누르면 판매 수량 바꾸기 */
+.slot .c.cap { white-space: nowrap; letter-spacing: -.2px; }
+.slot .c.cap small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.slot .c.cap.go { cursor: pointer; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+.slot .c.cap.go:hover { color: var(--accent); }
+.capedit { display: grid; gap: 10px; }
+.capedit .capnow { font-size: 15px; }
+.capedit .capin { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 700; }
+.capedit .capin input { width: 96px; font-size: 28px; font-weight: 700; text-align: center; min-height: 52px; border: 2px solid var(--accent); border-radius: 10px; background: var(--surface); color: var(--fg); }
+.capedit .capin .btn { min-width: 52px; min-height: 52px; font-size: 24px; }
+.capedit .capin input::-webkit-inner-spin-button, .capedit .capin input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.capedit .capprod { max-width: 520px; }
 .slot .c.dn { color: var(--muted); }
 .slot .c.cf, .slot-sum .cf { color: #3ddc6b; } /* 확정 = 예전 커튼 손잡이 연두색 (사장님 10/7) */
 .slot .c.lf, .slot-sum .lf { color: var(--fg); }
@@ -332,8 +352,11 @@ body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="ct"]):not([d
 .ntcard > small { color: var(--muted); font-size: 11.5px; }
 .ntreads { display: flex; gap: 6px; flex-wrap: wrap; }
 .ntreads .rd { min-height: 34px; padding: 0 14px; border-radius: 17px; border: 1.5px solid var(--faint); background: transparent; color: var(--fg); font-size: 14px; font-weight: 700; }
-.ntreads .rd.on { border-color: var(--ok); background: var(--ok); color: #fff; }
-.ntreads .rd small { font-size: 10.5px; font-weight: 500; margin-left: 4px; opacity: .9; }
+.ntreads .rd.on { border-color: var(--line); background: transparent; color: var(--faint); font-weight: 600; } /* 확인 = 회색 글씨 (사장님 12/08 — 민트 바탕 · 흰 글씨는 눈이 아픔) */
+.ntwho { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ntwho-btn b { margin-left: 4px; }
+.ntwho-btn.on { border-color: var(--accent); }
+.ntwho-list { display: flex; gap: 5px; flex-wrap: wrap; }
 .ntadm { display: flex; gap: 6px; justify-content: flex-end; }
 .ntadm .btn { opacity: .75; }
 .evgrid { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; gap: 14px; }
@@ -903,9 +926,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   <div class="updbar" id="updbar" role="status" aria-live="polite" hidden></div>
 
   <div class="cols">
-    <!-- 2.48 (사장님 12/04): 시간표 위 버튼 셋 — 연락처 · 분실키 · 출근시확인 (예전 근무자 메모 상자 자리) -->
+    <!-- 2.48 (사장님 12/04): 시간표 위 버튼 셋 — 연락처 · 분실키 · 직원소통 (예전 근무자 메모 상자 자리) -->
     <div class="leftcol">
-    <div class="memoboxes" id="memo-boxes" role="group" aria-label="연락처 · 분실키 · 출근시확인"></div>
+    <div class="memoboxes" id="memo-boxes" role="group" aria-label="연락처 · 분실키 · 직원소통"></div>
     <section class="panel" aria-label="날짜와 시간별 예약">
       <div class="datebar">
         <button class="arrow" data-act="day" data-d="-1" aria-label="전날">←</button>
@@ -1034,7 +1057,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /* 두 PC 연결 (사장님 11/06) — 현장 POS ↔ 사무실 PC · 같은 버전끼리 같은 설정 · 같은 화면 (앱 본체 desk-sync.js · docs/SYNC.md)
      SYNC_ROLE (켤 때 정해짐): "pos" 현장 POS · "office" 사무실 PC · "" 안 씀
      사무실 PC(OFFICE) = 현장 POS 복사 화면 (사장님 11/27): 네이버를 열지도 읽지도 않고 현장 POS 화면(오늘 예약 전부 · 시간 칸 숫자 · 개인정보 · 열쇠)을 받아 그대로 보여 줌
-       운영 설정 · 연락처 · 분실키 · 출근시확인은 양쪽 (사무실에서 바꾸면 현장 POS 에 바로) · 이용완료 · 수량 · 취소 · 재고 · 아마노 · 프린터 · 보고 · 장부 · 저장 파일은 안 건드림 — 아래 syncApply */
+       운영 설정 · 연락처 · 분실키 · 직원소통은 양쪽 (사무실에서 바꾸면 현장 POS 에 바로) · 이용완료 · 수량 · 취소 · 재고 · 아마노 · 프린터 · 보고 · 장부 · 저장 파일은 안 건드림 — 아래 syncApply */
   const SYNC = APP && window.desk.sync ? window.desk.sync : null;
   const SYNC_ROLE = (() => { try { return (SYNC && SYNC.role()) || ""; } catch (e) { return ""; } })();
   let OFFICE = SYNC_ROLE === "office"; // 체험판 '사무실 PC 화면 미리 보기'에서도 켬
@@ -1726,7 +1749,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
 
   // ── 열쇠 계산 ─────────────────────────────────────
-  /* 메모 파일 (왼쪽 위 버튼 셋 연락처 · 분실키 · 출근시확인 + 근무자 등록 — 아래 '왼쪽 위 버튼 셋') · 분실키는 열쇠판보다 먼저 알아야 해서 여기 */
+  /* 메모 파일 (왼쪽 위 버튼 셋 연락처 · 분실키 · 직원소통 + 근무자 등록 — 아래 '왼쪽 위 버튼 셋') · 분실키는 열쇠판보다 먼저 알아야 해서 여기 */
   const MEMO_ADMIN = "admin", MEMO_LISTS = ["notes", "msgs", "contacts", "lost", "notices", "reads"];
   const MEMO = { admin: "관리자", staff: [], notes: [], msgs: [], contacts: [], lost: [], notices: [], reads: [] };
   /** 분실 중인 열쇠 (찾음 · 반납 전) · 그 번호 기록 · 예비키도 없어 쓸 수 없는 번호 (사장님 12/04 — 열쇠판 X · 누를 수 없음) */
@@ -1802,6 +1825,33 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       return { s, done, conf, cap, left: Math.max(0, cap - conf - done) };
     });
   }
+  /* 판매 수량 바꾸기 (사장님 12/08 — "잔여 버튼을 누르면 수량 조절을 데스크에서 변경 지정"):
+     잔여 칸 → 창 '설정 10 → [  ]' → [확인] → 현장 POS 가 네이버 예약현황에서 그 시간 '예약가능' 칸을 눌러 회차당 수량을 바꾸고 [설정변경] (naver.setCap — 자동 수량조절과 같은 길)
+     예약(확정 + 완료)보다 적게는 안 됨 · 오늘 바꾼 시간은 그날 자동 수량조절에서 빠짐 (사람이 정한 수를 다시 안 바꿈 · capState.manual) · 사무실 PC 는 현장 POS 에서 */
+  /** 그 날 그 시간 네이버 상품 칸들 [{ product, cap, conf, done }] — 바꿀 상품을 고름 (보통 하나) */
+  function capProds(day, s) {
+    const raw = (naverRaw[day] || []).filter((x) => toMin(x.time) === s);
+    return raw.sort((a, b) => (capMain(b.product, s) ? 1 : 0) - (capMain(a.product, s) ? 1 : 0));
+  }
+  function capEditHtml() {
+    const { day, s } = sheet, st = slotStats(day).find((x) => x.s === s) || { cap: 0, conf: 0, done: 0, left: 0 };
+    const prods = capProds(day, s), cur = prods.find((x) => x.product === sheet.prod) || prods[0] || null;
+    const from = cur ? cur.cap : st.cap, booked = cur ? cur.conf + cur.done : st.conf + st.done;
+    const n = sheet.n == null ? "" : sheet.n, auto = day === TODAY && capToday();
+    return `<h3 id="sheet-title">${hm(s)} 판매 수량 <span class="help">${esc(dateLabel(day))} · 네이버 '예약가능' 수량을 바꿔요</span><button class="x" data-act="close" aria-label="닫기">×</button></h3>
+      <div class="capedit">
+        <div class="capnow num">지금 <b>${st.left}/${st.cap}</b> <span class="help">잔여 ${st.left} · 설정 ${st.cap} · 확정 ${st.conf} · 완료 ${st.done}</span></div>
+        ${prods.length > 1 ? `<div class="seg2 sm capprod" role="group" aria-label="바꿀 상품">${prods.map((x) => `<button class="${x === cur ? "on" : ""}" data-act="capProd" data-p="${esc(x.product)}" aria-pressed="${x === cur}">${esc(x.product)} · ${x.cap}</button>`).join("")}</div>` : cur ? `<div class="help">${esc(cur.product)}</div>` : ""}
+        <div class="capin"><span class="num">${from}</span><span>→</span><button class="btn" data-act="capStep" data-d="-1" aria-label="하나 줄이기">−</button><input id="cap-new" type="number" inputmode="numeric" min="${booked}" max="99" value="${esc(String(n))}" placeholder="${from}" aria-label="바꿀 수량" data-autofocus><button class="btn" data-act="capStep" data-d="1" aria-label="하나 늘리기">+</button><span>장</span></div>
+        <div class="help">예약(확정 + 완료) <b class="num">${booked}</b>장보다 적게는 안 돼요${auto ? " · 오늘 이 시간은 바꾸면 자동 수량조절에서 빠져요 (정한 수 그대로)" : ""}${OFFICE ? " · 사무실 PC 는 현장 POS 에서 바꿔요" : ""}</div>
+      </div>
+      <div class="sheet-foot"><button class="btn" data-act="close">취소</button><button class="btn btn-ink" data-act="capSet" ${sheet.busy ? "disabled" : ""}>${sheet.busy ? "네이버에 바꾸는 중…" : "확인 · 네이버 수량 바꾸기"}</button></div>`;
+  }
+  /** 잔여 칸 = '잔여/설정' (사장님 12/08 — 설정 10 · 잔여 7 → 7/10) · 오늘 · 앞날은 누르면 판매 수량 바꾸기 (네이버) */
+  function capCellHtml(s, cap, left) {
+    const go = viewDay >= TODAY && !OFFICE; // 사무실 PC 는 보기만 (네이버는 현장 POS)
+    return `<span class="c num cap ${left ? "lf" : "full"}${go ? " go" : ""}"${go ? ` data-act="capEdit" data-s="${s}" role="button" aria-label="${hm(s)} 잔여 ${left} · 판매 수량 ${cap} — 누르면 바꾸기"` : ""} title="잔여 ${left} · 네이버 판매 수량 ${cap}${go ? " — 누르면 바꾸기" : ""}">${left}<small>/${cap}</small></span>`;
+  }
   function renderSlots() {
     ensureDay(viewDay);
     $("date").innerHTML = `${dateLabel(viewDay)}<small>${dayKind(viewDay)}</small>`;
@@ -1812,7 +1862,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const unl = timedDay(viewDay) && s === toMin(RULES.unlimitedFrom); // 이 줄부터 무제한 → 위에 빨간 선 (사장님 10/9)
       return `<button class="slot ${s === selSlot ? "on" : ""} ${isNow ? "now" : ""} ${unl ? "unl" : ""}" data-act="slot" data-s="${s}" aria-pressed="${s === selSlot}"${unl ? ` title="${RULES.unlimitedFrom}부터 무제한"` : ""}>
         <span class="t num">${hm(s)}</span>
-        <span class="c num dn">${done}</span><span class="c num ${conf ? "cf" : "lf"}">${conf}</span><span class="c num ${left ? "lf" : "full"}" title="기준 ${cap}">${left}</span></button>`;
+        <span class="c num dn">${done}</span><span class="c num ${conf ? "cf" : "lf"}">${conf}</span>${capCellHtml(s, cap, left)}</button>`;
     }).join("");
     renderSold(tot.done);
     $("slot-sum").innerHTML = `<span class="lb">${viewDay === TODAY ? "오늘 합" : "이날 합"}</span><span class="dn">${tot.done}</span><span class="${tot.conf ? "cf" : "lf"}">${tot.conf}</span><span class="${tot.left ? "lf" : "full"}">${tot.left}</span>`;
@@ -2461,7 +2511,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (!capDay()) return { skip: "오늘은 비수기 평일(무제한)이라 조절하지 않아요 — 사람이 몰리면 맨 위 [오늘 수량조절]을 켜요 (오늘만)" };
     const slots = capSlots(TODAY);
     // 바꾸는 타임 = 아직 시작 안 한 오늘 타임 모두 (첫째 = 곧 다가오는 타임) — 네이버에 그 상품 칸(낮 '1시간 50분' · 18:00 부터 '야간자유')이 없는 타임은 빼고
-    const adj = slots.filter((x) => !x.started && (!APP || x.product)).map((x) => x.t);
+    const man = capState.manual || {}; // 데스크에서 사람이 정한 시간 (12/08) — 그날은 안 바꿈
+    const adj = slots.filter((x) => !x.started && (!APP || x.product) && man[x.t] == null).map((x) => x.t);
     if (!adj.length) return { skip: "조절할 타임이 없어요 (시간제 타임이 끝남)" };
     const prio = [capRanges(A.prio && A.prio.p1), capRanges(A.prio && A.prio.p2)]; // 1 · 2순위 (그 밖 = 3순위)
     const boost = capRanges(A.boost);
@@ -3007,6 +3058,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         <div class="sheet-foot"><button class="btn btn-ink" data-act="close" data-autofocus>닫기</button></div>`;
       return;
     }
+    if (sheet.mode === "capedit") { el.innerHTML = capEditHtml(); return; }
     if (sheet.mode === "rec") {
       // 고객 카드 (입장권 목록에서 누름): 전화번호 · 받은 열쇠 · 입장 · 반납 — 없는 열쇠를 찾아 연락할 때 (사장님 10/8)
       const r = entryRows(sheet.day).find((x) => x.k === sheet.k && x.id === sheet.id);
@@ -3026,7 +3078,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
               const given = (dayFile(r.day).s || []).filter((x) => svcLinked(x, s));
               return given.length ? `<dt>서비스 키</dt><dd>${given.map((x) => `<span class="kchip num">${(x.keysTaken || x.keys || []).join(", ")}</span>`).join(" ")} 이 손님에게 줌 (판매 아님)</dd>` : "";
             })()}`}
-        </dl></div>
+        </dl></div>${recLostHtml(r)}
         <div class="sheet-foot"><button class="btn" data-act="soldList">목록으로</button><button class="btn btn-ink" data-act="close" data-autofocus>닫기</button></div>`;
       return;
     }
@@ -3150,9 +3202,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             <div class="caplog">${unpaidLog.slice(0, 8).map((x) => `<div class="${x.ok ? "" : "bad"}"><span class="num">${esc(x.at)}</span> ${esc(x.name)} ${esc(x.time)} ${x.qty}장 ${x.ok ? "취소함" : `실패: ${esc(x.why || "")}`}</div>`).join("")}</div></div>`;
   /** 기타 아래 '정보' */
   const infoHtml = () => updRowHtml() + `<div class="field"><span class="label">정보</span><span class="help">${esc((document.querySelector(".top .tag") || {}).textContent || "체험판")} · 기록은 이 PC 앱 폴더 · 바탕화면 '아스타나키즈-진단'(화면 저장) · '아스타나키즈-이벤트'(이벤트 장부)</span></div>`;
-  /** 근무자 등록 = 출근시확인에서 읽음을 누를 이름 (사장님 12/04 — 예전 메모 상자는 없앰) */
+  /** 근무자 등록 = 직원소통에서 글쓴이로 고르고 읽음을 누를 이름 (사장님 12/04 · 12/08) */
   function staffHtml() {
-    return `<div class="field"><span class="label">근무자 <span class="help">메인 화면 왼쪽 위 [출근시확인]에서 공지를 읽고 누를 이름 · 짧게 (이름 · 별칭 · 성)</span></span>
+    return `<div class="field"><span class="label">근무자 <span class="help">메인 화면 왼쪽 위 [직원소통]에서 글쓴이로 고르고 · 읽으면 누를 이름 · 짧게 (이름 · 별칭 · 성)</span></span>
       <div class="stafflist">${MEMO.staff.length ? MEMO.staff.map((x, i) => `<div class="staffrow"><input class="cfg staffname" data-i="${i}" value="${esc(x.name)}" maxlength="12" placeholder="이름 · 별칭 · 성" aria-label="${i + 1}번 근무자 이름"><button class="btn btn-sm" data-act="staffDel" data-i="${i}" aria-label="${esc(x.name || i + 1 + "번")} 지우기">×</button></div>`).join("") : `<span class="help">아직 없어요</span>`}</div>
       <div class="btns"><button class="btn btn-sm" data-act="staffAdd">+ 근무자 추가</button></div></div>`;
   }
@@ -5764,14 +5816,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
      그림 = prototype/manual/*.jpg (체험판 화면 · apps/desk/tools/manual-shots.js 로 다시 찍음 · 설치본은 desk.html 옆 manual/)
      MANUAL_MARKS = 그림 1의 번호 자리 (% · 찍을 때 나온 값) */
   const MANUAL_MARKS = [[13.9, 0.6], [39.4, 0], [1, 5.3], [1, 12.3], [23.4, 12.3], [48.7, 10.3], [48.7, 59.5], [48.7, 66.5], [68.8, 0.5]];
-  const MANUAL_TOC = [["man1", "① 화면 한눈에"], ["man2", "② 예약 손님 입장"], ["man3", "③ 현장 손님 입장"], ["man4", "④ 퇴장 · 열쇠 반납"], ["man5", "⑤ 마감 · 일괄 반납"], ["man6", "⑥ 주차등록"], ["man7", "⑦ 연락처 · 분실키 · 출근시확인"], ["man8", "⑧ 이럴 땐"]];
+  const MANUAL_TOC = [["man1", "① 화면 한눈에"], ["man2", "② 예약 손님 입장"], ["man3", "③ 현장 손님 입장"], ["man4", "④ 퇴장 · 열쇠 반납"], ["man5", "⑤ 마감 · 일괄 반납"], ["man6", "⑥ 주차등록"], ["man7", "⑦ 연락처 · 분실키 · 직원소통"], ["man8", "⑧ 이럴 땐"]];
   const manImg = (f, alt) => `<img src="manual/${f}" alt="${alt}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'help',textContent:'(그림을 못 불러옴 — ${alt})'}))">`;
   const manSteps = (rows, tip) => `<div class="mansteps">${rows.map((r, i) => `<div><span class="n">${i + 1}</span><span>${r}</span></div>`).join("")}${tip ? `<div class="tip">${tip}</div>` : ""}</div>`;
   function manualHtml() {
     const keys = [
       ["1", "<b>포스 전환 · 환전 오픈</b> — POS 화면으로 / 현금통 열기 · <b>오늘 수량조절</b> 스위치 — 그날만 네이버 판매 수량 자동조절을 켜고 끔 (사람이 몰리는 평일엔 켜기)"],
       ["2", "<b>반납안내 커튼</b> — 손잡이를 내리면 손님께 반납 안내를 크게 (아래를 누르면 걷힘)"],
-      ["3", "<b>[연락처] [분실키] [출근시확인]</b> — 출근하면 [출근시확인]에서 공지를 읽고 내 이름 · 숫자 = 분실 중 열쇠 · 아직 다 읽지 않은 공지"],
+      ["3", "<b>[연락처] [분실키] [직원소통]</b> — 출근하면 [직원소통]에서 글을 읽고 내 이름 · 숫자 = 분실 중 열쇠 · 아직 다 읽지 않은 글"],
       ["4", "<b>시간표</b> — 시간마다 완료 · 확정 · 잔여 · 시간 줄을 누르면 그 시간 예약자 (네이버에서 다시 불러옴)"],
       ["5", "<b>새로고침 · 예약자</b> — 고른 시간의 네이버 예약 카드 · 파랑 <b>미입장</b> 카드를 눌러 입장 · 위 <b>[+ 예약 없음]</b> = 네이버 예약은 취소(수수료)됐지만 입장시키는 손님 등록 → 그 시간에 '예약 없음' 카드"],
       ["6", "<b>열쇠판</b> — 숫자 = 열쇠 번호 · 바탕색 = 이용 시간 · <b>번호가 노랑</b> = 곧 퇴장 (10분 전 · 1시간 50분 손님은 1시간 40분부터) · 테두리 = 네이버(흰색) / 현장(파랑) / 서비스(흰 점선)"],
@@ -5816,13 +5868,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           "<b>차량번호</b> 뒷자리를 넣고 <b>[검색]</b>",
           "목록에서 차를 고르면 버튼이 <b>하나</b>만 나와요 — 16시 전 입차 <b>[2시간 30분 무료]</b> · 16시 뒤 입차 <b>[오늘 무료]</b> → 누르면 뒤의 아마노에도 같이 들어가요",
         ], "주말 · 공휴일 · 대체공휴일만 등록해요 (평일은 무료 출차라 버튼 없음) · <b>연속이용 손님</b>은 고객카드 맨 아래 <b>주차</b>에서 차를 찾아 <b>[5시간 무료]</b>(16시 뒤 [오늘 무료]) — 일행 차가 여러 대면 하나씩 더 · 맨 아래 줄 = 아마노 진행 상황 · 빨간 글이면 실패 → 다시 하거나 관리자에게")}</div></section>
-        <section class="mansec" id="man7"><div>${manImg("m7-memo.jpg", "출근시확인 · 분실키")}</div><div><h4>⑦ 연락처 · 분실키 · 출근시확인</h4>${manSteps([
-          "출근하면 시간표 위 <b>[출근시확인]</b> — 관리자 공지를 읽고 <b>내 이름</b>을 누른다 (숫자 = 아직 다 읽지 않은 공지 · 잘못 누르면 다시 눌러 취소)",
+        <section class="mansec" id="man7"><div>${manImg("m7-memo.jpg", "직원소통 · 분실키")}</div><div><h4>⑦ 연락처 · 분실키 · 직원소통</h4>${manSteps([
+          "출근하면 시간표 위 <b>[직원소통]</b> — 글을 읽고 <b>내 이름</b>을 누른다 ('홍길동 확인'으로 바뀜 · 숫자 = 아직 다 읽지 않은 글 · 잘못 누르면 다시 눌러 취소)",
+          "전할 것이 있으면 <b>[글쓴이 ▼]</b>에서 내 이름을 고르고 쓴 뒤 <b>[글 올리기]</b> — 누구나 써요",
           "<b>[분실키]</b>: 잃어버린 열쇠 번호를 누르고 가져간 손님(예약 날짜 · 시각 · 이름) · 반납 일정(통화한 내용) · 톡톡 안내를 적는다",
           "예비키가 있으면 <b>[예비키 사용]</b>(열쇠판에 작은 '예비') · 없으면 <b>[예비키 없음]</b>(열쇠판 X · 누를 수 없음) → <b>[분실 등록]</b>",
           "열쇠를 찾으면 [분실키] → 그 번호 → <b>[찾음 · 반납됨]</b> — 열쇠판에 다시 나와요",
           "<b>[연락처]</b>: 비상시 서로 연락할 이름 · 전화번호 · 비고 (추가 · 고치기 · 지우기)",
-        ], "직원 사이 전달은 카톡으로 · 공지는 관리자가 [출근시확인]에서 써요 · 이름은 관리자가 운영 설정 → 근무자 등록에서")}</div></section>
+        ], "급한 전달은 카톡으로 · 근무자 이름은 운영 설정 → 근무자 등록에서")}</div></section>
         <section class="mansec full" id="man8"><h4>⑧ 이럴 땐</h4><div class="mansteps">
           <div class="tip"><b>예약이 안 보이면</b> → 가운데 위 <b>[새로고침]</b> 또는 시간표의 그 시간 줄을 누름 (네이버 예약은 09:50부터 매시 20분 · 50분에 자동)</div>
           <div class="tip"><b>빨간 글 · 빨간 상자</b> = 지금 확인할 문제 (초과요금 · 실패) — 그 일을 먼저</div>
@@ -5836,16 +5889,16 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       </div>`;
   }
 
-  // ── 왼쪽 위 버튼 셋 (2.48 · 사장님 12/04): 연락처 · 분실키 · 출근시확인 ─────────────────────
+  // ── 왼쪽 위 버튼 셋 (2.48 · 사장님 12/04): 연락처 · 분실키 · 직원소통 ─────────────────────
   /* 직원 사이 전달은 카톡으로 — 예전 근무자 상자(메모 · 전달 · 접수 · 완료) 화면은 없앰 (지난 메모 · 전달은 파일에 그대로 둠)
      ① 연락처: 이름 · 전화번호 · 비고 — 비상시 서로 연락 (추가 · 고치기 · 지우기)
      ② 분실키: 열쇠 45개 → 번호를 누르면 가져간 손님(예약 날짜 · 시각 · 이름) · 반납 일정(통화한 내용) · 톡톡 안내 체크 → [예비키 사용] 또는 [예비키 없음] → [분실 등록]
         예비키 사용 = 그 번호를 예비키로 그대로 씀 (열쇠판에 작은 '예비') · 예비키 없음 = 열쇠판에 X · 누를 수 없음 (입장 창 · 현장입장 · 서비스 키 · 현장 가능 수에서도 빠짐)
         지금 손님이 가진 열쇠를 분실 등록하면 그 열쇠는 반납 처리 (손님은 이미 나감) · 찾으면 [찾음 · 반납됨] → 열쇠판에 다시 · 지난 분실 기록
-     ③ 출근시확인: 관리자가 공지를 씀 → 근무자는 출근해서 읽고 자기 이름을 누름 (읽은 때가 남음 · 잘못 누르면 다시 눌러 취소) · 관리자가 [끝내기] → 지난 공지
+     ③ 직원소통: 관리자가 공지를 씀 → 근무자는 출근해서 읽고 자기 이름을 누름 (읽은 때가 남음 · 잘못 누르면 다시 눌러 취소) · 관리자가 [끝내기] → 지난 공지
         근무자 = 운영 설정 → 근무자 등록 (읽음 표시할 이름) · 버튼 숫자 = 아직 다 읽지 않은 공지
      - 앱: 이 PC 앱 폴더 staff-memo.json (staff-memo.js) · 두 PC 연결이면 연결 코드로 잠근 우편함으로 두 PC 가 같이 · 체험판: 이 브라우저
-     - 사무실 PC: 연락처 · 출근시확인은 그대로 쓰고 · 분실키는 보기만 (열쇠는 현장 POS 가 다룸) */
+     - 사무실 PC: 연락처 · 직원소통은 그대로 쓰고 · 분실키는 보기만 (열쇠는 현장 POS 가 다룸) */
   const MEMO_LS = "astanakiz-staffmemo";
   const MEMO_APP = () => APP && !!(window.desk && window.desk.memo);
   let memoTimer = 0;
@@ -5872,7 +5925,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /** "2026-10-21 13:40" → 오늘이면 13:40 · 아니면 10/21 13:40 */
   const memoWhen = (at) => (!at ? "" : at.slice(0, 10) === TODAY ? at.slice(11) : `${+at.slice(5, 7)}/${+at.slice(8, 10)} ${at.slice(11)}`);
   const staffName = (id) => { if (id === MEMO_ADMIN) return MEMO.admin || "관리자"; const x = id && MEMO.staff.find((s) => s.id === id); return x ? x.name || "이름 없음" : id ? "지운 근무자" : ""; };
-  /** 출근시확인: 그 공지를 그 사람이 읽었나 · 아직 다 안 읽은 지금 공지 */
+  /** 직원소통: 그 공지를 그 사람이 읽었나 · 아직 다 안 읽은 지금 공지 */
   const readOf = (n, who) => MEMO.reads.find((r) => r.n === n && r.who === who);
   const ntActive = () => MEMO.notices.filter((n) => !n.end);
   const ntUnread = (n) => MEMO.staff.filter((s) => !readOf(n.id, s.id));
@@ -5886,7 +5939,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     el.innerHTML = [
       btn("ctOpen", "연락처", `연락처 — 비상시 서로 연락 (${MEMO.contacts.length}명)`, 0, false),
       btn("lkOpen", "분실키", `분실키${lost.length ? ` — 분실 중 ${lost.length}개 (예비키 사용 ${lost.length - gone} · 예비키 없음 ${gone})` : " — 없음"}`, lost.length, gone > 0),
-      btn("ntOpen", "출근시확인", `출근시확인${unread ? ` — 아직 다 읽지 않은 공지 ${unread}` : ""}`, unread, true),
+      btn("ntOpen", "직원소통", `직원소통${unread ? ` — 아직 다 읽지 않은 글 ${unread}` : ""}`, unread, true),
     ].join("");
   }
 
@@ -5919,12 +5972,12 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function lkRowHtml(x) {
     return `<button class="lkrow ${x.spare === "use" ? "spare" : "gone"}${x.back ? " back" : ""}" data-act="lkPick" data-k="${x.key}">
       <b class="num">${x.key}번</b><span>${x.back ? `${esc(memoWhen(x.back))} 찾음` : esc(lkSpareTxt(x))}</span><span>${esc(x.name || "손님 모름")}${x.day || x.time ? ` · ${esc(lkMd(x.day, x.time))} 예약` : ""}</span>
-      <span class="help">${x.plan ? `반납: ${esc(x.plan)}` : "반납 일정 없음"} · 톡톡 ${x.talk ? "안내함 ✓" : "안 함"} · ${esc(memoWhen(x.at))} 등록</span></button>`;
+      <span class="help">${x.plan ? `조치: ${esc(x.plan)}` : "조치 없음"}${x.phone ? ` · ☎ ${esc(fmtPhone(x.phone))}` : ""} · 톡톡 ${x.talk ? "안내함 ✓" : "안 함"} · ${esc(memoWhen(x.at))} 등록</span></button>`;
   }
   function lkFormHtml(k) {
     const rec = lostOf(k), h = holderOf(k), f = sheet.lf || {};
     if (rec) return `<div class="lkrec ${rec.spare === "use" ? "spare" : "gone"}"><h4><b class="num">${k}번</b> 분실 · ${esc(lkSpareTxt(rec))}</h4>
-        <div class="kv"><span class="help">가져간 손님</span><span>${esc(rec.name || "손님 모름")}${rec.day || rec.time ? ` · ${esc(lkMd(rec.day, rec.time))} 예약` : ""}</span>
+        <div class="kv"><span class="help">가져간 손님</span><span>${esc(rec.name || "손님 모름")}${rec.day || rec.time ? ` · ${esc(lkMd(rec.day, rec.time))} 예약` : ""}</span>${rec.phone ? `<span class="help">전화번호</span><span class="num">${esc(fmtPhone(rec.phone))}</span>` : ""}
           <span class="help">등록</span><span class="num">${esc(memoWhen(rec.at))}</span></div>
         <label class="lkl">반납 일정 (통화한 내용)<input id="lk-plan2" class="cfg" maxlength="100" autocomplete="off" value="${esc(rec.plan)}" placeholder="예: 12/6 토요일에 가져다 주신다고 함"></label>
         <label class="chk"><input type="checkbox" id="lk-talk2" ${rec.talk ? "checked" : ""}> 톡톡 안내함</label>
@@ -5942,6 +5995,42 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         <div class="help">${spare === "use" ? "예비키로 그대로 써요 — 열쇠판에 작은 '예비' 표시" : spare === "none" ? "열쇠판에 X — 그 번호는 누를 수 없어요 (현장 가능 수에서도 빠짐)" : "예비키가 있으면 [예비키 사용] · 없으면 [예비키 없음]"}</div>
         <div class="btns"><button class="btn btn-ink" data-act="lkSave" ${spare ? "" : "disabled"}>분실 등록</button></div></div>`;
   }
+  /* 고객 카드 → 분실시 정보등록 (사장님 12/08 — "분실열쇠정보를 일일이 기입하는 것이 아닌" 키 히스토리 → 사람별 박스 → 고객 카드)
+     총 판매수(입장권 목록) → 손님 줄 → 고객 카드 맨 아래: 조치사항만 적고 [분실 등록] — 날짜 · 예약 시각 · 이름 · 전화번호는 그 기록에서 그대로
+     열쇠는 이 손님이 '마지막으로' 가져간 번호만 (그 뒤 다른 손님이 쓴 번호 · 지금 다른 손님이 가진 번호는 안 됨) · 예비키는 처음 '없음'(열쇠판 X) — 분실키에서 바꿀 수 있음
+     이 손님이 아직 가진 열쇠면 그 열쇠는 반납 처리 (손님은 이미 나감) · 사무실 PC 는 보기만 */
+  const keepRlNote = () => { const t = $("rl-note"); if (t) sheet.rlNote = t.value; };
+  /** 열쇠 k 를 마지막으로 가져간 기록 (오늘부터 거슬러 2주) → { day, k, id } | null */
+  function keyLastUser(k) {
+    for (let i = 0; i < KEEP_DAYS; i++) {
+      const d = shiftDay(TODAY, -i), r = entryRows(d).find((x) => x.keys.includes(k));
+      if (r) return { day: d, k: r.k, id: r.id };
+    }
+    return null;
+  }
+  /** 이 기록(r)에서 분실 등록할 수 있는 열쇠 · 이미 분실 중 · 안 되는 까닭 */
+  function recLostKeys(r) {
+    return r.keys.map((k) => {
+      const rec = lostOf(k), h = r.day === TODAY ? holderOf(k) : null, last = keyLastUser(k);
+      const mine = !!last && last.day === r.day && last.k === r.k && last.id === r.id;
+      return { k, rec, ok: !rec && mine && (!h || h === r.src), why: rec ? "분실 중" : !mine ? "그 뒤 다른 손님이 썼어요" : h && h !== r.src ? "지금 다른 손님이 가지고 있어요" : "" };
+    });
+  }
+  function recLostHtml(r) {
+    const ks = recLostKeys(r);
+    if (!ks.length) return "";
+    const gone = ks.filter((x) => x.rec), can = ks.filter((x) => x.ok);
+    const goneHtml = gone.map((x) => `<div class="rlgone num">${x.k}번 분실 중 · ${esc(memoWhen(x.rec.at))} 등록${x.rec.plan ? ` · ${esc(x.rec.plan)}` : ""}</div>`).join("");
+    if (OFFICE) return can.length || gone.length ? `<div class="reclost"><h4>분실시 정보등록</h4>${goneHtml}<span class="help">분실 등록은 현장 POS 에서 해요 (사무실은 보기만)</span></div>` : "";
+    if (!can.length) return `<div class="reclost"><h4>분실시 정보등록</h4>${goneHtml}${ks.filter((x) => !x.rec).map((x) => `<div class="help num">${x.k}번 — ${esc(x.why)} (분실이면 마지막에 가져간 손님 카드에서 등록)</div>`).join("")}</div>`;
+    const pick = sheet.rlKeys || (can.length === 1 ? [can[0].k] : []);
+    const spare = sheet.rlSpare || "none";
+    return `<div class="reclost"><h4>분실시 정보등록</h4>${goneHtml}
+      ${ks.length > 1 || !can.length ? `<div class="rlkeys"><span class="help">잃어버린 열쇠</span>${ks.map((x) => `<button class="btn btn-sm num ${pick.includes(x.k) ? "btn-ink" : ""}" data-act="lkRecKey" data-k="${x.k}" aria-pressed="${pick.includes(x.k)}" ${x.ok ? "" : `disabled title="${esc(x.why)}"`}>${x.k}번</button>`).join("")}</div>` : `<div class="help num">${can[0].k}번 열쇠</div>`}
+      <textarea id="rl-note" maxlength="100" rows="2" placeholder="조치사항 — 예: 통화함 · 12/10 가져다 주신다고 함 · 톡톡 안내함">${esc(sheet.rlNote || "")}</textarea>
+      <div class="rlrow"><div class="seg2 sm lkspare" role="group" aria-label="예비키">${[["none", "예비키 없음"], ["use", "예비키 사용"]].map(([v, t]) => `<button class="${spare === v ? "on" : ""}" title="${v === "none" ? "열쇠판에 X — 그 번호는 누를 수 없어요" : "예비키로 그대로 써요 — 열쇠판에 작은 '예비'"}" data-act="lkRecSpare" data-v="${v}" aria-pressed="${spare === v}">${t}</button>`).join("")}</div>
+        <button class="btn btn-red" data-act="lkRec" ${pick.length ? "" : "disabled"}>분실 등록</button></div></div>`;
+  }
   function lkSheetHtml() {
     const k = sheet.k, lost = lostNow(), past = MEMO.lost.filter((x) => x.back).slice(-30).reverse();
     let grid = "";
@@ -5957,25 +6046,32 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           ${past.length ? `<details class="lkpast"><summary>지난 분실 기록 <span class="help num">${past.length}</span></summary><div class="lklist">${past.map(lkRowHtml).join("")}</div></details>` : ""}</div></div>`;
   }
 
-  // ③ 출근시확인
+  // ③ 직원소통 (사장님 12/08 — 예전 '직원소통'): 직원 누구나 씀 · 글쓴이 ▼ 에서 내 이름을 고르고 씀 · 읽은 사람은 내 이름을 누르면 '홍길동 확인'(회색 글씨)
   function ntCardHtml(n) {
     const readers = MEMO.staff.map((s) => {
-      const r = readOf(n.id, s.id);
-      return `<button class="rd ${r ? "on" : ""}" data-act="ntRead" data-n="${n.id}" data-who="${s.id}" aria-pressed="${!!r}" title="${r ? `${esc(s.name)} ${esc(memoWhen(r.at))} 읽음 — 다시 누르면 취소` : `${esc(s.name)} — 읽었으면 눌러요`}">${esc(s.name || "이름 없음")}${r ? ` ✓<small class="num">${esc(memoWhen(r.at))}</small>` : ""}</button>`;
+      const r = readOf(n.id, s.id), nm = esc(s.name || "이름 없음");
+      return `<button class="rd ${r ? "on" : ""}" data-act="ntRead" data-n="${n.id}" data-who="${s.id}" aria-pressed="${!!r}" title="${r ? `${nm} ${esc(memoWhen(r.at))} 확인 — 다시 누르면 취소` : `${nm} — 읽었으면 눌러요`}">${nm}${r ? " 확인" : ""}</button>`;
     }).join("");
-    const un = ntUnread(n).length;
+    const un = ntUnread(n).length, by = n.bn || (n.by ? staffName(n.by) : "");
     return `<div class="ntcard ${n.end ? "ended" : un || !MEMO.staff.length ? "" : "allread"}"><div class="nttext">${esc(n.text)}</div>
-      <small class="num">${esc(memoWhen(n.at))} 관리자${n.end ? ` · ${esc(memoWhen(n.end))} 끝냄` : MEMO.staff.length ? ` · ${un ? `아직 ${un}명` : "모두 읽음"}` : ""}</small>
+      <small class="num">${esc(memoWhen(n.at))}${by ? ` · ${esc(by)}` : ""}${n.end ? ` · ${esc(memoWhen(n.end))} 끝냄` : MEMO.staff.length ? ` · ${un ? `아직 ${un}명` : "모두 확인"}` : ""}</small>
       <div class="ntreads">${readers || `<span class="help">운영 설정 → 근무자 등록에 이름을 넣으면 여기 이름이 생겨요</span>`}</div>
       <div class="ntadm">${n.end ? `<button class="btn btn-sm" data-act="ntEnd" data-id="${n.id}" data-v="0">다시 걸기</button>` : `<button class="btn btn-sm" data-act="ntEnd" data-id="${n.id}" data-v="1">끝내기</button>`}<button class="btn btn-sm" data-act="ntDel" data-id="${n.id}">지우기</button></div></div>`;
+  }
+  /** 글쓴이 ▼ — 평소엔 접혀 있고 누르면 근무자 이름 (고르면 다시 접힘) */
+  function ntWhoHtml() {
+    if (!MEMO.staff.length) return `<span class="help ntwho-none">글쓴이 이름은 운영 설정 → 근무자 등록에서 넣어요</span>`;
+    const cur = MEMO.staff.find((x) => x.id === sheet.nw);
+    return `<div class="ntwho"><button class="btn btn-sm ntwho-btn${cur ? " on" : ""}" data-act="ntWho" aria-expanded="${!!sheet.nwOpen}">글쓴이${cur ? ` <b>${esc(cur.name || "이름 없음")}</b>` : ""} ▼</button>${sheet.nwOpen ? `<span class="ntwho-list" role="group" aria-label="글쓴이 고르기">${MEMO.staff.map((x) => `<button class="btn btn-sm${x.id === sheet.nw ? " btn-ink" : ""}" data-act="ntWhoPick" data-who="${x.id}" aria-pressed="${x.id === sheet.nw}">${esc(x.name || "이름 없음")}</button>`).join("")}</span>` : ""}</div>`;
   }
   function ntSheetHtml() {
     const past = !!sheet.past, act = ntActive(), ended = MEMO.notices.filter((n) => n.end);
     const list = (past ? ended : act).slice().reverse();
-    return `<h3 id="sheet-title">출근시확인 <span class="help">출근하면 공지를 읽고 내 이름을 눌러 주세요</span><button class="x" data-act="close" aria-label="닫기">×</button></h3>
-      <div class="ntwrite"><textarea id="nt-text" class="cfg" maxlength="500" rows="2" placeholder="관리자 공지 — 근무자가 출근해서 읽고 이름을 눌러요">${esc(sheet.nf || "")}</textarea><button class="btn btn-ink" data-act="ntAdd">공지 등록</button></div>
-      <div class="seg2 sm nttabs">${[["0", `지금 공지 ${act.length}`], ["1", `지난 공지 ${ended.length}`]].map(([v, t]) => `<button class="${(v === "1") === past ? "on" : ""}" data-act="ntTab" data-v="${v}">${t}</button>`).join("")}</div>
-      <div class="ntlist" id="nt-body">${list.map(ntCardHtml).join("") || `<span class="help">${past ? "지난 공지가 없어요" : "지금 공지가 없어요 — 위에 쓰고 [공지 등록]"}</span>`}</div>`;
+    return `<h3 id="sheet-title">직원소통 <span class="help">읽었으면 아래 내 이름을 눌러 주세요</span><button class="x" data-act="close" aria-label="닫기">×</button></h3>
+      ${ntWhoHtml()}
+      <div class="ntwrite"><textarea id="nt-text" class="cfg" maxlength="500" rows="2" placeholder="직원 누구나 — 글쓴이(내 이름)를 고르고 전할 내용을 써요">${esc(sheet.nf || "")}</textarea><button class="btn btn-ink" data-act="ntAdd">글 올리기</button></div>
+      <div class="seg2 sm nttabs">${[["0", `지금 글 ${act.length}`], ["1", `지난 글 ${ended.length}`]].map(([v, t]) => `<button class="${(v === "1") === past ? "on" : ""}" data-act="ntTab" data-v="${v}">${t}</button>`).join("")}</div>
+      <div class="ntlist" id="nt-body">${list.map(ntCardHtml).join("") || `<span class="help">${past ? "지난 글이 없어요" : "지금 글이 없어요 — 위에 쓰고 [글 올리기]"}</span>`}</div>`;
   }
 
   // ── 재방문 간격 (사장님 10/19) ─────────────────────
@@ -6756,6 +6852,50 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (extFor(h) || gn) renderSheet(); else closeSheet(); // 사은권이면 열쇠 창에 '사은권 전달 전'을 바로 보여 줌
     },
     // 입장권 목록 (고객 카드에서 '목록으로' 누르면 보던 날짜 · 열쇠 그대로)
+    // 판매 수량 바꾸기 (12/08): 잔여 칸 → 창
+    capEdit(btn) {
+      const s = Number(btn.dataset.s);
+      if (viewDay < TODAY) return;
+      selSlot = s; selAuto = false; renderAll();
+      if (APP && !capProds(viewDay, s).length) { toast(`네이버에 ${hm(s)} 판매 칸이 없어요 — [새로고침] 뒤 다시`); return; }
+      openSheet({ mode: "capedit", day: viewDay, s, n: null, prod: "" });
+    },
+    capProd(btn) { sheet.prod = btn.dataset.p; sheet.n = null; renderSheet(); },
+    capStep(btn) {
+      const i = $("cap-new"), cur = Number(i && i.value !== "" ? i.value : (i && i.placeholder) || 0);
+      sheet.n = Math.max(0, Math.min(99, cur + Number(btn.dataset.d))); renderSheet();
+    },
+    async capSet() {
+      if (sheet.mode !== "capedit" || sheet.busy) return;
+      const { day, s } = sheet, prods = capProds(day, s), cur = prods.find((x) => x.product === sheet.prod) || prods[0] || null;
+      const st = slotStats(day).find((x) => x.s === s) || { cap: 0, conf: 0, done: 0 };
+      const i = $("cap-new"), raw = i ? i.value.trim() : String(sheet.n ?? "");
+      const n = Number(raw), from = cur ? cur.cap : st.cap, booked = cur ? cur.conf + cur.done : st.conf + st.done;
+      if (raw === "" || !Number.isInteger(n) || n < 0 || n > 99) { toast("바꿀 수량을 0 ~ 99 숫자로 넣어 주세요"); if (i) i.focus(); return; }
+      if (n < booked) { toast(`예약이 ${booked}장 있어요 — ${booked}보다 적게는 못 바꿔요`); if (i) i.focus(); return; }
+      if (n === from) { toast(`이미 ${n}장이에요`); return; }
+      if (APP && !cur) { toast(`네이버에 ${hm(s)} 판매 칸이 없어요 — [새로고침] 뒤 다시`); return; }
+      if (capBusy) { toast("자동 수량조절이 네이버를 쓰는 중이에요 — 잠시 뒤 다시"); return; }
+      sheet.busy = true; sheet.n = n; capBusy = true; renderSheet();
+      let r;
+      try { r = APP ? await window.desk.naver.setCap({ day, product: cur.product, time: hm(s), n }).catch((e) => ({ ok: false, why: String(e) })) : { ok: true, from, to: n }; }
+      finally { capBusy = false; }
+      const was = r && r.from != null ? r.from : from;
+      capNote({ t: `${day === TODAY ? "" : day.slice(5) + " "}${hm(s)} (데스크)`, from: was, to: n, ok: !!(r && r.ok), why: r && !r.ok ? r.why : "" });
+      if (!(r && r.ok)) { if (sheet.mode === "capedit") { sheet.busy = false; renderSheet(); } toast(`네이버 수량을 못 바꿨어요: ${(r && r.why) || "응답 없음"}`, 8000); return; }
+      // 화면 숫자도 바로 (다음 불러오기 전까지)
+      if (cur) cur.cap = n; else if (day === TODAY) capDemo[s] = n;
+      const ns = (naverSlots[day] || {})[s]; if (ns) ns.cap += n - was;
+      if (day === TODAY) { // 오늘 자동 수량조절에서 이 시간은 뺌 (빌린 자리 · 줄인 수도 정리)
+        capState.manual = Object.assign({}, capState.manual, { [s]: n });
+        capState.loans = (capState.loans || []).filter((L) => L.a !== s && L.v !== s);
+        if (capState.trims) delete capState.trims[s];
+        saveCapState();
+      }
+      if (sheet.mode === "capedit") closeSheet();
+      renderAll();
+      toast(r.same ? `이미 ${n}장이에요` : `네이버 ${day === TODAY ? "" : day.slice(5) + " "}${hm(s)} 판매 수량 ${was} → ${n}장으로 바꿨어요`, 6000);
+    },
     soldList() { const back = sheet.mode === "rec" ? { day: sheet.listDay, key: sheet.listKey } : {}; openSheet({ mode: "sold", day: back.day || viewDay, key: back.key || "" }); },
     soldDay(btn) { sheet.day = shiftDay(sheet.day || viewDay, Number(btn.dataset.d)); renderSheet(); },
     soldOpen(el) { openSheet({ mode: "rec", day: el.dataset.day, k: el.dataset.k, id: el.dataset.id, listDay: sheet.day, listKey: sheet.key }); },
@@ -7034,7 +7174,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     staffDel(btn) {
       const s = MEMO.staff[Number(btn.dataset.i)];
       if (!s) return;
-      if (!confirm(`${s.name || "이 근무자"}를 지울까요? 출근시확인에서 그 이름이 빠져요 (읽은 기록은 남아요)`)) return;
+      if (!confirm(`${s.name || "이 근무자"}를 지울까요? 직원소통에서 그 이름이 빠져요 (읽은 기록은 남아요)`)) return;
       MEMO.staff = MEMO.staff.filter((x) => x !== s); memoSave(); renderSheet();
     },
     // 근무자 메뉴얼 (V2.0): 차례를 누르면 그 자리로
@@ -7087,6 +7227,25 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       memoSave(); renderAll(); renderSheet();
       toast(`${k}번 분실 등록 — ${rec.spare === "use" ? "예비키 사용" : "예비키 없음 · 열쇠판 X"}`, 4000);
     },
+    // 고객 카드 → 분실시 정보등록 (12/08)
+    lkRecKey(btn) { const k = Number(btn.dataset.k), cur = sheet.rlKeys || []; keepRlNote(); sheet.rlKeys = cur.includes(k) ? cur.filter((x) => x !== k) : cur.concat([k]); renderSheet(); },
+    lkRecSpare(btn) { keepRlNote(); sheet.rlSpare = btn.dataset.v === "use" ? "use" : "none"; renderSheet(); },
+    lkRec() {
+      if (sheet.mode !== "rec") return;
+      const r = entryRows(sheet.day).find((x) => x.k === sheet.k && x.id === sheet.id); if (!r) return;
+      const can = recLostKeys(r).filter((x) => x.ok).map((x) => x.k);
+      const ks = (sheet.rlKeys || (can.length === 1 ? can : [])).filter((k) => can.includes(k));
+      if (!ks.length) { toast("잃어버린 열쇠 번호를 골라 주세요"); return; }
+      const s = r.src, note = String(($("rl-note") && $("rl-note").value) || sheet.rlNote || "").replace(/\s+/g, " ").trim().slice(0, 100), spare = sheet.rlSpare || "none";
+      const phone = digits((s && (fullPhone(s) || s.phone)) || "").slice(0, 13);
+      for (const k of ks) {
+        MEMO.lost.push({ id: memoId(), key: k, day: r.day, time: s && s.slot != null ? hm(s.slot) : "", name: String(r.name || "").slice(0, 20), plan: note, talk: false, spare, phone, at: memoStamp(), back: "" });
+        if (r.day === TODAY && holderOf(k) === s) returnKeys(s, [k]); // 손님은 이미 나감 — 그 열쇠만 반납 처리
+      }
+      sheet.rlKeys = null; sheet.rlNote = "";
+      memoSave(); renderAll(); renderSheet();
+      toast(`${ks.join(", ")}번 분실 등록 — ${r.name} · ${spare === "use" ? "예비키 사용" : "예비키 없음 · 열쇠판 X"}`, 5000);
+    },
     lkBack() {
       const rec = lostOf(sheet.k);
       if (!rec || !confirm(`${rec.key}번 열쇠를 찾았나요?\n분실을 끝내고 열쇠판에 다시 써요 (기록은 지난 분실 기록에 남아요)`)) return;
@@ -7097,34 +7256,38 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (!rec || !confirm(`${rec.key}번 분실 기록을 지울까요? (잘못 등록했을 때만 — 찾았으면 [찾음 · 반납됨])`)) return;
       MEMO.lost = MEMO.lost.filter((x) => x !== rec); sheet.lf = lkPrefill(rec.key); memoSave(); renderAll(); renderSheet(); toast(`${rec.key}번 분실 기록을 지웠어요`);
     },
-    // ③ 출근시확인
-    ntOpen() { openSheet({ mode: "notice", past: false, nf: "" }); },
+    // ③ 직원소통 (12/08 — 예전 직원소통)
+    ntOpen() { openSheet({ mode: "notice", past: false, nf: "", nw: "", nwOpen: false }); },
+    ntWho() { sheet.nwOpen = !sheet.nwOpen; renderSheet(); },
+    ntWhoPick(btn) { sheet.nw = btn.dataset.who; sheet.nwOpen = false; renderSheet(); const t = $("nt-text"); if (t) t.focus(); },
     ntTab(btn) { sheet.past = btn.dataset.v === "1"; renderSheet(); },
     ntAdd() {
       const t = String(($("nt-text") && $("nt-text").value) || sheet.nf || "").replace(/\r/g, "").trim();
-      if (!t) { toast("공지를 써 주세요"); $("nt-text") && $("nt-text").focus(); return; }
-      MEMO.notices.push({ id: memoId(), text: t.slice(0, 500), at: memoStamp(), end: "" });
-      sheet.nf = ""; sheet.past = false; memoSave(); renderSheet(); toast("공지를 등록했어요 — 근무자가 읽고 이름을 눌러요");
+      const who = MEMO.staff.find((x) => x.id === sheet.nw);
+      if (MEMO.staff.length && !who) { sheet.nwOpen = true; renderSheet(); toast("글쓴이(내 이름)를 먼저 골라 주세요"); return; }
+      if (!t) { toast("전할 내용을 써 주세요"); $("nt-text") && $("nt-text").focus(); return; }
+      MEMO.notices.push(Object.assign({ id: memoId(), text: t.slice(0, 500), at: memoStamp(), end: "" }, who ? { by: who.id, bn: who.name || "" } : {}));
+      sheet.nf = ""; sheet.past = false; memoSave(); renderSheet(); toast("글을 올렸어요 — 직원들이 읽고 이름을 눌러요");
     },
     ntRead(btn) {
       const n = MEMO.notices.find((x) => x.id === btn.dataset.n), who = btn.dataset.who;
       if (!n || !MEMO.staff.some((s) => s.id === who)) return;
       const r = readOf(n.id, who);
       if (r) {
-        if (!confirm(`${staffName(who)} 읽음을 취소할까요?`)) return;
+        if (!confirm(`${staffName(who)} 확인을 취소할까요?`)) return;
         MEMO.reads = MEMO.reads.filter((x) => x !== r);
       } else MEMO.reads.push({ id: `${n.id}_${who}`, n: n.id, who, at: memoStamp() });
-      memoSave(); renderSheet(); if (!r) toast(`${staffName(who)} 읽음`);
+      memoSave(); renderSheet(); if (!r) toast(`${staffName(who)} 확인`);
     },
     ntEnd(btn) {
       const n = MEMO.notices.find((x) => x.id === btn.dataset.id); if (!n) return;
-      n.end = btn.dataset.v === "1" ? memoStamp() : ""; memoSave(); renderSheet(); toast(n.end ? "끝냈어요 — 지난 공지로" : "다시 걸었어요 — 지금 공지로");
+      n.end = btn.dataset.v === "1" ? memoStamp() : ""; memoSave(); renderSheet(); toast(n.end ? "끝냈어요 — 지난 글로" : "다시 걸었어요 — 지금 글로");
     },
     ntDel(btn) {
       const n = MEMO.notices.find((x) => x.id === btn.dataset.id);
-      if (!n || !confirm(`이 공지를 지울까요?\n"${n.text.slice(0, 40)}"\n(지난 기록으로 남기려면 [끝내기])`)) return;
+      if (!n || !confirm(`이 글을 지울까요?\n"${n.text.slice(0, 40)}"\n(지난 기록으로 남기려면 [끝내기])`)) return;
       MEMO.notices = MEMO.notices.filter((x) => x !== n); MEMO.reads = MEMO.reads.filter((r) => r.n !== n.id);
-      memoSave(); renderSheet(); toast("공지를 지웠어요");
+      memoSave(); renderSheet(); toast("글을 지웠어요");
     },
     // 시계를 1.5초 안에 두 번 누르면 운영 설정 (사장님 10/21 — 근무자는 몰라도 됨)
     clock() { const t = Date.now(); if (clockTapAt && t - clockTapAt <= 1500) { clockTapAt = 0; acts.settings(); } else clockTapAt = t; },
@@ -7567,7 +7730,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   });
 
   // ── 두 PC 연결 (사장님 11/06): 현장 POS ↔ 사무실 PC · 같은 버전끼리 (앱 본체 desk-sync.js · docs/SYNC.md) ──
-  //   우편함으로 주고받는 것 (사장님 11/06 다시): 운영 설정 일체 · 연락처 · 분실키 · 출근시확인(12/04 — 예전 관리자 메시지 · 메모장) · 자동 수량조절 켜고 끄기(설정) · 키 현황
+  //   우편함으로 주고받는 것 (사장님 11/06 다시): 운영 설정 일체 · 연락처 · 분실키 · 직원소통(12/04 — 예전 관리자 메시지 · 메모장) · 자동 수량조절 켜고 끄기(설정) · 키 현황
   //   네이버 예약 · 고객 카드는 우편함으로 안 보냄 → 사무실 PC 가 네이버에서 직접 읽기만 (이용완료 · 수량 · 취소 · 재고는 현장 POS 만) · 주차는 사무실에 없음
   //   키 현황 = 입장한 예약의 열쇠 · 입장 · 반납 시각 (예약번호로 사무실 네이버 카드에 붙임) · 현장 · 서비스 키 — 이름 · 전화번호도 (사장님 11/27 — 열쇠 반납이 늦거나 고객 불만 때 사무실에서도 손님에게 연락 · 가운데 4자리를 받은 전체 번호 · 우편함은 연결 코드로 잠김) · 손님 메모는 안 보냄
   /* 현장 POS 화면 (사무실로 보낼 것 · 오늘만) — 사장님 11/27: "모든 정보를 키즈POS 내용을 복사해오듯 … 사무실 PC 에서 네이버를 확인하고 외부 데이터를 확인하는 행위는 없애자"
@@ -7646,7 +7809,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /** 사무실 PC 에서 누른 버튼: 되는 것만 (네이버는 읽기만 · 근무자 일 · 네이버에 넣는 일 · 출력 · 주차는 현장 POS) — 지난 예약 이용완료 처리는 현장 POS 에 시킴 (12/05) */
   const OFFICE_OK = new Set(["doneOnly", // 지난 예약 이용완료 처리 → 현장 POS 에 시킴 (12/05)
     "maskOpen", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
-    "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04) — 분실키는 보기만
+    "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntWho", "ntWhoPick", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04 · 직원소통 12/08) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
     "staffAdd", "staffDel", "liveToggle", "svKeySave", "svKeyDel", "stToggle", "printMode", "drawerPin", "findPorts", "pickPort", "findPrinters", "pickPrinter", "bcFilter",
     "annTest", "annStop", "syncRole", "syncCodeNew", "syncCodeSave", "syncRelaunch", "syncOpen", "syncDemo", "rentOpen"]);
@@ -7699,7 +7862,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function officeGate(btn) {
     const a = btn.dataset.act;
     if (OFFICE_OK.has(a)) return true;
-    toast(/^(capNow|capTry|stNow|stDry)$/.test(a) ? "네이버 수량 · 재고는 현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 지난 예약 이용완료 처리 · 운영 설정 · 연락처 · 출근시확인)", 4000);
+    toast(/^(capNow|capTry|capSet|capEdit|stNow|stDry)$/.test(a) ? "네이버 수량 · 재고는 현장 POS 가 넣어요 — 사무실은 자동 수량조절 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 지난 예약 이용완료 처리 · 운영 설정 · 연락처 · 직원소통)", 4000);
     return false;
   }
   /** 맨 위 작은 표시 */
@@ -7768,7 +7931,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         : "";
     const html = `
       <div class="setcard plain stack"><b>두 PC 연결 <span class="help">현장 POS ↔ 사무실 PC · 같은 버전끼리</span></b>
-        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 출근시확인 공지</b>가 현장 POS 에 바로 적용돼요. 이용 시간이 끝났는데 미입장인 예약은 사무실 카드의 <b>[이용완료 처리]</b>로 현장 POS 가 열쇠 없이 이용완료해요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
+        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 직원소통 공지</b>가 현장 POS 에 바로 적용돼요. 이용 시간이 끝났는데 미입장인 예약은 사무실 카드의 <b>[이용완료 처리]</b>로 현장 POS 가 열쇠 없이 이용완료해요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
         <div class="field"><span class="label">이 PC 역할 <span class="help">바꾸면 프로그램을 다시 켜야 해요</span></span><div class="seg2 seg3">${seg}</div></div>
         ${codeHtml}
         <div class="field"><span class="label">상태</span><span id="sync-status" class="syncst">${syncStatusHtml()}</span></div>
@@ -7776,9 +7939,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         ${SYNC ? "" : `<div class="btns"><button class="btn" data-act="syncDemo">${SYNCV.demo ? "미리 보기 끝" : "사무실 PC 화면 미리 보기 (체험)"}</button></div>`}
       </div>
       <div class="setcard plain stack"><b>우편함으로 오가는 것 · 안 오가는 것</b>
-        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 연락처 · 분실키 · 출근시확인(근무자 · 공지 · 읽음) · 이용완료 처리 명령(사무실 → 현장 · 한 번만 · 결과가 사무실로) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
+        <span class="help"><b>오감</b>: 운영 설정(성수기 기간 · 판매 수량 자동조절 켜고 끄기 · 입금대기 자동 취소 · 재고 자동 오픈 · 수량 관찰 기록 · 입장권 양식 · 프린트물 설정 · BC 양식 · 재방문 이벤트 · 톡톡 자동 보내기 · 현장 이벤트 · 폰 실시간 현황 · 안내 방송 — 두 PC 중 늦게 바꾼 쪽, 몇 초 안에) · 연락처 · 분실키 · 직원소통(근무자 · 공지 · 읽음) · 이용완료 처리 명령(사무실 → 현장 · 한 번만 · 결과가 사무실로) · 현장 POS 화면(현장 → 사무실: 오늘 예약 · 이름 · 전화번호 · 시간 칸 숫자 · 개인정보 · 열쇠 · 재방문 장부 · 고객 데이터베이스)</span>
         <span class="help"><b>안 오감</b>: 주차 · 프린터 · API(아마노 · 네이버 · 톡톡 — 현장 POS 에서만) · 보고 열쇠 · 고객 세부 관리(손님 메모 · BC · 마일리지 SKIP — 현장 POS 에만)</span>
-        <span class="help"><b>사무실 PC 에서</b>: 현장 POS 화면 보기(오늘 · 예약 카드 · 열쇠 창 전화번호) · 운영 설정 · 연락처 · 출근시확인 · 분실키 보기 · 맨 위 [오늘 수량조절] · <b>지난 예약 [이용완료 처리]</b>(이용 시간이 끝난 미입장 예약 — 현장 POS 에 시켜서 열쇠 없이 네이버 이용완료 · 보통 5~10초 · 2분 안에 안 닿으면 안 함). 네이버 일(불러오기 · 판매 수량 · 취소 · 재고 열기 · 개인정보 인증) · 입장 · 반납 · 결제 · 초과요금 · 출력 · 주차는 현장 POS 에서만.</span>
+        <span class="help"><b>사무실 PC 에서</b>: 현장 POS 화면 보기(오늘 · 예약 카드 · 열쇠 창 전화번호) · 운영 설정 · 연락처 · 직원소통 · 분실키 보기 · 맨 위 [오늘 수량조절] · <b>지난 예약 [이용완료 처리]</b>(이용 시간이 끝난 미입장 예약 — 현장 POS 에 시켜서 열쇠 없이 네이버 이용완료 · 보통 5~10초 · 2분 안에 안 닿으면 안 함). 네이버 일(불러오기 · 판매 수량 · 취소 · 재고 열기 · 개인정보 인증) · 입장 · 반납 · 결제 · 초과요금 · 출력 · 주차는 현장 POS 에서만.</span>
       </div>`;
     return { html, after: syncInfo };
   }
@@ -7946,7 +8109,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   });
   document.addEventListener("keydown", (e) => {
     // 연락처: Enter = 추가 · 저장 (한글 조합 중 Enter 는 빼고)
-    if (e.key === "Enter" && e.target && e.target.id === "ep-q") { e.preventDefault(); acts.epFind(); return; } // 연속이용 손님 주차 검색 (11/30)
+    if (e.key === "Enter" && e.target && e.target.id === "ep-q") { e.preventDefault(); acts.epFind(); return; }
+    if (e.key === "Enter" && e.target && e.target.id === "cap-new") { e.preventDefault(); acts.capSet(); return; } // 판매 수량 (12/08) // 연속이용 손님 주차 검색 (11/30)
     if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && sheet.mode === "contacts" && /^ct-/.test((e.target || {}).id || "")) { e.preventDefault(); acts.ctSave(); return; } // 연락처: Enter = 추가 · 저장 (12/04)
     if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229 && sheet.mode === "rent" && (e.target.id === "rent-name" || e.target.id === "rent-paid")) { e.preventDefault(); rentSave(); return; }
     if (e.key !== "Escape" || !$("pos").hidden) return;
@@ -7960,6 +8124,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (sheet.mode === "lostkeys" && /^lk-(day|time|name|plan|talk)$/.test(t.id || "")) (sheet.lf || (sheet.lf = {}))[t.id] = t.type === "checkbox" ? t.checked : t.value;
     if (sheet.mode === "lostkeys" && (t.id === "lk-plan2" || t.id === "lk-talk2")) { const r = lostOf(sheet.k); if (r) { if (t.id === "lk-plan2") r.plan = t.value.replace(/\s+/g, " ").trim().slice(0, 100); else r.talk = t.checked; memoSaveSoon(); } }
     if (sheet.mode === "notice" && t.id === "nt-text") sheet.nf = t.value;
+    if (sheet.mode === "rec" && t.id === "rl-note") sheet.rlNote = t.value; // 분실시 정보등록 조치사항 (12/08)
+    if (sheet.mode === "capedit" && t.id === "cap-new") sheet.n = t.value === "" ? null : Number(t.value); // 판매 수량 (12/08) — 다시 그려도 그대로
     if (t.id === "rent-name") sheet.rn = t.value; // 대관: 쓰던 글은 다시 그려도 남게
     if (t.id === "rent-paid") sheet.rp = t.value;
     if (t.id === "wev-name") { WEV.name = t.value.trim().slice(0, 10); wevSave(); $("wev-preview").textContent = `[${wevLabel()}]`;  }

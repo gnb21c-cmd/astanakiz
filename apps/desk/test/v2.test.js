@@ -574,7 +574,7 @@ test("근무자 메뉴얼: 맨 위 버튼 → 차례 8개 · 그림이 뜸 · �
     await page.goto(DESK);
     await page.click("[data-act=manual]");
     assert.match(await page.textContent("#sheet-title"), /근무자 메뉴얼/);
-    assert.deepStrictEqual(await page.$$eval(".mannav button", (e) => e.map((x) => x.textContent)), ["① 화면 한눈에", "② 예약 손님 입장", "③ 현장 손님 입장", "④ 퇴장 · 열쇠 반납", "⑤ 마감 · 일괄 반납", "⑥ 주차등록", "⑦ 연락처 · 분실키 · 출근시확인", "⑧ 이럴 땐"]);
+    assert.deepStrictEqual(await page.$$eval(".mannav button", (e) => e.map((x) => x.textContent)), ["① 화면 한눈에", "② 예약 손님 입장", "③ 현장 손님 입장", "④ 퇴장 · 열쇠 반납", "⑤ 마감 · 일괄 반납", "⑥ 주차등록", "⑦ 연락처 · 분실키 · 직원소통", "⑧ 이럴 땐"]);
     await page.waitForFunction(() => [...document.querySelectorAll("#manual-body img")].every((i) => i.complete));
     const imgs = await page.$$eval("#manual-body img", (e) => e.map((i) => i.naturalWidth));
     assert.strictEqual(imgs.length, 7);
@@ -607,7 +607,7 @@ test("왼쪽 위 버튼 셋 칸 (사장님 10/28 · 12/04): 글자 · 테두리 
       const gray = getComputedStyle(free).color;
       return { gray, boxes: [...document.querySelectorAll("#memo-boxes .mbox")].map((b) => ({ t: b.textContent, c: getComputedStyle(b).color, bd: getComputedStyle(b).borderTopColor })) };
     });
-    assert.deepStrictEqual(r.boxes.map((b) => b.t), ["연락처", "분실키", "출근시확인"]);
+    assert.deepStrictEqual(r.boxes.map((b) => b.t), ["연락처", "분실키", "직원소통"]);
     for (const b of r.boxes) assert.deepStrictEqual([b.c, b.bd], [r.gray, r.gray], `${b.t} 칸 색`);
   } finally {
     await browser.close();
@@ -637,7 +637,7 @@ test("19:30 뒤 네이버 예약 (사장님 10/29 — 이벤트 때 늦게 온 �
     await page.waitForFunction(() => /불러옴/.test(document.getElementById("refresh-at").textContent), null, { timeout: 15000 });
     const times = await page.$$eval("#slots .slot .t", (e) => e.map((x) => x.textContent.trim()));
     assert.deepStrictEqual(times.slice(-3), ["19:00", "19:30", "20:00"], "19:30 다음에 20:00 칸");
-    assert.deepStrictEqual(await page.$$eval('.slot[data-s="1200"] .c', (e) => e.map((x) => x.textContent.trim())), ["0", "1", "0"], "20:00 완료 0 · 확정 1 · 잔여 0");
+    assert.deepStrictEqual(await page.$$eval('.slot[data-s="1200"] .c', (e) => e.map((x) => x.textContent.trim())), ["0", "1", "0/1"], "20:00 완료 0 · 확정 1 · 잔여 0/1 (잔여/설정 · 12/08)");
     assert.deepStrictEqual(await page.$$eval("#slot-sum span", (e) => e.slice(1, 3).map((x) => x.textContent.trim())), ["2", "1"], "오늘 합(완료 · 확정)에도");
     await page.click('.slot[data-s="1200"]');
     assert.deepStrictEqual(await page.$$eval(".res .name", (e) => e.map((x) => x.textContent.replace(/첫 방문/, "").trim())), ["늦은손님"]);

@@ -10,7 +10,7 @@
    2.48 (사장님 12/04 — 직원 사이 전달은 카톡으로 · 메모 · 전달 화면은 없앰 · notes · msgs 는 파일에 그대로 둠): 메인 화면 왼쪽 위 버튼 셋
    - contacts: 연락처 { id, name, phone, note, at } — 비상시 서로 연락
    - lost: 분실키 { id, key(번호), day · time(가져간 손님 예약 날짜 · 시각), name, plan(반납 일정 · 통화한 내용), talk(톡톡 안내함), spare("use" 예비키 사용 | "none" 예비키 없음 → 키판 X), at(등록), back(찾음 · 반납된 때) }
-   - notices: 출근시확인 { id, text, at, end(끝낸 때 → 지난 공지) } · reads: 읽음 { id = 공지id_사람id, n(공지), who(근무자), at } — 두 PC 에서 따로 눌러도 안 지워지게 한 줄씩 */
+   - notices: 직원소통 (12/08 · 예전 출근시확인) { id, text, at, end(끝낸 때 → 지난 글), by(글쓴이 근무자 id) · bn(그때 이름) } · reads: 읽음 { id = 글id_사람id, n(글), who(근무자), at } — 두 PC 에서 따로 눌러도 안 지워지게 한 줄씩 */
 const fs = require("fs");
 const path = require("path");
 
@@ -99,7 +99,8 @@ function clean(d) {
     const key = Math.round(Number(x && x.key));
     if (!x || !idOk(x.id) || seenL.has(x.id) || !(key >= 1 && key <= KEY_MAX)) continue;
     seenL.add(x.id);
-    out.lost.push({ id: x.id, key, day: dayOk(x.day), time: hmOk(x.time), name: str(x.name, 20).replace(/\n/g, " "), plan: str(x.plan, 100).replace(/\n/g, " "), talk: !!x.talk, spare: x.spare === "use" ? "use" : "none", at: stamp(x.at), back: stamp(x.back) });
+    const phone = String(x.phone || "").replace(/\D/g, "").slice(0, 13); // 고객 카드에서 등록할 때만 (12/08)
+    out.lost.push(Object.assign({ id: x.id, key, day: dayOk(x.day), time: hmOk(x.time), name: str(x.name, 20).replace(/\n/g, " "), plan: str(x.plan, 100).replace(/\n/g, " "), talk: !!x.talk, spare: x.spare === "use" ? "use" : "none", at: stamp(x.at), back: stamp(x.back) }, phone ? { phone } : {}));
   }
   out.lost = trim(out.lost, LIMIT.lost, (x) => x.back);
   const seenN = new Set();
@@ -107,7 +108,8 @@ function clean(d) {
     const text = str(x && x.text, 500);
     if (!x || !idOk(x.id) || seenN.has(x.id) || !text) continue;
     seenN.add(x.id);
-    out.notices.push({ id: x.id, text, at: stamp(x.at), end: stamp(x.end) });
+    const by = idOk(x.by) || x.by === ADMIN ? x.by : ""; // 글쓴이 (직원소통 12/08 — 근무자 id · 이름은 쓴 때 그대로 bn)
+    out.notices.push(Object.assign({ id: x.id, text, at: stamp(x.at), end: stamp(x.end) }, by ? { by, bn: str(x.bn, NAME_MAX).replace(/\n/g, " ") } : {}));
   }
   out.notices = trim(out.notices, LIMIT.notices, (x) => x.end);
   const seenR = new Set();
