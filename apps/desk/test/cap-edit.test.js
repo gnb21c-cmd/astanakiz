@@ -80,8 +80,7 @@ test("잔여 = 잔여/설정 · 누르면 판매 수량 바꾸기 창 (체험판
     assert.strictEqual(await cell(page, 840), "6/9");
     assert.match(JSON.stringify(await page.evaluate(() => window.__deskTest.capLog.slice(0, 1))), /14:00 \(사무실 PC\).*"from":8,"to":9,"ok":true/, "기록에 사무실 PC");
     assert.strictEqual(await page.evaluate(() => window.__deskTest.sync.office()), true, "미리 보기 그대로");
-    assert.strictEqual(await page.evaluate(() => window.__deskTest.sync.gate("stNow")), false, "재고 열기는 현장 POS");
-    assert.match(await page.textContent("#toast"), /네이버 재고 열기는 현장 POS 가 해요/);
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.sync.gate("stNow")), true, "재고 열기도 사무실에서 → 현장 POS (12/09 · admin-mirror.test.js)");
     assert.deepStrictEqual(errs, []);
   } finally {
     await browser.close();

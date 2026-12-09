@@ -58,17 +58,20 @@ test("연결 코드: 16자리 · 헷갈리는 글자 없음 · 틀린 코드 · 
   assert.throws(() => S.unseal(k, bad.toString("base64"), "pos|2.20"), "고친 글");
 });
 
-test("설정: 처음 연결하면 사무실 PC 가 현장 설정을 받음 → 사무실에서 바꾸면 현장으로 → 현장에서 바꾸면 사무실로 · 각 PC 설정(프린터 포트)은 안 감", async () => {
+test("설정: 처음 연결하면 사무실 PC 가 현장 설정을 받음 → 사무실에서 바꾸면 현장으로 → 현장에서 바꾸면 사무실로 · 프린터 설정도 같이 (12/09) · 각 PC 설정(아마노 주소)은 안 감", async () => {
   // 사무실에서 바꿔도 현장에 바로 (사장님 11/27): 수량 관찰 기록 · 톡톡 자동 보내기 켜고 끄기도 함께 쓰는 설정
   assert.ok(["capWatch", "revTalkAuto"].every((k) => S.SHARED.includes(k)), "수량 관찰 기록 · 톡톡 자동 보내기");
   assert.ok(S.SHARED.includes("manualGuests"), "예약 없는 손님 등록 (2.43 — 사무실에서 등록해도 현장 POS 명단에)");
+  assert.ok(["printer", "printCut", "printFeed", "printMode", "comPort", "comBaud", "drawerPin"].every((k) => S.SHARED.includes(k)), "프린터 설정 (12/09 — 사무실에서 고치면 현장 POS 프린터에)");
+  assert.ok(!["amanoPwEnc", "amanoId", "amanoUrl", "sealKey", "surveyKeyEnc", "visitSalt", "syncCodeEnc"].some((k) => S.SHARED.includes(k)), "비밀값 · 아마노는 같이 쓰는 설정이 아님 (아마노 주소 · 아이디는 명령으로 현장 POS 가 저장)");
   const clock = mkClock(Date.UTC(2026, 10, 6, 1, 0, 0)), mb = mailbox();
-  const pos = pc("pos", mb, clock, { settings: { peaks: [{ from: "2026-12-20", to: "2027-02-28" }], capAuto: { on: true, target: 40 }, comPort: "COM3" }, meta: { peaks: 1, capAuto: 1 } });
+  const pos = pc("pos", mb, clock, { settings: { peaks: [{ from: "2026-12-20", to: "2027-02-28" }], capAuto: { on: true, target: 40 }, comPort: "COM3", amanoUrl: "http://amano.example/login" }, meta: { peaks: 1, capAuto: 1, comPort: 1 } });
   const off = pc("office", mb, clock, { settings: { capAuto: { on: false, target: 42 } } }); // 사무실 PC 를 처음 깔았을 때 (기본값 · 바꾼 때 0)
   await run(clock, [pos, off], 20);
   assert.deepStrictEqual(off.st.settings.peaks, pos.st.settings.peaks, "성수기 기간");
   assert.deepStrictEqual(off.st.settings.capAuto, { on: true, target: 40 }, "현장 수량 자동조절 설정");
-  assert.strictEqual(off.st.settings.comPort, undefined, "프린터 포트는 그 PC 것");
+  assert.strictEqual(off.st.settings.comPort, "COM3", "프린터 포트 = 현장 POS 것 (12/09 — 사무실에서 보고 고치면 현장 POS 프린터에)");
+  assert.strictEqual(off.st.settings.amanoUrl, undefined, "아마노 주소는 현장 POS 에만 (사무실은 현장 화면 거울로 보고 · 명령으로 고침)");
   // 사무실에서 수량 자동조절 목표를 바꿈 → 현장으로
   off.set({ capAuto: { on: true, target: 38 } });
   await run(clock, [pos, off], 20);

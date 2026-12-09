@@ -2621,6 +2621,53 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const capWalkSold = () => { if (capToday()) capWalkDue = true; };
   const capLog = (() => { try { return JSON.parse(localStorage.getItem("astanakiz-caplog-" + TODAY)) || []; } catch (e) { return []; } })();
   function capNote(x) { capLog.unshift(Object.assign({ at: hm(now) }, x)); capLog.length = Math.min(capLog.length, 60); try { localStorage.setItem("astanakiz-caplog-" + TODAY, JSON.stringify(capLog)); } catch (e) { /* 저장 못 해도 동작 */ } }
+  /** 현장 POS: 사무실에서 고친 API 연결 설정 — 아마노 주소 · 아이디 · POS 창 제목만 (비밀번호는 PC 밖으로 안 보냄 · 현장 POS 에서 · 12/09) */
+  async function cfgRun(a) {
+    if (!REAL) return { ok: false, why: "체험판에서는 저장되지 않아요 (설치한 앱에서)" };
+    const patch = {};
+    for (const [k, max] of [["amanoUrl", 300], ["amanoId", 60], ["posTitle", 80]]) if (typeof a[k] === "string") patch[k] = a[k].trim().slice(0, max);
+    if (!Object.keys(patch).length) return { ok: false, why: "바꿀 것이 없어요" };
+    const r = await window.desk.config.set(patch).catch((e) => ({ ok: false, why: String(e) }));
+    if (r && r.ok === false) return { ok: false, why: r.why || "저장 못 함" };
+    CFG = await window.desk.config.get().catch(() => CFG);
+    return { ok: true, msg: "아마노 주소 · 아이디 · POS 창 제목을 저장했어요" };
+  }
+  /** 현장 POS: 사무실 PC 의 재고 [확인만 해 보기] · [지금 한 번 열기] (12/09) — 시작만 알리고 진행 · 결과는 현장 화면(거울)으로 */
+  async function stockCmdRun(a) {
+    if (!ST_APP()) return { ok: false, why: "체험판: 설치한 앱에서 네이버 예약상품 재고를 열어요" };
+    if (ST.view && ST.view.job && ST.view.job.running) return { ok: false, why: "재고를 여는 중이에요 — 끝나면 다시" };
+    const v = await window.desk.stock.run(a.dry ? { dry: true } : {}).catch((e) => ({ ok: false, why: String(e) }));
+    if (!v || !v.ok) return { ok: false, why: (v && v.why) || "응답 없음" };
+    ST.view = v; stPollAt = Date.now(); stShow();
+    return { ok: true, msg: a.dry ? "재고 확인만 시작했어요 (1 ~ 2분 · 결과는 네이버 설정에)" : "재고 열기를 시작했어요 (몇 분 · 결과는 네이버 설정에)" };
+  }
+  /** 현장 POS: 사무실 PC 의 재방문 간격 [지난 방문 기록 읽기] · [멈춤] · [지금 보내기] (12/09) */
+  async function hvCmdRun(a) {
+    if (!HV_APP()) return { ok: false, why: "체험판: 설치한 앱에서 해요" };
+    if (a.op === "stop") { const r = await window.desk.history.stop().catch(() => null); if (r && r.ok) { HV.job = r.job; hvShow(); } return { ok: true, msg: "지난 방문 기록 읽기를 멈췄어요 — 읽던 날까지 남고 다시 누르면 이어서" }; }
+    if (a.op === "send") {
+      if (!svKey.has) return { ok: false, why: "현장 POS 에 보고 열쇠가 없어요" };
+      const r = await hvSend("manual");
+      return r && r.ok ? { ok: true, msg: "재방문 간격을 보고 앱으로 보냈어요" } : { ok: false, why: `재방문 간격을 못 보냈어요: ${(r && r.why) || "보내는 중이에요"}` };
+    }
+    if (a.op === "backfill") {
+      if (HV.job && HV.job.running) return { ok: false, why: "이미 읽는 중이에요" };
+      const to = shiftDay(TODAY, -1);
+      const r = await window.desk.history.backfill({ from: HV_PAST_FROM, to }).catch((e) => ({ ok: false, why: String(e) }));
+      if (!r || !r.ok) return { ok: false, why: `지난 방문 기록을 못 읽어요: ${(r && r.why) || "응답 없음"}` };
+      HV.job = r.job; HV.jobAuto = false; if (r.history) HV.hist = r.history; hvPollAt = Date.now(); hvShow();
+      return { ok: true, msg: r.job && r.job.running ? `지난 방문 기록을 읽어요 — ${hvMd(to)}부터 ${hvMd(HV_PAST_FROM)}까지 하루씩 (${r.job.total}일)` : "이미 다 읽었어요" };
+    }
+    return { ok: false, why: "이 버전은 그 명령을 받지 않아요" };
+  }
+  /** 현장 POS: 사무실 PC 의 이벤트 입장 수 [지금 보내기] (12/09) */
+  async function evsCmdRun() {
+    if (!EVS_APP()) return { ok: false, why: "체험판: 설치한 앱에서 보고 앱으로 보내요" };
+    if (!svKey.has) return { ok: false, why: "현장 POS 에 보고 열쇠가 없어요" };
+    await evsSend("manual");
+    const L = EVS.last;
+    return L && L.ok ? { ok: true, msg: `이벤트 입장 수를 보고 앱으로 보냈어요 (${L.count}명)` } : { ok: false, why: `이벤트 입장 수를 못 보냈어요: ${(L && L.why) || "보내는 중이에요"}` };
+  }
   /** 현장 POS: 한 칸 시험 (설정 → 네이버 설정) — 근무자 · 사무실 PC 명령이 같은 처리 → { ok, msg } · { ok: false, why } */
   async function capTryRun(a, who) {
     const day = String(a.day || ""), time = String(a.time || ""), n = Number(a.n);
@@ -3269,6 +3316,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <div class="field"><label class="chk"><input type="checkbox" id="unpaid-on" ${RULES.unpaidCancel.on ? "checked" : ""}> <b>입금대기 예약 자동 취소</b> <span class="help">네이버를 불러올 때마다 · 지금 ~ 2시간 안 타임에 결제 안 한 예약([이용완료] 없이 [예약취소]만)이 있으면 취소 · 결제한 예약은 안 누름</span></label>
             <div class="help">지금 대상: ${(() => { const d = unpaidDue(); return d.length ? d.map((b) => `${esc(b.name)} ${hm(b.slot)} ${b.qty}장`).join(", ") : "없음"; })()}</div>
             <div class="caplog">${unpaidLog.slice(0, 8).map((x) => `<div class="${x.ok ? "" : "bad"}"><span class="num">${esc(x.at)}</span> ${esc(x.name)} ${esc(x.time)} ${x.qty}장 ${x.ok ? "취소함" : `실패: ${esc(x.why || "")}`}</div>`).join("")}</div></div>`;
+  /** 사무실 PC 고객 세부 관리 안내 (12/09) */
+  const custOffHelp = () => (OFFICE ? `<span class="help">현장 POS 에 저장된 BC · SKIP 손님이에요 (두 PC 연결 · 연결 코드로 잠김) — 여기서 내리기 · 풀기 · SKIP 등록 · 지우기를 하면 현장 POS 가 저장해요 · BC 올리기는 고객 카드에서 (현장 POS)</span>` : "");
   /** 기타 아래 '정보' */
   const infoHtml = () => updRowHtml() + `<div class="field"><span class="label">정보</span><span class="help">${esc((document.querySelector(".top .tag") || {}).textContent || "체험판")} · 기록은 이 PC 앱 폴더 · 바탕화면 '아스타나키즈-진단'(화면 저장) · '아스타나키즈-이벤트'(이벤트 장부)</span></div>`;
   /** 근무자 등록 = 직원소통에서 글쓴이로 고르고 읽음을 누를 이름 (사장님 12/04 · 12/08) */
@@ -3502,7 +3551,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
                 <div id="rt-auto">${rtAutoRow()}</div></div>
               <div class="field"><span class="label">톡톡 자동알림 기록 <span class="help">날짜마다 대상 · 결과 — 이름 · 전화 뒷번호로 톡톡 대화창에서 직접 찾아 확인하거나 수동으로 보내세요</span></span>
                 <div class="rtlogs">${rtLogHtml()}</div></div>
-              <div class="field"><span class="label">손님 찾기 ${APP && window.desk.ledger && window.desk.ledger.open ? `<button class="btn btn-sm" data-act="evOpen">바탕화면 폴더</button>` : ""}</span>
+              <div class="field"><span class="label">손님 찾기 ${APP && !OFFICE && window.desk.ledger && window.desk.ledger.open ? `<button class="btn btn-sm" data-act="evOpen">바탕화면 폴더</button>` : ""}</span>
                 <span class="help">${L && L.count ? `기록 ${L.people.size}명 · 이용완료 ${L.count}건 · ` : ""}${APP ? "바탕화면 + 앱 폴더 두 곳에 저장" : "체험판: 이 브라우저에만 (앱은 바탕화면 + 앱 폴더)"}${evSaveErr ? ` <b class="evwarn">⚠ 저장 확인: ${esc(evSaveErr)}</b>` : ""}</span>
                 <input id="ev-q" class="cfg" placeholder="이름 또는 전화 뒷번호" value="${esc(EV.q)}" autocomplete="off" aria-label="손님 찾기 (이름 또는 전화 뒷번호)">
                 <div class="caplog evhits" id="ev-hits">${evFindHtml()}</div></div>
@@ -3536,7 +3585,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <div class="setcard plain stack"><b>마일리지 SKIP</b>
             <div class="help longhelp" data-q="마일리지 SKIP 이란">사은권(${esc(RULES.giftName)} · ${RULES.giftEvery}회마다)을 미리 드린 손님 — 등록한 <b>N번째 예약완료</b>에는 예약 카드 · 입장권에 사은권 안내를 띄우지 않아요 (카드에 'N번째 사은권 SKIP'). 손님은 전화번호로 찾아요 (이 PC 에만 · 이름 · 뒷 4자리만 목록에 보임).</div>
             <div class="btns" style="align-items:center"><input id="sk-name" class="cfg" placeholder="고객명" autocomplete="off" style="width:110px"><input id="sk-phone" class="cfg" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off" style="width:150px"><input id="sk-n" type="number" min="1" max="999" class="cfg" placeholder="N" style="width:76px"><span class="help">번째</span><button class="btn btn-sm btn-ink" data-act="skipAdd">등록</button></div>
-            <div class="bclist">${custList ? rows || `<span class="help">등록한 손님이 없어요</span>` : `<span class="help">읽는 중…</span>`}</div></div>` };
+            <div class="bclist">${custList ? rows || `<span class="help">등록한 손님이 없어요</span>` : `<span class="help">${OFFICE ? "현장 POS 에서 받는 중…" : "읽는 중…"}</span>`}</div>${custOffHelp()}</div>` };
         }
         const q = String(sheet.bcq || "").trim(), qd = digits(q);
         const hit = (x) => !q || (qd ? (qd.length >= 4 ? x.p4 === qd.slice(-4) : String(x.p4).includes(qd)) : String(x.nm || "").includes(q));
@@ -3552,9 +3601,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <div class="setcard plain stack"><div class="bcfind"><b>BC 손님</b><span class="dots" role="group" aria-label="아웃 단계로 거르기">${[1, 2, 3].map((k) => `<button type="button" class="bcdot ${bcf.includes(k) ? "on" : ""}" role="checkbox" aria-checked="${bcf.includes(k)}" data-act="bcFilter" data-n="${k}" aria-label="${OUTN[k]} 고객만">${k}</button>`).join("")}</span><b>아웃 고객 검색</b>
               <span class="help">${bcf.length ? `${bcf.map((k) => `${OUTN[k]} ${nOf(k)}명`).join(" · ")} · 모두 ${L.filter((x) => x.bc).length}명` : `동그라미를 누르면 그 단계만 · 모두 ${L.filter((x) => x.bc).length}명 · 쓰리아웃부터`}</span></div>
             <input id="bc-q" class="cfg" placeholder="${bcf.length ? `${fName} 고객 중에서 ` : ""}이름 · 전화번호(뒷 4자리)로 찾기" autocomplete="off" value="${esc(sheet.bcq || "")}">
-            <div class="bclist">${custList ? rows || `<span class="help">${q ? "찾는 손님이 없어요" : bcf.length ? `${fName} 고객이 없어요` : "BC 손님이 없어요"}</span>` : `<span class="help">읽는 중…</span>`}</div>
-            <span class="help">이름 · 전화 뒷 4자리는 BC · SKIP 손님만 이 PC 에 저장 (전체 번호 · 클라우드 없음)</span></div>
-          <div class="setcard plain stack"><b>쓰리아웃 자동 전액 취소 기록 <span class="help">오늘 · 이 PC</span></b>
+            <div class="bclist">${custList ? rows || `<span class="help">${q ? "찾는 손님이 없어요" : bcf.length ? `${fName} 고객이 없어요` : "BC 손님이 없어요"}</span>` : `<span class="help">${OFFICE ? "현장 POS 에서 받는 중…" : "읽는 중…"}</span>`}</div>
+            ${OFFICE ? custOffHelp() : `<span class="help">이름 · 전화 뒷 4자리는 BC · SKIP 손님만 이 PC 에 저장 (전체 번호 · 클라우드 없음 · 사무실 PC 에는 두 PC 연결로 · 연결 코드로 잠김)</span>`}</div>
+          <div class="setcard plain stack"><b>쓰리아웃 자동 전액 취소 기록 <span class="help">오늘 · ${OFFICE ? "현장 POS" : "이 PC"}</span></b>
             <div class="caplog">${bcLog.length ? bcLog.slice(0, 20).map((x) => `<div class="${x.ok ? "" : "bad"}"><span class="num">${esc(String(x.at).slice(11))}</span> ${esc(x.name)} ${x.day && x.day !== TODAY ? `${+x.day.slice(5, 7)}/${+x.day.slice(8)} ` : ""}${esc(x.time)} ${x.qty}장 ${x.ok ? `<b>전액 취소</b>${x.auto ? "" : " (다시 취소)"}` : `실패: ${esc(x.why || "")}`}</div>`).join("") : `<span class="help">없음</span>`}</div></div>` };
       }
       if (tab === "etc") {
@@ -3567,7 +3616,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <div class="field"><div class="btns" style="align-items:center"><label class="help" for="sv-key">보고 열쇠</label><input id="sv-key" class="cfg svkey" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="${svKey.has ? `저장됨 (끝 ••${esc(svKey.tail)}) — 바꾸려면 새로 넣기` : "보고 앱 주소 …/b/{열쇠}/ 의 열쇠 (16~64자)"}" aria-label="보고 열쇠"><button class="btn btn-sm" data-act="svKeySave">열쇠 저장</button>${svKey.has ? `<button class="btn btn-sm" data-act="svKeyDel">지우기</button>` : ""}</div>
             <span class="help">${svKey.has ? "보고 열쇠 있음 — 이 PC 에만 암호화해 저장 (화면에는 끝 4자리만)" : "보고 열쇠를 넣으면 폰 실시간 현황 · 재방문 간격 · 이벤트 입장 수를 보고 앱에 보내요"}</span></div>
           <div class="field"><div class="btns" style="align-items:center"><button type="button" class="svswitch ${LIVE.on ? "on" : ""}" role="switch" aria-checked="${LIVE.on}" data-act="liveToggle" title="같은 보고 열쇠로 1분마다 · 바뀌면 바로"><span class="knob"></span><b>폰 실시간 현황 ${LIVE.on ? "켜짐" : "꺼짐"}</b></button>
-            <span class="help">보고 앱 '입장권 판매' → 네이버 · 열쇠 · 입장료 (1분마다)</span> <span class="help ${LIVE.last && !LIVE.last.ok ? "evwarn" : ""}" id="live-last">${esc(liveText())}</span></div></div>
+            <span class="help">보고 앱 '입장권 판매' → 네이버 · 열쇠 · 입장료 (1분마다)</span> <span class="help ${admLive() && !admLive().ok ? "evwarn" : ""}" id="live-last">${esc(liveText())}</span></div></div>
           <div class="field" id="hv-row">${hvRow()}</div>
           <div class="field" id="evs-row">${evsRow()}</div>
           </div>`;
@@ -3628,30 +3677,30 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         return { html: naverBase() + html + `<div class="setcard plain">${unpaidHtml()}</div>` };
       }
       if (tab === "api") {
-        const c = CFG || {};
-        const dis = REAL ? "" : "disabled";
+        const c = (OFFICE ? ADM && ADM.api && CFG : CFG) || {};
+        const dis = REAL ? "" : "disabled", here = OFFICE ? "disabled" : dis; // here = 현장 POS 앞에서만 되는 것 (그 화면이 현장 POS 에 뜸 · 비밀번호는 PC 밖으로 안 보냄)
         const learned = (k) => (c.amanoSelectors && c.amanoSelectors[k] ? " ✓" : "");
         const html = `
           ${REAL ? "" : `<div class="banner warn">체험판에서는 저장되지 않아요. POS PC에 설치한 앱에서 설정합니다.</div>`}
-          ${OFFICE ? `<div class="banner warn">사무실 PC 는 아마노 · 네이버 · 톡톡을 열지 않아요 — 현장 POS 화면을 받아 보여 줘요. 이 화면은 현장 POS 에서 설정하세요.</div>` : ""}
+          ${OFFICE ? `<div class="banner">사무실 PC — 현장 POS 설정을 보여 줘요${ADM && ADM.api ? "" : " (받는 중)"}. <b>아마노 주소 · 아이디 · POS 창 제목</b>은 여기서 고쳐 [저장]하면 현장 POS 에 저장돼요. 비밀번호 · 화면 보기(로그인) · 칸 배우기 · 시작 화면 정하기는 그 화면이 현장 POS 에 떠서 <b>현장 POS 앞에서</b> 해요.</div>` : ""}
           <div class="field"><label for="cfg-url">아마노 로그인 주소 <span class="help">예: http://아마노주소/login · 로그인하면 할인등록 화면으로 자동 이동</span></label>
             <input id="cfg-url" class="cfg" value="${esc(c.amanoUrl || "")}" placeholder="http://.../login" ${dis}></div>
           <div class="field"><label for="cfg-id">아마노 아이디 · 비밀번호 <span class="help">이 PC에만 암호화해 저장 · 로그인이 풀리면 자동으로 다시 로그인</span></label>
             <div class="btns" style="flex-wrap:nowrap"><input id="cfg-id" class="cfg" value="${esc(c.amanoId || "")}" placeholder="아이디" autocomplete="off" ${dis}>
-            <input id="cfg-pw" class="cfg" type="password" placeholder="${c.hasAmanoPw ? "저장됨 (바꿀 때만 입력)" : "비밀번호"}" autocomplete="new-password" ${dis}></div></div>
+            <input id="cfg-pw" class="cfg" type="password" placeholder="${OFFICE ? (c.hasAmanoPw ? "저장됨 — 바꾸기는 현장 POS 에서" : "비밀번호는 현장 POS 에서") : c.hasAmanoPw ? "저장됨 (바꿀 때만 입력)" : "비밀번호"}" autocomplete="new-password" ${here}></div></div>
           <div class="field"><label for="cfg-pos">POS 프로그램 창 제목 <span class="help">"결제하기"를 누르면 이 창을 앞으로 띄움 (일부만 써도 됨)</span></label>
             <input id="cfg-pos" class="cfg" value="${esc(c.posTitle || "")}" placeholder="OKPOS Program" ${dis}></div>
-          <div class="btns"><button class="btn btn-ink" data-act="cfgSave" ${dis}>저장</button><button class="btn" data-act="amanoShow" ${dis}>아마노 화면 보기 (로그인)</button></div>
+          <div class="btns"><button class="btn btn-ink" data-act="cfgSave" ${dis}>${OFFICE ? "저장 (현장 POS 에)" : "저장"}</button><button class="btn" data-act="amanoShow" ${here}>아마노 화면 보기 (로그인)</button></div>
           <div class="field"><span class="label">아마노 칸 배우기 <span class="help">자동으로 못 찾을 때만 · 누르면 아마노 화면이 앞으로 나오고, 그 칸을 한 번 클릭하면 기억</span></span>
-            <div class="btns">${[["carNo", "차량번호 칸"], ["day", "입차일 칸"], ["searchBtn", "검색 버튼"]].map(([k, t]) => `<button class="btn btn-sm" data-act="learn" data-k="${k}" ${dis}>${t}${learned(k)}</button>`).join("")}</div></div>
+            <div class="btns">${[["carNo", "차량번호 칸"], ["day", "입차일 칸"], ["searchBtn", "검색 버튼"]].map(([k, t]) => `<button class="btn btn-sm" data-act="learn" data-k="${k}" ${here}>${t}${learned(k)}</button>`).join("")}</div></div>
           <div class="field"><span class="label">네이버 예약관리 <span class="help">처음 한 번: '네이버 화면 보기'로 로그인(<b>'로그인 상태 유지' 꼭 체크</b> — 안 하면 앱을 껐다 켤 때 풀림) → 예약현황 화면까지 들어간 뒤 '지금 화면을 시작 화면으로'</span></span>
-            <div class="btns"><button class="btn" data-act="naverShow" ${dis}>네이버 화면 보기 (로그인)</button><button class="btn" data-act="naverHome" ${dis}>지금 화면을 시작 화면으로</button><button class="btn" data-act="naverDump" ${dis}>네이버 화면 저장 (문제 확인용)</button></div>
+            <div class="btns"><button class="btn" data-act="naverShow" ${here}>네이버 화면 보기 (로그인)</button><button class="btn" data-act="naverHome" ${here}>지금 화면을 시작 화면으로</button><button class="btn" data-act="naverDump" ${here}>네이버 화면 저장 (문제 확인용)</button></div>
             ${c.naverUrl ? `<span class="help">시작 화면: ${esc(c.naverUrl)}</span>` : ""}</div>
           <div class="field"><span class="label">재방문 안내 톡톡 보내기 <span class="help">처음 한 번: '네이버 화면 보기' → 왼쪽 메뉴 <b>[고객]</b> → 위 '예약·주문'과 검색 칸이 보이는 화면에서 '지금 화면을 톡톡 보내기 시작 화면으로' (예약과 같은 로그인 · 새 창으로 열려도 됨)</span></span>
-            <div class="btns"><button class="btn" data-act="naverShow" ${dis}>네이버 화면 보기</button><button class="btn" data-act="spHome" ${dis}>지금 화면을 톡톡 보내기 시작 화면으로</button></div>
+            <div class="btns"><button class="btn" data-act="naverShow" ${here}>네이버 화면 보기</button><button class="btn" data-act="spHome" ${here}>지금 화면을 톡톡 보내기 시작 화면으로</button></div>
             <span class="help">${c.spUrl ? `시작 화면: ${esc(c.spUrl)}` : "아직 안 정함"}</span></div>
           <div class="field"><span class="label">네이버 톡톡 상담 (키즈상담 · 카페상담 버튼) <span class="help">예약과 같은 네이버 아이디 · 처음 한 번: '톡톡 화면 보기' → 그 계정(아스타나키즈 / 카페아스타나)의 <b>상담관리</b> 목록 화면까지 들어간 뒤 창을 닫고 '지금 화면을 …으로'</span></span>
-            ${Object.entries(TALK_NAME).map(([k, t]) => `<div class="btns"><b style="min-width:64px">${t}</b><button class="btn btn-sm" data-act="talkSetup" data-k="${k}" ${dis}>톡톡 화면 보기</button><button class="btn btn-sm" data-act="talkHome" data-k="${k}" ${dis}>지금 화면을 ${t}으로</button><button class="btn btn-sm" data-act="talkDump" data-k="${k}" ${dis}>화면 저장 (문제 확인용)</button></div>
+            ${Object.entries(TALK_NAME).map(([k, t]) => `<div class="btns"><b style="min-width:64px">${t}</b><button class="btn btn-sm" data-act="talkSetup" data-k="${k}" ${here}>톡톡 화면 보기</button><button class="btn btn-sm" data-act="talkHome" data-k="${k}" ${here}>지금 화면을 ${t}으로</button><button class="btn btn-sm" data-act="talkDump" data-k="${k}" ${here}>화면 저장 (문제 확인용)</button></div>
             <span class="help">${(c.talkUrls || {})[k] ? `${t} 화면: ${esc(c.talkUrls[k])}` : `${t}: 아직 안 정함`}</span>`).join("")}</div>
           <p class="help longhelp" data-q="창 겹침">창은 한 화면에 겹쳐 둡니다: 맨 뒤 아마노·네이버 → 가운데 POS → 맨 앞 입장 데스크. 아마노 창이 가려져 있어도 입력·클릭이 됩니다.</p>`;
         return { html };
@@ -3659,6 +3708,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (tab === "staff") return { html: staffHtml() };
       if (tab === "printer") {
         const html = `
+            ${OFFICE ? `<div class="banner">사무실 PC — <b>현장 POS 프린터</b> 설정이에요. 여기서 바꾸면 현장 POS 에 바로 적용 · [포트 찾기] · [프린터 찾기]는 현장 POS 에서 찾아 와요. 테스트 출력 · 현금통 열어 보기는 현장 POS 앞에서.</div>` : ""}
             <div class="field"><span class="label">연결 방식 <span class="help">80mm 감열지</span></span>
               <div class="seg2"><button class="${PRINT.mode === "com" ? "on" : ""}" data-act="printMode" data-m="com" aria-pressed="${PRINT.mode === "com"}">POS 프린터 (COM 포트)</button><button class="${PRINT.mode === "win" ? "on" : ""}" data-act="printMode" data-m="win" aria-pressed="${PRINT.mode === "win"}">Windows 프린터</button></div>
               ${PRINT.mode === "com" ? `
@@ -3782,14 +3832,47 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (c.printForm.ver !== ENTER_FORM_VER) Object.assign(PRINT.forms.enter, { text: ENTER_SPLIT.naver, walk: ENTER_SPLIT.walk });
       else if (typeof c.printForm.walk !== "string") { const sp = splitForm(PRINT.forms.enter.text); Object.assign(PRINT.forms.enter, { text: sp.naver, walk: sp.walk }); split = true; } // 2.10 까지 한 칸 양식 → 네이버 · 현장 둘로 (사장님이 고친 줄 그대로 · 10/28)
     }
-    if (c && c.printCut === false) PRINT.cut = false;
-    if (c && c.printFeed >= 1 && c.printFeed <= 8) PRINT.feed = Math.round(c.printFeed);
-    if (c && c.printMode) PRINT.mode = c.printMode;
-    if (c && c.comPort) PRINT.port = c.comPort;
-    if (c && c.comBaud) PRINT.baud = c.comBaud;
-    if (c && c.drawerPin) PRINT.drawerPin = c.drawerPin;
+    printCfgApply(c);
     if (split) savePrint(); // 프린터 설정을 다 읽은 뒤에 저장 (먼저 저장하면 COM 포트 등이 빈 값으로 덮임)
   }).catch(() => {});
+  /** 프린터 설정 (연결 방식 · 포트 · 속도 · 프린터 · 자르기 · 여백 · 현금통 단자) → PRINT — 켤 때 · 반대편 PC 에서 바꿨을 때 (12/09 두 PC 가 같이) */
+  function printCfgApply(c) {
+    if (!c) return;
+    if (c.printer !== undefined) PRINT.sel = c.printer || null;
+    if (c.printCut !== undefined) PRINT.cut = c.printCut !== false;
+    if (c.printFeed >= 1 && c.printFeed <= 8) PRINT.feed = Math.round(c.printFeed);
+    if (c.printMode === "com" || c.printMode === "win") PRINT.mode = c.printMode;
+    if (c.comPort !== undefined) PRINT.port = c.comPort || null;
+    if (c.comBaud) PRINT.baud = Number(c.comBaud) || PRINT.baud;
+    if (c.drawerPin) PRINT.drawerPin = c.drawerPin;
+  }
+  const PRINT_CFG_KEYS = ["printer", "printCut", "printFeed", "printMode", "comPort", "comBaud", "drawerPin"];
+  /** 프린터 · COM 포트 찾기 (현장 POS — 근무자 · 사무실 명령 같음 · 12/09) → { ok, msg } · { ok: false, why } — 고른 것이 없으면 짐작해 고르고 저장 (두 PC 가 같이) */
+  async function printFind(mode) {
+    if (mode === "win") {
+      if (APP && window.desk.print) {
+        const r = await window.desk.print.list();
+        if (!r || !r.ok) { PRINT.msg = `프린터 목록을 못 읽음: ${(r && r.why) || ""}`; return { ok: false, why: PRINT.msg }; }
+        PRINT.list = r.list;
+      }
+      PRINT.found = true;
+      if (!PRINT.sel || !PRINT.list.some((p) => p.name === PRINT.sel)) {
+        const guess = PRINT.list.find((p) => RECEIPT_RE.test(p.name) && !/pdf|xps|fax|onenote/i.test(p.name));
+        PRINT.sel = guess ? guess.name : null;
+      }
+      PRINT.msg = `프린터 ${PRINT.list.length}대 찾음${PRINT.sel ? ` · ${PRINT.sel} 고름` : " · 영수증 프린터를 직접 골라 주세요"}${APP ? "" : " (체험)"}`;
+      savePrint(); return { ok: true, msg: PRINT.msg };
+    }
+    if (APP && window.desk.print && window.desk.print.ports) {
+      const r = await window.desk.print.ports();
+      if (!r || !r.ok) { PRINT.msg = `포트를 못 읽음: ${(r && r.why) || ""}`; return { ok: false, why: PRINT.msg }; }
+      PRINT.ports = r.list;
+    } else PRINT.ports = [{ name: "USB Serial Port (COM3)", port: "COM3" }, { name: "통신 포트 (COM1)", port: "COM1" }];
+    PRINT.portsFound = true;
+    if (!PRINT.port && PRINT.ports.length) PRINT.port = (PRINT.ports.find((p) => /usb|serial|printer|prolific|ch34|cp210|ftdi/i.test(p.name)) || PRINT.ports[0]).port;
+    PRINT.msg = PRINT.ports.length ? `COM 포트 ${PRINT.ports.length}개 · OKPOS 프린터 설정과 같은 포트를 고르세요` : "COM 포트가 없어요 — 프린터 케이블 · 전원을 확인해 주세요";
+    savePrint(); return { ok: true, msg: PRINT.msg };
+  }
   // 성수기 기간: 설치한 앱은 이 PC 설정에, 체험판은 이 브라우저에 저장
   function savePeaks() {
     const v = RULES.peaks.map(({ from, to }) => ({ from, to }));
@@ -4614,6 +4697,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   /** 고객 세부 관리 목록 (BC · 마일리지 SKIP) 읽기 — 앱: 본체 customer-notes · 체험판: 이 브라우저 */
   function custLoad() {
+    if (OFFICE) { if (ADM && Array.isArray(ADM.cu)) custList = ADM.cu.slice(); return; } // 사무실 PC: 현장 POS 목록 (12/09 — 이 PC 메모 파일은 비어 있음)
     if (custLoading) return;
     // 쓰리아웃 → 투아웃 → 원아웃 → SKIP 만, 같은 단계는 이름 가나다 순 (이름 없는 손님은 맨 뒤 · 사장님 10/26)
     const order = (a, b) => b.bc - a.bc || !a.nm - !b.nm || String(a.nm).localeCompare(String(b.nm), "ko");
@@ -4628,8 +4712,55 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /** 목록에서 바꾸기 (BC 단계 · SKIP 지우기) — 앱은 해시 id 로 · 바꾼 뒤 손님 메모를 다시 물음 */
   async function custPatch(x, patch) {
     if (!NOTE_APP()) { const b = { phone: /^\d+$/.test(x.id) ? x.id : "", name: x.id.startsWith("이름:") ? x.id.slice(3) : x.nm }; noteChange(b, Object.assign({}, patch, patch.bc != null ? { bl: patch.bc > 0 } : {}), true); }
-    else { const r = await window.desk.notes.patch(Object.assign({ id: x.id }, patch)).catch((e) => ({ ok: false, why: String(e) })); if (!r || !r.ok) { toast(`저장 못 함: ${(r && r.why) || "응답 없음"}`); return; } NOTES.clear(); }
-    custList = null; custLoad(); renderAll(); renderSheet();
+    else { const r = await window.desk.notes.patch(Object.assign({ id: x.id }, patch)).catch((e) => ({ ok: false, why: String(e) })); if (!r || !r.ok) { toast(`저장 못 함: ${(r && r.why) || "응답 없음"}`); return false; } NOTES.clear(); }
+    custList = null; custLoad(); renderAll(); if (sheet.mode === "settings") renderSheet();
+    return true;
+  }
+  /** 현장 POS: 지금 BC · SKIP 목록 (없으면 읽고 기다림) */
+  async function custListNow() {
+    if (custList) return custList;
+    if (!NOTE_APP() || !window.desk.notes.list) { custLoad(); return custList || []; }
+    const r = await window.desk.notes.list().catch(() => null);
+    custList = r && r.ok && Array.isArray(r.list) ? r.list.slice().sort((a, b) => b.bc - a.bc || !a.nm - !b.nm || String(a.nm).localeCompare(String(b.nm), "ko")) : [];
+    return custList;
+  }
+  /** 현장 POS: 사무실 PC 가 시킨 고객 세부 관리 (12/09) — 목록과 같은 처리 · 올리기는 고객 카드에서만이라 내리기 · 풀기 · SKIP 만
+      a = { op: "bcDown", id } · { op: "skipDel", id, n } · { op: "skipAdd", name, phone, n } */
+  async function custRun(a) {
+    if (a.op === "skipAdd") return skipAddRun(String(a.name || "").trim().slice(0, 20), digits(a.phone || ""), Math.round(Number(a.n)));
+    const L = await custListNow(), x = L.find((y) => y.id === String(a.id || ""));
+    if (!x) return { ok: false, why: "그 손님을 현장 POS 목록에서 못 찾았어요 (그 사이 바뀌었을 수 있어요)" };
+    const who = x.nm || "손님";
+    if (a.op === "bcDown") {
+      if (!x.bc) return { ok: false, why: `${who}님은 BC 가 아니에요` };
+      const nv = x.bc - 1;
+      if (!(await custPatch(x, { bc: nv }))) return { ok: false, why: "현장 POS 에 저장 못 함" };
+      await custListNow();
+      return { ok: true, msg: nv ? `${who} BC ${OUTN[nv]} — ${bcWhat(nv)}` : `${who} BC 표시를 뺐어요` };
+    }
+    if (a.op === "skipDel") {
+      const n = Number(a.n);
+      if (!x.sk.includes(n)) return { ok: false, why: `${who} ${n}번째 SKIP 이 없어요` };
+      if (!(await custPatch(x, { sk: x.sk.filter((v) => v !== n) }))) return { ok: false, why: "현장 POS 에 저장 못 함" };
+      await custListNow();
+      return { ok: true, msg: `마일리지 SKIP 지움: ${who} ${n}번째` };
+    }
+    return { ok: false, why: "이 버전은 그 명령을 받지 않아요" };
+  }
+  /** 마일리지 SKIP 등록 (현장 POS — 근무자 · 사무실 명령 같음) → { ok, msg } · { ok: false, why } */
+  async function skipAddRun(name, ph, n) {
+    if (!name) return { ok: false, why: "고객명을 넣어 주세요" };
+    if (!/^01\d{8,9}$/.test(ph)) return { ok: false, why: "전화번호를 다 넣어 주세요 (예: 010-1234-5678)" };
+    if (!(n >= 1 && n <= 999)) return { ok: false, why: "몇 번째인지 숫자로 넣어 주세요" };
+    const b = { name, phone: ph };
+    if (NOTE_APP() && !NOTES.has(ph)) { const r = await window.desk.notes.get({ keys: [ph] }).catch(() => null); NOTES.set(ph, (r && r.ok && r.notes[ph]) || null); } // 있던 메모 · 표시는 그대로
+    const cur = skipOf(b);
+    if (cur.includes(n)) return { ok: false, why: `이미 등록됨: ${name} ${n}번째` };
+    noteChange(b, { sk: cur.concat([n]).sort((p2, q2) => p2 - q2), nm: (noteOf(b) || {}).nm || name, p4: ph.slice(-4) }, true);
+    renderRes();
+    await new Promise((r) => setTimeout(r, 300)); // 메모 파일에 쓰는 동안
+    custList = null; await custListNow();
+    return { ok: true, msg: `마일리지 SKIP 등록: ${name} ${n}번째 — 그때 사은권을 안 띄워요` };
   }
   /** 쓰던 메모를 바로 저장 (창을 닫거나 칸을 떠날 때) */
   function noteFlush() { for (const [k, t] of [...noteTimers]) { clearTimeout(t); noteSave(k); } }
@@ -5194,7 +5325,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     };
     window.desk.live.send({ json: JSON.stringify(snap), at: snap.at }).then(done, (e) => done({ ok: false, why: String(e) }));
   }
-  const liveText = () => (!svKey.has ? "보고 열쇠를 넣으면 보내요" : !LIVE.on ? "꺼짐" : !APP ? "체험판: 보내지 않아요 (설치한 앱에서 1분마다)" : LIVE.last ? `마지막: ${LIVE.last.at} ${LIVE.last.ok ? "보냄" : `실패 ${LIVE.last.why} — 30초 뒤 다시`}` : "곧 보내요");
+  const liveText = () => { const last = admLive(); return !svKey.has ? "보고 열쇠를 넣으면 보내요" : !LIVE.on ? "꺼짐" : !APP ? "체험판: 보내지 않아요 (설치한 앱에서 1분마다)" : last ? `${OFFICE ? "현장 POS " : ""}마지막: ${last.at} ${last.ok ? "보냄" : `실패 ${last.why} — 30초 뒤 다시`}` : OFFICE ? "현장 POS 가 1분마다 보내요" : "곧 보내요"; }; // 사무실 PC 는 현장 POS 상태 (12/09)
 
   // ── 이벤트 입장 수 → 보고 앱 (사장님 10/21) ─────────────────────
   /* 예전: 보고 자료가 POS 의 0원 이벤트 상품(예: '[평일] 한가위 무제한 쿠폰') 판매 수량으로 '이벤트 무료입장'을 셈
@@ -5235,7 +5366,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (sec % 10 === 0 && evsSig(evsPayload()) !== EVS.sig) evsSend("change");
   }
   function evsRow() {
-    const L = EVS.last, n = evTickets(TODAY);
+    const EVS = admEVS(), L = EVS.last, n = evTickets(TODAY); // 사무실 PC 는 현장 POS 상태 (12/09)
     const st = !EVS_APP() ? "체험판: 설치한 앱에서 매일 20:00 보고 앱으로 보내요" : !svKey.has ? "보고 열쇠를 넣으면 매일 20:00 보고 앱으로 보내요" : L ? `마지막 ${L.at.slice(0, 10) === TODAY ? "" : L.at.slice(5, 10) + " "}${L.at.slice(11)} ${L.auto ? "자동" : "직접"} ${L.ok ? `보냄 (${L.count}명)` : `실패: ${L.why}`}${EVS.retry && EVS.retry.day === TODAY ? ` — ${hm(EVS.retry.m)} 다시` : ""}` : "아직 안 보냄 — 20:00 에 보내요";
     return `<div class="btns" style="align-items:center"><span class="label">이벤트 입장 수</span><button class="btn btn-sm" data-act="evsSendNow" ${EVS_APP() && svKey.has ? "" : "disabled"}>지금 보내기</button>
       <span class="help num ${L && !L.ok ? "evwarn" : ""}">오늘 ${n}명 · 매일 20:00 · ${esc(st)}</span></div>`;
@@ -5719,8 +5850,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   const RT_ST = ["성공", "글만", "직접", "실패", "건너뜀", "안 보냄", "오늘 방문"];
   function rtLogHtml() {
-    if (OFFICE) return `<span class="help">톡톡 기록은 현장 POS 에만 있어요 (손님 이름이 들어 있어 사무실 PC 로 안 보냄)</span>`;
-    const L = rtLogGet(), days = Object.keys(L).filter(isDay).sort().reverse().slice(0, 30);
+    if (OFFICE && !ADM) return `<span class="help">현장 POS 에서 톡톡 기록을 받는 중이에요</span>`;
+    const L = OFFICE ? ADM.rl || {} : rtLogGet(), days = Object.keys(L).filter(isDay).sort().reverse().slice(0, 30);
     if (!days.length) return `<span class="help">아직 기록이 없어요 — 재방문 안내 대상이 있는 날부터 남아요</span>`;
     return days.map((d, i) => {
       const R = L[d], P = Object.values(R.p || {}).sort((a, b) => b.l - a.l || RT_ST.indexOf(a.s) - RT_ST.indexOf(b.s) || String(a.n).localeCompare(String(b.n), "ko"));
@@ -5826,7 +5957,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const stShort = (n) => String(n || "").replace(/\s*입장권$/, "").split(" / ")[0];
   const stMd = (d) => (d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : "");
   let stPollAt = 0, stPolling = false, stCfgTimer = 0;
-  function stLoad() { if (ST_APP()) window.desk.stock.job().then((v) => { if (v && v.ok) { ST.view = v; stShow(); } }, () => {}); }
+  function stLoad() { if (OFFICE) { ST.view = ADM ? ADM.st || null : null; if (sheet.mode === "settings") syncSheetSoon(); return; } if (ST_APP()) window.desk.stock.job().then((v) => { if (v && v.ok) { ST.view = v; stShow(); } }, () => {}); }
   if (ST_APP()) {
     stLoad();
     window.desk.stock.onDone((v) => {
@@ -6274,7 +6405,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   function hvText() {
     if (!HV_APP()) return "체험판: 설치한 앱에서 입장 처리 때마다 방문 기록을 모아 매일 20:00 보고 앱으로 보내요";
-    const j = HV.job, h = HV.hist;
+    const HV = admHV(), j = HV.job, h = HV.hist; // 사무실 PC 는 현장 POS 상태 (12/09)
     if (j && j.running) return `읽는 중 ${hvMd(j.day)} · ${j.done} / ${j.total}일 · 방문 ${j.visits}건 (${hvMd(j.to)} → ${hvMd(j.from)})`;
     const out = [];
     if (j && j.why) out.push(`지난 기록 ${j.why}`);
@@ -6287,14 +6418,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (svKey.has && V && !V.none) out.push(`방문 기록 ${V.at.slice(0, 10) === TODAY ? "" : hvMd(V.at.slice(0, 10)) + " "}${V.at.slice(11)} ${V.ok ? `보냄 (손님 ${V.people}명 · 방문 ${V.visits}번${V.dropped ? ` · 오래된 ${V.dropped}일 뺌` : ""})` : `실패 ${V.why}${HV.vRetry && HV.vRetry.day === TODAY ? ` — ${hm(HV.vRetry.m)} 다시` : ""}`}`);
     return out.join(" · ");
   }
-  const hvWarn = () => HV_APP() && ((HV.last && !HV.last.ok) || !!(HV.job && HV.job.why) || !!(HV.vLast && !HV.vLast.ok && !HV.vLast.none));
+  const hvWarn = () => { const HV = admHV(); return HV_APP() && ((HV.last && !HV.last.ok) || !!(HV.job && HV.job.why) || !!(HV.vLast && !HV.vLast.ok && !HV.vLast.none)); };
   const hvRow = () => `<div style="display:flex;align-items:center;gap:6px"><b style="flex:none" title="보고 앱 '네이버 판매 수' 맨 위 — 네이버 손님이 다시 오기까지 걸린 일수 (과거 ${hvMd(HV_PAST_FROM)} ~ ${hvMd(shiftDay(EV.from || HV_EVENT_FROM, -1))} · 이벤트 기간 · 지난 30일)">재방문 간격</b>
-      ${HV.job && HV.job.running ? `<button class="btn btn-sm" data-act="hvStop">멈춤</button>` : `<button class="btn btn-sm" data-act="hvBackfill" title="${hvMd(HV_PAST_FROM)} ~ 어제 네이버 예약현황에서 날마다 이용완료 손님을 읽어요 (매일 20:00 저절로 · 지금 바로 읽을 때 · 멈췄다 다시 누르면 이어서)">지난 방문 기록 읽기</button>`}<button class="btn btn-sm" data-act="hvSendNow">지금 보내기</button>
+      ${admHV().job && admHV().job.running ? `<button class="btn btn-sm" data-act="hvStop">멈춤</button>` : `<button class="btn btn-sm" data-act="hvBackfill" title="${hvMd(HV_PAST_FROM)} ~ 어제 네이버 예약현황에서 날마다 이용완료 손님을 읽어요 (매일 20:00 저절로 · 지금 바로 읽을 때 · 멈췄다 다시 누르면 이어서)">지난 방문 기록 읽기</button>`}<button class="btn btn-sm" data-act="hvSendNow">지금 보내기</button>
       <span class="help ${hvWarn() ? "evwarn" : ""}" id="hv-text" title="${esc(hvText())}">${esc(hvText())}</span></div>`;
   let hvRefreshAt = 0;
   /** 설정 탭을 열 때: 앱 본체에 방문 기록 · 읽기 진행을 다시 물음 (3초에 한 번까지) */
   function hvRefresh() {
-    if (!HV_APP() || hvPolling || Date.now() - hvRefreshAt < 3000) return;
+    if (OFFICE || !HV_APP() || hvPolling || Date.now() - hvRefreshAt < 3000) return;
     hvRefreshAt = Date.now();
     window.desk.history.job().then((r) => { if (r && r.ok && !hvPolling) { HV.job = r.job; if (r.history) HV.hist = r.history; hvShow(); } }, () => {});
   }
@@ -6800,7 +6931,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     },
     // [이벤트 입장] (사장님 10/21): 결제 없이 — 나머지는 [결제 완료 · 열쇠 등록]과 같음 (열쇠 · 입장권 · 인원) · 총 판매수에는 안 셈
     walkEvent() { if (!sheet.svc) walkReg(WEV.name); },
-    evsSendNow() { evsSend("manual"); },
+    evsSendNow() { if (OFFICE) { officeAdm("evs", "evs", {}, "현장 POS 가 보고 앱으로 보내요"); return; } evsSend("manual"); },
     // 재방문 안내 (사장님 11/15)
     revOpen() { openSheet({ mode: "rev" }); },
     // 안내 그림을 데스크에서 고르기 (사장님 11/16): 앱 = 윈도 파일 고르기 창 → 앱 폴더에 저장 · 체험판 = 브라우저 파일 고르기 (이 화면에만)
@@ -7013,18 +7144,20 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const first = ((ST.view && ST.view.times) || []).find((t) => toMin(t) > now); // 켜자마자 돌지 않음 — 오늘 남은 때부터
       toast(on ? `네이버 재고 자동 오픈을 켰어요 — 매일 10:30 (실패하면 12:00 · 16:00 · 20:20) 오늘 + ${c.ahead || 30}일을 열어요 · ${first ? `오늘은 ${first}에 처음` : "오늘은 때가 지나 내일 10:30부터"}` : "네이버 재고 자동 오픈을 껐어요", 8000);
     },
-    stDry() { if (!ST_APP()) { toast("체험판: 설치한 앱에서 네이버 예약상품 재고를 확인해요"); return; } window.desk.stock.run({ dry: true }).then((v) => { if (v && v.ok) { ST.view = v; stPollAt = Date.now(); stShow(); } else toast(`못 했어요: ${(v && v.why) || "응답 없음"}`); }); toast("네이버 예약상품에서 열 날을 확인해요 (바꾸지 않음 · 1 ~ 2분)"); },
+    stDry() { if (OFFICE) { officeAdm("stock", "stock", { dry: true }, "현장 POS 가 네이버에서 열 날을 확인해요 (바꾸지 않음 · 1 ~ 2분)"); return; } if (!ST_APP()) { toast("체험판: 설치한 앱에서 네이버 예약상품 재고를 확인해요"); return; } window.desk.stock.run({ dry: true }).then((v) => { if (v && v.ok) { ST.view = v; stPollAt = Date.now(); stShow(); } else toast(`못 했어요: ${(v && v.why) || "응답 없음"}`); }); toast("네이버 예약상품에서 열 날을 확인해요 (바꾸지 않음 · 1 ~ 2분)"); },
     stNow() {
       if (!ST_APP()) { toast("체험판: 설치한 앱에서 네이버 예약상품 재고를 열어요"); return; }
       if (!confirm(`네이버 예약상품에서 오늘 + ${((ST.view && ST.view.cfg) || {}).ahead || 30}일 날짜를 두 상품 모두 회차마다 재고 ${((ST.view && ST.view.cfg) || {}).qty || 10}개로 열어요.\n그동안(몇 분) 데스크의 네이버 불러오기 · 이용완료가 잠깐 늦어져요. 지금 할까요?`)) return;
+      if (OFFICE) { officeAdm("stock", "stock", { dry: false }, "현장 POS 가 네이버 재고를 열어요 (몇 분)"); return; } // 사무실 PC → 현장 POS (12/09)
       window.desk.stock.run({}).then((v) => { if (v && v.ok) { ST.view = v; stPollAt = Date.now(); stShow(); } else toast(`못 했어요: ${(v && v.why) || "응답 없음"}`); });
     },
     // 재방문 간격 (사장님 10/19) — 지난 방문 기록 읽기 (영업 중엔 한 번 더 눌러야) · 멈춤 · 지금 보내기
     hvBackfill() {
       if (!HV_APP()) { toast("체험판: 지난 방문 기록 읽기는 설치한 앱에서 네이버 예약현황을 하루씩 읽어요"); return; }
-      if (HV.job && HV.job.running) return;
+      if (admHV().job && admHV().job.running) return;
       if (now < 20 * 60 && Date.now() - hvAsk > 10000) { hvAsk = Date.now(); toast("영업 중에는 네이버 불러오기가 느려져요 — 20:00 에 저절로 읽어요 · 지금 읽으려면 한 번 더 누르세요"); return; }
       hvAsk = 0;
+      if (OFFICE) { officeAdm("hv", "hv", { op: "backfill" }, "현장 POS 가 네이버에서 지난 방문 기록을 읽어요"); return; } // 사무실 PC → 현장 POS (12/09)
       const to = shiftDay(TODAY, -1);
       window.desk.history.backfill({ from: HV_PAST_FROM, to }).then((r) => {
         if (!r || !r.ok) { toast(`지난 방문 기록을 못 읽어요: ${(r && r.why) || "응답 없음"}`); return; }
@@ -7032,8 +7165,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         toast(r.job && r.job.running ? `지난 방문 기록을 읽어요 — ${hvMd(to)}부터 ${hvMd(HV_PAST_FROM)}까지 하루씩 (${r.job.total}일 · 네이버로 읽은 날은 건너뜀)` : "이미 다 읽었어요");
       }, (e) => toast(`지난 방문 기록을 못 읽어요: ${e}`));
     },
-    hvStop() { if (HV_APP()) window.desk.history.stop().then((r) => { if (r && r.ok) { HV.job = r.job; hvShow(); } toast("지난 방문 기록 읽기를 멈춰요 — 읽던 날까지 남고 다시 누르면 이어서"); }, () => {}); },
-    hvSendNow() { if (!HV_APP()) toast("체험판: 재방문 간격은 설치한 앱에서 보고 앱으로 보내요"); else if (!svKey.has) toast("보고 열쇠를 먼저 넣어 주세요 (운영 설정 → 기타 → 보고 앱)"); else hvSend("manual"); },
+    hvStop() { if (OFFICE) { officeAdm("hv", "hvStop", { op: "stop" }); return; } if (HV_APP()) window.desk.history.stop().then((r) => { if (r && r.ok) { HV.job = r.job; hvShow(); } toast("지난 방문 기록 읽기를 멈춰요 — 읽던 날까지 남고 다시 누르면 이어서"); }, () => {}); },
+    hvSendNow() { if (!HV_APP()) toast("체험판: 재방문 간격은 설치한 앱에서 보고 앱으로 보내요"); else if (!svKey.has) toast("보고 열쇠를 먼저 넣어 주세요 (운영 설정 → 기타 → 보고 앱)"); else if (OFFICE) officeAdm("hv", "hvSend", { op: "send" }, "현장 POS 가 보고 앱으로 보내요"); else hvSend("manual"); },
     // 폰 실시간 현황 켜기 · 끄기 (사장님 10/16) — 켜면 바로 한 번 보냄
     liveToggle() {
       LIVE.on = !LIVE.on; liveSig = ""; liveSentAt = 0; liveWait = 0;
@@ -7212,7 +7345,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const x = (custList || []).find((y) => y.id === btn.dataset.id); if (!x || !x.bc) return;
       const nv = x.bc - 1, who = `${x.nm || "손님"}님`;
       if (!confirm(nv ? `${who}을 ${OUTN[x.bc]}에서 ${OUTN[nv]}으로 내릴까요?` : `${who} BC 표시를 뺄까요? (원아웃 대응이 없어져요)`)) return;
-      await custPatch(x, { bc: nv });
+      if (OFFICE) { officeCust({ op: "bcDown", id: x.id }); return; } // 사무실 PC → 현장 POS 가 저장 (12/09)
+      if (!(await custPatch(x, { bc: nv }))) return;
       toast(nv ? `${x.nm || "손님"} BC ${OUTN[nv]} — ${bcWhat(nv)}` : `${x.nm || "손님"} BC 표시를 뺐어요`);
     },
     /** 마일리지 SKIP 등록: 고객명 · 전화번호 · N번째 → 그 손님의 N번째 예약완료에 사은권을 안 띄움 */
@@ -7221,19 +7355,18 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (!name) { toast("고객명을 넣어 주세요"); return; }
       if (!/^01\d{8,9}$/.test(ph)) { toast("전화번호를 다 넣어 주세요 (예: 010-1234-5678)"); return; }
       if (!(n >= 1 && n <= 999)) { toast("몇 번째인지 숫자로 넣어 주세요"); return; }
-      const b = { name, phone: ph };
-      if (NOTE_APP() && !NOTES.has(ph)) { const r = await window.desk.notes.get({ keys: [ph] }).catch(() => null); NOTES.set(ph, (r && r.ok && r.notes[ph]) || null); } // 있던 메모 · 표시는 그대로
-      const cur = skipOf(b);
-      if (cur.includes(n)) { toast(`이미 등록됨: ${name} ${n}번째`); return; }
-      noteChange(b, { sk: cur.concat([n]).sort((p2, q2) => p2 - q2), nm: (noteOf(b) || {}).nm || name, p4: ph.slice(-4) }, true);
+      if (OFFICE) { if (officeCust({ op: "skipAdd", name, phone: ph, n })) { $("sk-name").value = ""; $("sk-phone").value = ""; $("sk-n").value = ""; } return; } // 사무실 PC → 현장 POS 가 저장 (12/09)
+      const r = await skipAddRun(name, ph, n);
+      if (!r.ok) { toast(r.why); return; }
       $("sk-name").value = ""; $("sk-phone").value = ""; $("sk-n").value = "";
-      toast(`마일리지 SKIP 등록: ${name} ${n}번째 — 그때 사은권을 안 띄워요`, 6000);
-      renderRes(); setTimeout(renderSheet, 300);
+      toast(r.msg, 6000);
+      renderSheet();
     },
     async skipDel(btn) {
       const x = (custList || []).find((y) => y.id === btn.dataset.id); if (!x) return;
       const n = Number(btn.dataset.n);
-      await custPatch(x, { sk: x.sk.filter((v) => v !== n) });
+      if (OFFICE) { officeCust({ op: "skipDel", id: x.id, n }); return; } // 사무실 PC → 현장 POS 가 저장 (12/09)
+      if (!(await custPatch(x, { sk: x.sk.filter((v) => v !== n) }))) return;
       toast(`마일리지 SKIP 지움: ${x.nm || "손님"} ${n}번째`);
     },
     // 근무자 등록 (메인 화면 상자 · 사장님 10/21)
@@ -7364,11 +7497,12 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     clock() { const t = Date.now(); if (clockTapAt && t - clockTapAt <= 1500) { clockTapAt = 0; acts.settings(); } else clockTapAt = t; },
     async setTab(btn) {
       sheet.tab = btn.dataset.t;
-      if (sheet.tab === "api" && REAL) CFG = await window.desk.config.get();
+      if (sheet.tab === "api" && REAL && !OFFICE) CFG = await window.desk.config.get(); // 사무실 PC 는 현장 POS 것 (거울)
       renderSheet();
     },
     async cfgSave() {
       const patch = { amanoUrl: $("cfg-url").value.trim(), posTitle: $("cfg-pos").value.trim(), amanoId: $("cfg-id").value.trim() };
+      if (OFFICE) { officeAdm("cfg", "cfg", patch, "현장 POS 에 저장하면 알려 드려요"); return; } // 사무실 PC → 현장 POS (12/09 · 비밀번호는 안 보냄)
       if ($("cfg-pw").value) patch.amanoPw = $("cfg-pw").value;
       const r = await window.desk.config.set(patch);
       if (r && r.ok === false) { toast(r.why); return; }
@@ -7381,18 +7515,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       toast(r && r.ok ? "기억했어요" : (r && r.why) || "기억하지 못했어요"); renderSheet();
     },
     async findPrinters() {
-      if (APP && window.desk.print) {
-        const r = await window.desk.print.list();
-        if (!r || !r.ok) { PRINT.msg = `프린터 목록을 못 읽음: ${(r && r.why) || ""}`; renderSheet(); return; }
-        PRINT.list = r.list;
-      }
-      PRINT.found = true;
-      if (!PRINT.sel || !PRINT.list.some((p) => p.name === PRINT.sel)) {
-        const guess = PRINT.list.find((p) => RECEIPT_RE.test(p.name) && !/pdf|xps|fax|onenote/i.test(p.name));
-        PRINT.sel = guess ? guess.name : null;
-      }
-      PRINT.msg = `프린터 ${PRINT.list.length}대 찾음${PRINT.sel ? ` · ${PRINT.sel} 고름` : " · 영수증 프린터를 직접 골라 주세요"}${APP ? "" : " (체험)"}`;
-      savePrint(); renderSheet();
+      if (OFFICE) { officeAdm("printList", "printList", { mode: "win" }, "현장 POS 의 Windows 프린터 목록을 읽어 와요"); return; } // 사무실 PC → 현장 POS 프린터 (12/09)
+      await printFind("win"); renderSheet();
     },
     capNow() {
       if (OFFICE) { // 사무실 PC → 현장 POS 가 네이버를 새로 읽고 조절 (12/08)
@@ -7426,16 +7550,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     printMode(btn) { PRINT.mode = btn.dataset.m; PRINT.msg = ""; savePrint(); renderSheet(); },
     drawerPin(btn) { PRINT.drawerPin = btn.dataset.v; savePrint(); renderSheet(); },
     async findPorts() {
-      if (APP && window.desk.print && window.desk.print.ports) {
-        PRINT.msg = "COM 포트 찾는 중…"; renderSheet();
-        const r = await window.desk.print.ports();
-        if (!r || !r.ok) { PRINT.msg = `포트를 못 읽음: ${(r && r.why) || ""}`; renderSheet(); return; }
-        PRINT.ports = r.list;
-      } else PRINT.ports = [{ name: "USB Serial Port (COM3)", port: "COM3" }, { name: "통신 포트 (COM1)", port: "COM1" }];
-      PRINT.portsFound = true;
-      if (!PRINT.port && PRINT.ports.length) PRINT.port = (PRINT.ports.find((p) => /usb|serial|printer|prolific|ch34|cp210|ftdi/i.test(p.name)) || PRINT.ports[0]).port;
-      PRINT.msg = PRINT.ports.length ? `COM 포트 ${PRINT.ports.length}개 · OKPOS 프린터 설정과 같은 포트를 고르세요` : "COM 포트가 없어요 — 프린터 케이블 · 전원을 확인해 주세요";
-      savePrint(); renderSheet();
+      if (OFFICE) { officeAdm("printList", "printList", { mode: "com" }, "현장 POS 의 COM 포트를 찾아 와요"); return; } // 사무실 PC → 현장 POS 프린터 (12/09)
+      PRINT.msg = "COM 포트 찾는 중…"; renderSheet();
+      await printFind("com"); renderSheet();
     },
     pickPort(btn) { PRINT.port = btn.dataset.p; PRINT.msg = ""; savePrint(); renderSheet(); },
     pickPrinter(btn) { PRINT.sel = btn.dataset.n; PRINT.msg = ""; savePrint(); renderSheet(); },
@@ -7826,8 +7943,49 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const b = (bookings[TODAY] || []).map((x) => Object.fromEntries(Object.entries(x).filter(([k, v]) => !SNAP_SKIP.has(k) && v !== undefined)));
     return { v: 3, day: TODAY, at: hm(now), b, w: walkins, s: svcKeys, x: [...testOut], ig: [...extIgnored], mv: [...moved], g: golden, r: rentals.map((r) => ({ id: r.id, name: r.name, paidOn: r.paidOn })),
       ns: naverSlots[TODAY] || null, nr: naverRaw[TODAY] || null, nm: naverMask, lr: lastRefresh, ne: naverErr || "", cl: capLastAt,
-      cs: capState, lg: capLog.slice(0, 20) }; // 수량 조절 상태 · 기록 (12/08 — 사무실 설정 표 · 기록이 현장 POS 와 같게)
+      cs: capState, lg: capLog.slice(0, 20), // 수량 조절 상태 · 기록 (12/08 — 사무실 설정 표 · 기록이 현장 POS 와 같게)
+      adm: admSnap() }; // 관리 페이지 거울 (12/09)
   }
+  /* 관리 페이지 거울 (사장님 12/09 — "사무실 PC 에서는 설정부분이 모두 동일하게 되어야 하는게 기본 · BC 정보도 모두 보여야 · 관리 · 수정 · 현장에 적용")
+     현장 POS 에만 있는 관리 정보를 현장 화면에 같이 실어 사무실 운영 설정이 현장과 같게 보임 (연결 코드로 잠긴 두 PC 연결로만 · 그 밖의 클라우드 없음)
+       cu = BC · 마일리지 SKIP 손님 목록 (이름 · 뒷 4자리 · 메모 · 사유 — 해시 id · 전체 번호 없음) · bl = 쓰리아웃 자동 전액 취소 기록 · ul = 입금대기 자동 취소 기록
+       rl = 톡톡 자동알림 기록 (최근 14일) · st = 재고 자동 오픈 상태 · lv · hv · ev = 폰 실시간 · 재방문 간격 · 이벤트 입장 수 보내기 상태
+       pr = 프린터 · COM 포트 목록 · api = 아마노 주소 · 아이디 · POS 창 제목 · 배운 칸 · 네이버 · 톡톡 시작 화면 (비밀번호 · 보고 열쇠 · 봉인 열쇠는 안 보냄)
+     고치기는 사무실 → 현장 POS 명령 (cust · cfg · stock · hv · evs · printList) → 현장 POS 가 저장 · 적용 → 바뀐 화면 · 프린터 설정은 두 PC 가 같이 쓰는 설정 */
+  var ADM = null; // 사무실 PC: 받은 거울 — var: 처음 그리기(이 줄 앞)에서 불러도 오류 없게
+  let admCu = null, admCfgAsk = false;
+  function admSnap() {
+    if (custList) admCu = custList; else if (!custLoading) custLoad();
+    if (!CFG && REAL && !admCfgAsk) { admCfgAsk = true; window.desk.config.get().then((c) => { if (!CFG) CFG = c; }, () => { admCfgAsk = false; }); }
+    const c = CFG || {}, rl = rtLogGet(), rd = Object.keys(rl).filter(isDay).sort().slice(-14), H = HV.hist;
+    return {
+      cu: admCu, bl: bcLog.slice(0, 20), ul: unpaidLog.slice(0, 8), rl: Object.fromEntries(rd.map((d) => [d, rl[d]])),
+      st: ST.view || null, lv: LIVE.last || null,
+      hv: { last: HV.last, retry: HV.retry, job: HV.job, vLast: HV.vLast, vRetry: HV.vRetry, hist: H ? { days: H.days, from: H.from, to: H.to } : null },
+      ev: { last: EVS.last, retry: EVS.retry },
+      pr: { ports: PRINT.ports, portsFound: PRINT.portsFound, list: PRINT.list, found: PRINT.found },
+      api: CFG ? { amanoUrl: c.amanoUrl || "", amanoId: c.amanoId || "", posTitle: c.posTitle || "", hasAmanoPw: !!c.hasAmanoPw, sel: Object.keys(c.amanoSelectors || {}), naverUrl: c.naverUrl || "", spUrl: c.spUrl || "", talkUrls: c.talkUrls || {} } : null,
+      es: evSaveErr || "",
+    };
+  }
+  /** 사무실 PC: 받은 거울을 화면 상태에 (보기만 · 이 PC 에 저장하지 않음) → 바뀌었나 */
+  function admApply(a) {
+    if (!a || typeof a !== "object") return false;
+    const was = JSON.stringify(ADM);
+    ADM = a;
+    if (Array.isArray(a.cu)) custList = a.cu.slice();
+    bcLog.splice(0, bcLog.length, ...(Array.isArray(a.bl) ? a.bl : []));
+    unpaidLog.splice(0, unpaidLog.length, ...(Array.isArray(a.ul) ? a.ul : []));
+    ST.view = a.st || null;
+    if (a.pr) Object.assign(PRINT, { ports: a.pr.ports || [], portsFound: !!a.pr.portsFound, list: a.pr.list || [], found: !!a.pr.found });
+    if (a.api) CFG = Object.assign({}, a.api, { amanoSelectors: Object.fromEntries((a.api.sel || []).map((k) => [k, true])) });
+    evSaveErr = a.es || "";
+    return JSON.stringify(a) !== was;
+  }
+  /** 사무실 PC 에서 보는 보내기 상태 — 현장 POS 것 (거울) · 현장 POS · 체험판은 이 PC 것 */
+  const admHV = () => (OFFICE && ADM && ADM.hv ? Object.assign({}, HV, ADM.hv) : HV);
+  const admEVS = () => (OFFICE && ADM && ADM.ev ? Object.assign({}, EVS, ADM.ev) : EVS);
+  const admLive = () => (OFFICE && ADM ? ADM.lv || null : LIVE.last);
   /** 사무실 PC: 현장 POS 화면을 그대로 (오늘 예약 · 시간 칸 · 개인정보 · 열쇠) — 사무실은 네이버를 읽지 않음 */
   function syncApply(s, at) {
     if (!s || s.v !== 3) return;
@@ -7849,7 +8007,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     lastRefresh = todayAt = s.lr == null ? null : s.lr; naverErr = s.ne || ""; capLastAt = s.cl == null ? null : s.cl;
     if (s.cs && typeof s.cs === "object") { for (const k of Object.keys(capState)) delete capState[k]; Object.assign(capState, J(s.cs)); } // 사무실은 저장하지 않음 (보기만)
     if (Array.isArray(s.lg)) capLog.splice(0, capLog.length, ...J(s.lg));
+    const admNew = admApply(J(s.adm)); // 관리 페이지 거울 (12/09)
     renderAll();
+    if (admNew && sheet.mode === "settings") syncSheetSoon(); // 사무실 운영 설정도 현장 것으로 (쓰는 중이면 미룸)
     if (sheet.mode && sheet.mode !== "settings" && !TB_MODES.includes(sheet.mode)) syncSheetSoon();
   }
   /** 글을 쓰는 중이면 그리기를 미룸 (사무실 · 현장 둘 다) */
@@ -7880,6 +8040,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (k === "stockAuto") stLoad();
       if (k === "printForm" && v && v.ver === ENTER_FORM_VER) { for (const f of ["text", "walk", "ev"]) if (typeof v[f] === "string") PRINT.forms.enter[f] = v[f]; if (typeof v.auto === "boolean") PRINT.forms.enter.auto = v.auto; }
       if (k === "printSet" && v) { Object.assign(PSET, { apply: "", bcOn: true, names: {}, frags: [] }); psetLoad(v); }
+      if (PRINT_CFG_KEYS.includes(k)) printCfgApply(c); // 프린터 설정 (12/09 — 사무실에서 바꾸면 현장 POS 프린터에)
       if (k === "bc2Forms" && v) bc2Load(v);
       if (k === "bc" && v) Object.assign(RULES.bc, v);
       if (k === "visitEvent" && v) evLoadCfg(v);
@@ -7897,6 +8058,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /** 사무실 PC 에서 누른 버튼: 되는 것만 (네이버는 읽기만 · 근무자 일 · 네이버에 넣는 일 · 출력 · 주차는 현장 POS) — 지난 예약 이용완료 처리는 현장 POS 에 시킴 (12/05) */
   const OFFICE_OK = new Set(["doneOnly", // 지난 예약 이용완료 처리 → 현장 POS 에 시킴 (12/05)
     "capEdit", "capProd", "capStep", "capSet", "capNow", "capTry", // 네이버 판매 수량 → 현장 POS 에 시킴 (12/08 — 수량 통제는 사무실에서도)
+    "bcToggle", "bcDown", "skipAdd", "skipDel", "cfgSave", "stDry", "stNow", "hvBackfill", "hvStop", "hvSendNow", "evsSendNow", // 관리 페이지 (12/09 — 사무실에서 고치면 현장 POS 가 저장 · 적용)
     "maskOpen", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
     "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntWho", "ntWhoPick", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04 · 직원소통 12/08) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
@@ -7951,7 +8113,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function officeGate(btn) {
     const a = btn.dataset.act;
     if (OFFICE_OK.has(a)) return true;
-    toast(/^(stNow|stDry)$/.test(a) ? "네이버 재고 열기는 현장 POS 가 해요 — 사무실은 재고 자동 오픈 켜고 끄기 · 설정만" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 지난 예약 이용완료 처리 · 네이버 판매 수량 · 운영 설정 · 연락처 · 직원소통)", 4000);
+    toast(/^(amanoShow|learn|naverShow|naverHome|naverDump|spHome|talkSetup|talkHome|talkDump)$/.test(a) ? "그 화면이 현장 POS 에 떠요 — 현장 POS 앞에서 해요" : a === "drawer" ? "현금통은 현장 POS 에서 열어요" : /print|Test|Sample/i.test(a) ? "출력은 현장 POS 에서 해요" : /^lk/.test(a) ? "분실키 등록 · 반납은 현장 POS 에서 해요 (사무실은 보기만)" : "사무실 PC — 이 일은 현장 POS 에서 해요 (사무실은 현장 POS 화면 보기 · 지난 예약 이용완료 처리 · 네이버 판매 수량 · 운영 설정 · 연락처 · 직원소통)", 4000);
     return false;
   }
   /** 맨 위 작은 표시 */
@@ -8020,7 +8182,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         : "";
     const html = `
       <div class="setcard plain stack"><b>두 PC 연결 <span class="help">현장 POS ↔ 사무실 PC · 같은 버전끼리</span></b>
-        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 직원소통 공지</b>가 현장 POS 에 바로 적용돼요. 이용 시간이 끝났는데 미입장인 예약은 사무실 카드의 <b>[이용완료 처리]</b>로 현장 POS 가 열쇠 없이 이용완료해요. <b>네이버 판매 수량</b>(잔여 칸 · [지금 한 번 조절] · [한 칸 시험])도 사무실에서 누르면 현장 POS 가 네이버에 넣어요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
+        <span class="help">사무실 PC 에 같은 버전을 설치해 이어 두면 — 사무실 PC 는 <b>현장 POS 화면을 그대로</b>(오늘 예약 · 시간 칸 숫자 · 개인정보 · 열쇠) 보여 주고, 사무실에서 바꾼 <b>운영 설정</b> · <b>연락처 · 직원소통 공지</b>가 현장 POS 에 바로 적용돼요. 이용 시간이 끝났는데 미입장인 예약은 사무실 카드의 <b>[이용완료 처리]</b>로 현장 POS 가 열쇠 없이 이용완료해요. <b>네이버 판매 수량</b>(잔여 칸 · [지금 한 번 조절] · [한 칸 시험])도 사무실에서 누르면 현장 POS 가 네이버에 넣어요. <b>운영 설정</b>은 현장 POS 것(BC · SKIP 손님 · 기록 · 재고 · 프린터 · 아마노)을 그대로 보여 주고, 고치면 현장 POS 가 저장 · 적용해요. 사무실 PC 는 네이버를 열지도 읽지도 않아요. 고정 IP 없이 보고 앱 '보고 열쇠' 클라우드를 우편함으로 쓰고, 내용은 연결 코드로 잠가요.</span>
         <div class="field"><span class="label">이 PC 역할 <span class="help">바꾸면 프로그램을 다시 켜야 해요</span></span><div class="seg2 seg3">${seg}</div></div>
         ${codeHtml}
         <div class="field"><span class="label">상태</span><span id="sync-status" class="syncst">${syncStatusHtml()}</span></div>
@@ -8099,6 +8261,17 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     OFFICE_WAIT.delete(a.id);
     w.cb({ ok: !!a.ok, msg: String(a.msg || "") });
   }
+  /** 사무실 PC: 관리 페이지 일을 현장 POS 에 (12/09) — 결과 알림 · 설정 화면 다시 · 보냈으면 true */
+  function officeAdm(act, key, args, what) {
+    if (officeWaiting(key)) { toast("보낸 일을 현장 POS 가 하는 중이에요 — 잠시만요"); return false; }
+    const sent = officeSend(act, key, Object.assign({ day: TODAY }, args), (r) => {
+      toast(r.ok ? `현장 POS 가 처리했어요 — ${r.msg}` : `현장 POS 에서 못 했어요 — ${r.msg}`, 8000);
+      renderAll(); if (sheet.mode === "settings") renderSheet();
+    });
+    if (sent) { toast(`현장 POS 로 보냈어요 — ${what || "처리하면 알려 드려요"}`, 5000); if (sheet.mode === "settings") renderSheet(); }
+    return sent;
+  }
+  const officeCust = (a) => officeAdm("cust", `u${a.op}${a.id || a.phone}${a.n || ""}`, a, "현장 POS 에 저장하면 알려 드려요");
   /* 이용 시간이 끝난 예약을 열쇠 없이 이용완료 (사장님 12/05 — "지난 시간 예약을 사무실 PC에서 사용완료 처리 할 수 있는 버튼을 사무실 PC에만")
      사무실 PC 예약 카드 결제상태 줄 오른쪽 [이용완료 처리] → 현장 POS 가 네이버 이용완료 · 판매수 · 재방문 장부 · 고객 기록 (입장한 것과 같게) · 열쇠 · 입장권 없음
      이용 시간(예약 시각 + 1시간 50분 · 숏타임은 그 시간)이 끝난 미입장 예약만 — 아직 올 수 있는 손님은 현장 POS 에서 열쇠를 줘야 하니 */
@@ -8128,6 +8301,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       return r.ok ? { ok: true, msg: r.msg } : r;
     });
     if (act === "capNow") return capNowRun();
+    // 관리 페이지 (12/09 — 사무실에서 고치면 현장에 적용): 고객 세부 관리 · API 연결(아마노) · 재고 · 재방문 간격 · 이벤트 입장 수 · 프린터 찾기
+    const adm = (p) => Promise.resolve(p).then((r) => { if (r && r.ok) toast(`사무실 PC 에서 · ${r.msg}`, 6000); renderAll(); if (sheet.mode === "settings") syncSheetSoon(); return r; });
+    if (act === "cust") return adm(custRun(a));
+    if (act === "cfg") return adm(cfgRun(a));
+    if (act === "stock") return adm(stockCmdRun(a));
+    if (act === "hv") return adm(hvCmdRun(a));
+    if (act === "evs") return adm(evsCmdRun());
+    if (act === "printList") return adm(printFind(a.mode === "win" ? "win" : "com"));
     if (act === "done") {
       const b = (bookings[TODAY] || []).find((x) => x.no && x.no === String(a.no || ""));
       if (!b) return { ok: false, why: "그 예약을 현장 POS 에서 못 찾았어요 (취소됐을 수 있어요)" };

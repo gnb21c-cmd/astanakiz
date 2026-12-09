@@ -1717,7 +1717,9 @@ ipcMain.on("sync:snap", (_e, snap) => { if (syncEngine && RUN_ROLE === "pos") sy
     (2.49 의 enter · ret = 사무실 입장 · 반납은 사장님 12/05 "바로 이용완료 처리 하면 되니까 · 열쇠 지급 · 종료 기능은 없어도 돼"로 뺌)
     cap = 판매 수량 바꾸기 (2분) · capNow = 지금 한 번 조절 · capTry = 한 칸 시험 (3분 — 하는 중인 조절을 기다렸다가 네이버를 새로 읽음)
       사장님 12/08 "수량 주요 통제 위치가 사무실 PC · 현장에서도 사무실에서도" — 네이버 창은 현장 POS 에만 → 사무실이 보내면 현장 POS 가 넣음 */
-const SYNC_CMDS = { done: 2 * 60 * 1000, cap: 2 * 60 * 1000, capNow: 3 * 60 * 1000, capTry: 3 * 60 * 1000 };
+const SYNC_CMDS = { done: 2 * 60 * 1000, cap: 2 * 60 * 1000, capNow: 3 * 60 * 1000, capTry: 3 * 60 * 1000,
+  // 관리 페이지 (사장님 12/09 — "사무실 PC 에서는 설정부분이 모두 동일하게 · 관리 · 수정 · 현장에 적용"): BC · SKIP · 아마노 주소 · 아이디 · POS 창 제목 · 프린터 찾기 (2분) · 재고 · 재방문 간격 · 이벤트 입장 수 (3분)
+  cust: 2 * 60 * 1000, cfg: 2 * 60 * 1000, printList: 2 * 60 * 1000, stock: 3 * 60 * 1000, hv: 3 * 60 * 1000, evs: 3 * 60 * 1000 };
 ipcMain.handle("sync:cmd", (_e, job) => {
   const act = String((job && job.act) || ""), args = job && job.args && typeof job.args === "object" ? job.args : {};
   if (!syncEngine || RUN_ROLE !== "office") return { ok: false, why: "사무실 PC 로 이어져 있을 때만 돼요" };
