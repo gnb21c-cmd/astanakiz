@@ -148,7 +148,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .top .synchip.warn { border-color: var(--amber); color: var(--amber); }
 .top .synchip.bad { border-color: var(--red); color: var(--red); }
 body.office .top .posgo, body.office .park, body.office .talk, body.office .bulkwarn, body.office #bulk-btn { display: none; } /* 사무실 PC: 주차 · 톡톡 · 일괄 반납 없음 */
-body.office #sheet .btn-ink:not([data-act^="sync"]):not([data-act^="ct"]):not([data-act^="nt"]):not([data-act^="tpl"]):not([data-act^="ev"]) { opacity: .45; }
+body.office #sheet .btn-ink.offno { opacity: .45; } /* 사무실 PC 에서 못 하는 단추만 흐리게 (12/09 — 예전엔 이름으로 골라 현장 POS 에 보내는 [확인] · [저장]까지 흐렸음) */
 .synccode { font-size: 20px; letter-spacing: 1px; padding: 4px 10px; border: 1.5px dashed var(--line); border-radius: 8px; user-select: all; }
 .seg3 button { min-width: 0; }
 .syncst b.on { color: var(--ok); } .syncst b.bad { color: var(--red); }
@@ -2948,6 +2948,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const pos = id && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
     const keep = ["setbody", "ct-list", "lk-body", "nt-body", "manual-body"].map((k) => [k, $(k) ? $(k).scrollTop : 0]); // 다시 그려도 내려 보던 자리 그대로
     renderSheet0();
+    if (OFFICE) try { for (const b of $("sheet").querySelectorAll(".btn-ink[data-act]")) b.classList.toggle("offno", !OFFICE_OK.has(b.dataset.act)); } catch (e) { /* 처음 그리기 (OFFICE_OK 앞) */ } // 사무실 PC 에서 못 하는 단추만 흐리게 (12/09)
     for (const [k, y] of keep) if (y && $(k)) $(k).scrollTop = y;
     if (sheet.mode === "enter" && sheet.ep && $("ep-q")) $("sheet").scrollTop = $("sheet").scrollHeight; // 연속이용 손님 주차를 찾는 중엔 맨 아래(주차 · 등록 완료)가 보이게 (11/30)
     const n = id && $(id);
