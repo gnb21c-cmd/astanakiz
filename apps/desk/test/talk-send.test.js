@@ -22,6 +22,11 @@ test("nameLike · pickRow · cardOk: 번호가 보이면 번호로 · 가려진 
   assert.ok(!nameLike("유*석", "유석"), "길이가 다르면 아님");
   assert.ok(!nameLike("유*석", "류민석"));
   assert.ok(nameLike("김가람", "김가람") && !nameLike("김가람", "김가란"));
+  // 우리 기록 이름이 가려진 손님 (사장님 12/10 — 온 날 네이버가 이름을 가려 '김*솔' · 톡톡 고객 목록엔 '김한솔')
+  assert.ok(nameLike("김한솔", "김*솔") && nameLike("김*솔", "김한솔"), "어느 쪽이 가려져도");
+  assert.ok(!nameLike("기*희", "김*희") && !nameLike("김리호", "김*솔") && !nameLike("박*영", "김*솔"), "보이는 글자는 같아야");
+  assert.ok(nameLike("김한솔", "김*") && nameLike("김*", "김한솔") && !nameLike("김한", "김한*"), "끝을 가렸으면 앞글자 (가린 쪽이 더 짧으면 아님)");
+  assert.ok(nameLike("김*솔", "김*솔") && !nameLike("김*솔", "김*솔이"), "둘 다 가려짐");
   const rows = [
     { name: "김가람", phone: "010-3000-1313" },
     { name: "유*석", phone: "***-****-1313" },
@@ -471,6 +476,23 @@ test("실제 화면 구조 (11/16 저장본): 목록에 이름만 → 이름이 
     assert.deepStrictEqual([r2.ok, r2.how], [true, "가린 번호 · 이름"], JSON.stringify(r2));
     const r3 = await ts.one({ name: "나단비", phone: "010-3300-2424", image: IMG }, true);
     assert.deepStrictEqual([r3.ok, r3.how], [true, "번호"], JSON.stringify(r3));
+  } finally {
+    await browser.close();
+  }
+});
+
+test("우리 기록 이름이 가려진 손님 (사장님 12/10 — '김*솔' · 전체 번호 → 톡톡 고객 목록엔 '김한솔'이라 '그 이름을 못 찾음'으로 건너뜀): 이름 모양으로 찾고 고객 정보 전체 번호로 확인 · 번호가 다르면 안 보냄", async () => {
+  const browser = await launch();
+  try {
+    const { ts, steps, sent } = await open(browser);
+    const r = await ts.one({ name: "이*늘", phone: "010-3192-1313", image: IMG }, false); // 목록 '이하늘' (넷째 줄)
+    assert.deepStrictEqual([r.ok, r.how], [true, "이름 · 고객 정보 번호"], JSON.stringify({ r, steps }));
+    assert.deepStrictEqual((await sent(1)).map((x) => [x.u, x.kind]), [["c3", "image"]], "그 사람에게");
+    const r2 = await ts.one({ name: "이*늘", phone: "010-5555-1313", image: IMG }, true); // 뒷번호는 같지만 다른 사람
+    assert.strictEqual(r2.skip, true, JSON.stringify(r2));
+    assert.match(r2.why, /고객 정보 번호가 달라요/, r2.why);
+    const r3 = await ts.one({ name: "김*솔", phone: "010-3192-1313", image: IMG }, true); // 그런 모양의 이름이 없음
+    assert.match(r3.why, /그 이름을 못 찾음/, r3.why);
   } finally {
     await browser.close();
   }

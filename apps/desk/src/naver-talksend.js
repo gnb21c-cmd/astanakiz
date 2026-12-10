@@ -225,14 +225,17 @@ function asciiCopy(file) {
 }
 const digits = (s) => String(s || "").replace(/\D/g, "");
 const MASK = /[*＊∗●○]/;
-/** 가려진 이름(유*석 · 남궁*진 · 염*)과 실제 이름이 같은 모양인가 — 가린 글자는 아무 글자 하나 · 길이가 같으면 자리마다 · 끝을 가렸으면(염* · 남궁**) 보이는 앞글자가 같으면 */
+/** 가려진 이름(유*석 · 남궁*진 · 염*)과 실제 이름이 같은 모양인가 — 가린 글자는 아무 글자 하나 · 길이가 같으면 자리마다 · 끝을 가렸으면(염* · 남궁**) 보이는 앞글자가 같으면
+    어느 쪽이 가려져도 (사장님 12/10 — 손님이 왔을 때 네이버가 이름을 가려 우리 기록엔 '김*솔' · 전화번호는 근무자가 가운데 4자리를 넣어 전체 번호
+    → 톡톡 보내기 고객 목록엔 '김한솔'이라 예전엔 '그 이름을 못 찾음'으로 건너뜀) — 찾은 뒤에는 고객 정보 번호(전체 번호면 같아야)로 그 사람인지 확인 */
 function nameLike(shown, real) {
   const s = String(shown || "").replace(/\s+/g, ""), r = String(real || "").replace(/\s+/g, "");
   if (!s || !r) return false;
-  if (!MASK.test(s)) return s === r;
-  if (s.length === r.length) return [...s].every((c, i) => MASK.test(c) || c === r[i]);
-  const head = s.replace(/[*＊∗●○]+$/, "");
-  return !MASK.test(head) && head.length >= 1 && head.length < r.length && r.startsWith(head);
+  if (!MASK.test(s) && !MASK.test(r)) return s === r;
+  if (s.length === r.length) return [...s].every((c, i) => MASK.test(c) || MASK.test(r[i]) || c === r[i]);
+  /** 끝을 가린 쪽(x)의 보이는 앞글자가 다른 쪽(y) 앞과 같은가 */
+  const tail = (x, y) => { const head = x.replace(/[*＊∗●○]+$/, ""); return head !== x && !MASK.test(head) && head.length >= 1 && head.length < y.length && y.startsWith(head); };
+  return tail(s, r) || tail(r, s);
 }
 /** 가린 번호(***-****-1313 · 010-30**-1313)가 그 번호와 같은 모양인가 — 보이는 숫자는 같은 자리가 같아야 함 · 뒷 4자리는 꼭 같아야 함 */
 function phoneLike(shown, tp) {
@@ -402,7 +405,7 @@ class TalkSend {
     const flat = (v) => String(v || "").replace(/\s+/g, ""), tp = digits(job.phone), last4 = tp.slice(-4);
     const idx = rows.map((r, i) => ({ r, i }));
     const exact = idx.filter(({ r }) => flat(r.name) === flat(job.name));
-    const masked = idx.filter(({ r }) => flat(r.name) !== flat(job.name) && MASK.test(r.name) && nameLike(r.name, job.name));
+    const masked = idx.filter(({ r }) => flat(r.name) !== flat(job.name) && (MASK.test(r.name) || MASK.test(job.name)) && nameLike(r.name, job.name)); // 목록 이름이 가려졌거나 우리 기록 이름이 가려졌거나 (12/10)
     const cands = exact.concat(masked).slice(0, 6);
     if (!cands.length) return { why: `네이버 고객에서 그 이름을 못 찾음 (뒷번호 ${last4}로 찾은 ${count != null && count > rows.length ? `${count}명 중 목록에 나온 ${rows.length}명` : `${rows.length}명`}: ${rows.slice(0, 5).map((r) => r.name).join(", ")}${rows.length > 5 ? " …" : ""})` };
     const maybe = [];
