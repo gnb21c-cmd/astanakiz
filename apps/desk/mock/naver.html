@@ -166,6 +166,19 @@
         ${conf || done ? btn("잔여예약", Math.max(0, capOf(p, t) - conf - done), "remaining") : btn("예약가능", capOf(p, t), "avail")}${conf ? btn("확정", conf, "confirmed") : ""}${done ? btn("이용완료", done, "completed") : ""}</div></div>`;
     };
     const rowsHtml = (n) => times.slice(0, n).map((t) => `<div class="d-flex Calendar__week-cell-daily-row__5WVtA">${PRODUCTS.map((_, p) => cell(p, t)).join("")}</div>`).join("");
+    /* ?v2=1 = 네이버 새 판 (261210-1627 · 12/10 16:27 부터) 예약현황 표: 격자 하나에 [모서리][상품 이름 칸 × N] 다음 줄마다 [n회차][칸 × N]
+       칸 = EpisodeTime '오후 5:00' + CalendarStatusButton(title · 숫자 CalendarStatusButton__count) — 보이는 화면은 예전과 같음 (사장님 진단 파일 구조 · 손님 정보 없음) */
+    const V2 = !!P.get("v2");
+    const btn2 = (title, n, kind) => `<button type="button" class="CalendarStatusButton__btn-status__QBNMM ${kind}" title="${title}" data-act="${title}"><span class="CalendarStatusButton__text__RbaLx">${title}</span><span class="CalendarStatusButton__count__6K44F">${n}</span></button>`;
+    const cell2 = (p, t) => {
+      if (!has(p, t)) return `<div class="CalendarTable__cell-slot__zlMX-"><div class="CalendarTable__bizitem-cell__B0M0L CalendarTable__empty-cell__5XRMp CalendarTable__clickable__n+EZg" title="예약 등록"></div></div>`;
+      const bs = list.filter((b) => b.product === p && b.time === t && b.status !== "취소");
+      const conf = bs.filter((b) => b.status === "확정" && !b.late).reduce((a, b) => a + left(b), 0);
+      const done = bs.filter((b) => b.status === "완료" && !b.late).reduce((a, b) => a + left(b), 0);
+      const [ap, hm] = ampm(t);
+      return `<div class="CalendarTable__cell-slot__zlMX-"><div class="CalendarTable__bizitem-cell__B0M0L CalendarTable__clickable__n+EZg" title="예약 등록" data-p="${p}" data-t="${t}"><span class="EpisodeTime__episode-time__hTLFx">${ap} ${hm}</span>${conf || done ? btn2("잔여예약", Math.max(0, capOf(p, t) - conf - done), "btn-info-light") : btn2("예약가능", capOf(p, t), "btn-info-light")}${conf ? btn2("확정", conf, "btn-primary") : ""}${done ? btn2("이용완료", done, "btn-silver") : ""}</div></div>`;
+    };
+    const table2 = (n) => `<div class="CalendarTable__calendar-table__HYgpu" style="display:grid;grid-template-columns:80px repeat(${PRODUCTS.length}, 167px)"><div class="CalendarTable__corner-cell__ICdvQ"></div>${PRODUCTS.map((x, i) => `<div class="CalendarTable__bizitem-title-cell__nBUDI${i % 2 ? "" : " CalendarTable__type-gray-bg__fHfnk"}" title="${x}">${x}</div>`).join("")}${times.slice(0, n).map((t, ri) => `<div class="CalendarTable__label-cell__asemP"><div class="RowHeader__root__o3B6J"><span class="RowHeader__calendar-title__JqHjv">${ri + 1}회차</span></div></div>${PRODUCTS.map((_, p) => cell2(p, t)).join("")}`).join("")}</div>`;
     // 시험: localStorage mockNaverLag = { n(앞으로 몇 번 화면을 열 때), ms(칸이 뜨기까지), keep(그동안 보이는 시간 줄 수), spin(로딩 표시 · 기본 켬) }
     let lag = null;
     try { const L = JSON.parse(localStorage.getItem("mockNaverLag") || "null"); if (L && L.n > 0) { L.n--; localStorage.setItem("mockNaverLag", JSON.stringify(L)); lag = L; } } catch (e) { lag = null; }
@@ -228,12 +241,15 @@
             <div class="Summary__item__stsVC"><span class="Summary__item-title__bzqwu">결제상태</span><span class="Summary__item-dsc__5aGv2"><span class="label">${b.unpaid ? "입금대기" : "결제완료"}</span></span></div>
           </div>${b.status === "확정" ? `<div class="Summary__btn-area">${b.unpaid ? `<button type="button" class="btn wide" data-cancel="${b.no}">예약취소</button>` : `<button type="button" class="btn" data-cancel="${b.no}">예약취소</button><button type="button" class="btn btn-dark" data-complete="${b.no}">이용완료</button>`}</div>` : ""}</div></div>`; }).join("")}</div>`;
     }
-    document.body.innerHTML = `<div class="bar">${dateNav(label)} <a href="naver-stock.html?view=items">예약상품</a></div><div class="wrap"><div class="Calendar__inner-contents__px333">
+    document.body.innerHTML = V2
+      ? `<div class="bar">${dateNav(label)} <a href="naver-stock.html?view=items">예약상품</a></div><div class="wrap"><div class="BookingCalendarView__calendar-area__DI7Zl"><div class="Calendar__root__5KYoZ"><div class="Calendar__calendar-contents__N9ghJ"><div class="CalendarTable__root__G-T1d"><div class="CalendarTable__calendar-scroll__XE8X8">${table2(times.length)}</div></div></div></div></div>
+      <div class="Loading__load_area_wrapper__wazez" style="display:none"><span class="sr-only">로딩중</span></div><aside>${panel}</aside></div>`
+      : `<div class="bar">${dateNav(label)} <a href="naver-stock.html?view=items">예약상품</a></div><div class="wrap"><div class="Calendar__inner-contents__px333">
       <div class="Calendar__inner-header__y3esS"><div class="d-flex Calendar__week-row__JWB4z">${PRODUCTS.map((x) => `<div class="Calendar__week-cell__ntFou"><span class="Calendar__day-header__6caUi">${x}</span></div>`).join("")}</div></div>
       <div class="Calendar__row-wrap__8dvIt">${rowsHtml(lag ? lag.keep || 0 : times.length)}</div>
       </div><aside>${panel}</aside></div>`;
     // 시간 칸이 늦게 뜨는 화면 (사장님 10/31 — 날짜 글자만 먼저 바뀌고 칸은 나중에): ms 뒤에 모든 칸 · 그동안 keep 줄만 + 로딩 표시
-    if (lag) {
+    if (lag && !V2) {
       const wrap = document.querySelector('[class*="Calendar__row-wrap"]');
       if (lag.spin !== false) wrap.insertAdjacentHTML("afterend", `<div class="Loading__load_area__q1">불러오는 중</div>`); // spin: false = 로딩 표시 없이 덜 뜬 채로
       if (lag.ms < 1e8) setTimeout(() => { wrap.innerHTML = rowsHtml(times.length); const l = document.querySelector('[class*="Loading__load_area"]'); if (l) l.remove(); }, lag.ms);

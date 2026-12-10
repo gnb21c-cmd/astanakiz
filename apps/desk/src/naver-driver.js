@@ -22,7 +22,7 @@
    - 이용완료는 두 단계 (현장 화면 10/6): 카드의 [이용완료] → 오른쪽이 '이용완료' 화면("이용완료 시 사용자에게 이용완료 알림이 발송됩니다.")으로 바뀜 → 맨 아래 초록 [이용완료]: window.confirm 이면 자동 확인, 화면 안 창이면 "하시겠습니까" 글자 옆 [확인] */
 
 function installNaverDriver() {
-  if (window.__naver && window.__naver.v === 14) return true;
+  if (window.__naver && window.__naver.v === 15) return true; // 15 = 네이버 새 예약현황 표 (12/10)
 
   const norm = (s) => String(s || "").replace(/\s+/g, "");
   const vis = (el) => !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden");
@@ -95,42 +95,60 @@ function installNaverDriver() {
     });
   };
 
+  /* 예약현황 표 (사장님 12/10 — 네이버 새 판 261210-1627 부터 표 모양이 바뀜: 보이는 화면은 같은데 칸 이름표가 달라 데스크가 칸을 못 찾아 불러오기 · 이용완료가 막힘)
+     새 모양: CalendarTable__calendar-table (격자) 안에 차례로 [모서리][상품 이름 칸 × N] 다음 줄마다 [CalendarTable__label-cell(n회차)][CalendarTable__cell-slot × N]
+       칸 = span[EpisodeTime__episode-time] "오후 5:00" + button[title=예약가능/잔여예약/확정/이용완료](span[CalendarStatusButton__count] 숫자)
+     예전 모양 (~12/10 16:27): Calendar__inner-header 머리 · Calendar__week-cell-daily-row 줄 · 칸 안 .time · .text(오전/오후) · 버튼 .number — 두 모양 다 읽음 */
+  const calTable = () => cls(document, "CalendarTable__calendar-table");
   // 예약현황 머리의 상품 이름 (맨 앞 '회차' 이름 칸은 뺌)
   const productHeads = () => {
+    const t = calTable();
+    if (t) return $$('[class*="CalendarTable__bizitem-title-cell"]', t).map((c) => c.getAttribute("title") || txt(c));
     const header = cls(document, "Calendar__inner-header");
     return header ? $$('[class*="Calendar__week-cell"]', header).filter((c) => !/week-label/.test(c.className)).map((c) => txt(c)) : [];
+  };
+  /** 시간 칸들 [{ c: 칸, i: 상품 차례 }] */
+  const calCells = () => {
+    const t = calTable(), out = [];
+    if (t) {
+      let i = -1;
+      for (const ch of t.children) {
+        const k = typeof ch.className === "string" ? ch.className : "";
+        if (/CalendarTable__label-cell/.test(k)) i = 0;
+        else if (/CalendarTable__cell-slot/.test(k)) { if (i >= 0) out.push({ c: ch, i }); i++; }
+      }
+      return out;
+    }
+    for (const row of $$('[class*="Calendar__week-cell-daily-row"]')) [...row.children].filter((c) => /Calendar__week-cell/.test(c.className)).forEach((c, i) => out.push({ c, i }));
+    return out;
+  };
+  /** 칸의 시각 (24시) · 시각이 없는 빈칸이면 null */
+  const cellTime = (c) => {
+    const e = c.querySelector('[class*="EpisodeTime__episode-time"]');
+    if (e) return to24(txt(e));
+    const tEl = c.querySelector(".time");
+    if (!tEl) return null;
+    const ap = c.querySelector(".text");
+    return to24((ap ? txt(ap) : "") + txt(tEl));
   };
   // 예약현황 칸
   const readSlots = () => {
     const products = productHeads();
     const out = [];
-    for (const row of $$('[class*="Calendar__week-cell-daily-row"]')) {
-      const cells = [...row.children].filter((c) => /Calendar__week-cell/.test(c.className));
-      cells.forEach((c, i) => {
-        const tEl = c.querySelector(".time");
-        if (!tEl) return;
-        const ap = c.querySelector(".text");
-        const n = (title) => {
-          const b = c.querySelector(`button[title="${title}"]`);
-          return b ? +txt(b.querySelector(".number")) || 0 : 0;
-        };
-        out.push({ product: products[i] || "", time: to24((ap ? txt(ap) : "") + txt(tEl)), avail: n("예약가능") + n("잔여예약"), conf: n("확정"), done: n("이용완료"), apply: n("신청") });
-      });
+    for (const { c, i } of calCells()) {
+      const time = cellTime(c);
+      if (!time) continue;
+      const n = (title) => {
+        const b = c.querySelector(`button[title="${title}"]`);
+        return b ? +txt(b.querySelector(".number") || b.querySelector('[class*="CalendarStatusButton__count"]')) || 0 : 0;
+      };
+      out.push({ product: products[i] || "", time, avail: n("예약가능") + n("잔여예약"), conf: n("확정"), done: n("이용완료"), apply: n("신청") });
     }
     return out;
   };
   const findSlotCell = (product, time) => {
     const products = productHeads();
-    for (const row of $$('[class*="Calendar__week-cell-daily-row"]')) {
-      const cells = [...row.children].filter((c) => /Calendar__week-cell/.test(c.className));
-      for (let i = 0; i < cells.length; i++) {
-        const c = cells[i];
-        const tEl = c.querySelector(".time");
-        if (!tEl) continue;
-        const ap = c.querySelector(".text");
-        if (to24((ap ? txt(ap) : "") + txt(tEl)) === time && (!product || products[i] === product)) return c;
-      }
-    }
+    for (const { c, i } of calCells()) if (cellTime(c) === time && (!product || products[i] === product)) return c;
     return null;
   };
 
@@ -343,7 +361,7 @@ function installNaverDriver() {
   window.alert = () => {};
 
   window.__naver = {
-    v: 14,
+    v: 15,
     /** 목록 카드의 손님 칸(예약번호 링크)을 눌러 그 예약의 '예약 상세정보'를 엶 — [이용완료] · [예약취소] 단추는 누르지 않음 (부분취소 환불정보를 읽으려고 · 11/11) */
     openCard(no) {
       const card = $$('[class*="List__contents-box"]').filter(vis).find((c) => field(c, "예약번호") === String(no));
@@ -392,7 +410,7 @@ function installNaverDriver() {
       return { ok: true, had: true };
     },
     read() {
-      const page = cls(document, "Calendar__inner-contents") ? "calendar" : $$('a[class*="contents-user"]').length || cls(document, "BookingListView__root") ? "list" : "";
+      const page = cls(document, "Calendar__inner-contents") || calTable() ? "calendar" : $$('a[class*="contents-user"]').length || cls(document, "BookingListView__root") ? "list" : "";
       const total = (document.body.innerText.match(/(\d+)\s*건\s*내려받기/) || [])[1];
       const date = readDate();
       const needLogin = !page && !!document.querySelector("input[type=password]");
