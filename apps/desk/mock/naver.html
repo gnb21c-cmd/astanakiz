@@ -29,9 +29,9 @@
   [class*="BookingListView__cell__"] { padding: 4px 8px; min-width: 60px; }
   .wrap { display: grid; grid-template-columns: 1fr 340px; }
   aside { border-left: 1px solid #ddd; padding: 8px; }
-  [class*="List__contents-box"] { border-bottom: 1px solid #ddd; padding: 8px 0; }
-  [class*="Summary__item__"] { display: flex; gap: 8px; }
-  [class*="List__list-wrap"] { height: 260px; overflow-y: auto; }
+  [class*="List__contents-box"], [class*="BookingCard__item"] { border-bottom: 1px solid #ddd; padding: 8px 0; }
+  [class*="Summary__item__"], [class*="CardInfo__item__"] { display: flex; gap: 8px; }
+  [class*="List__list-wrap"], [class*="BookingCard__list"] { height: 260px; overflow-y: auto; }
   .Radio__item__r2 { position: relative; padding: 4px 0 4px 22px; }
   .Radio__input__r2 { position: absolute; left: 0; top: 6px; width: 14px; height: 14px; margin: 0; opacity: 0; }
   .Radio__label__r2::before { content: ""; position: absolute; left: 0; top: 6px; width: 12px; height: 12px; border: 1px solid #999; border-radius: 50%; }
@@ -241,9 +241,14 @@
             <div class="Summary__item__stsVC"><span class="Summary__item-title__bzqwu">결제상태</span><span class="Summary__item-dsc__5aGv2"><span class="label">${b.unpaid ? "입금대기" : "결제완료"}</span></span></div>
           </div>${b.status === "확정" ? `<div class="Summary__btn-area">${b.unpaid ? `<button type="button" class="btn wide" data-cancel="${b.no}">예약취소</button>` : `<button type="button" class="btn" data-cancel="${b.no}">예약취소</button><button type="button" class="btn btn-dark" data-complete="${b.no}">이용완료</button>`}</div>` : ""}</div></div>`; }).join("")}</div>`;
     }
+    /* ?panel2=1 = 오른쪽 예약정보 카드의 이름표가 바뀐 화면 (12/10 — 네이버가 예약현황 표 이름표를 통째로 바꿨듯 카드도 바꿀 수 있어서):
+       List__contents-box · Summary__ · BookingListTab__ · text-info · data-tst_ 가 모두 다른 이름 → 데스크는 '예약번호' · '예약자' 글자로 카드를 찾아야 함 */
+    if (P.get("panel2")) panel = panel.replace(/List__contents-box__aIuHh/g, "BookingCard__item__Q1w2e").replace(/List__list-wrap__k2Lq9/g, "BookingCard__list__R3t4y")
+      .replace(/Summary__/g, "CardInfo__").replace(/BookingListTab__/g, "StatusTab__").replace(/text-info-sub/g, "CardInfo__visit__P0o9i").replace(/\btext-info\b/g, "CardInfo__qty__L8k7j")
+      .replace(/data-tst_click_link/g, "data-x-link").replace(/data-tst_booking_status/g, "data-x-status");
     document.body.innerHTML = V2
       ? `<div class="bar">${dateNav(label)} <a href="naver-stock.html?view=items">예약상품</a></div><div class="wrap"><div class="BookingCalendarView__calendar-area__DI7Zl"><div class="Calendar__root__5KYoZ"><div class="Calendar__calendar-contents__N9ghJ"><div class="CalendarTable__root__G-T1d"><div class="CalendarTable__calendar-scroll__XE8X8">${table2(times.length)}</div></div></div></div></div>
-      <div class="Loading__load_area_wrapper__wazez" style="display:none"><span class="sr-only">로딩중</span></div><aside>${panel}</aside></div>`
+      <div class="Loading__load_area_wrapper__wazez" style="display:none"><span class="sr-only">로딩중</span></div><aside class="SideLayer__side-layer-container__HlekH">${panel}</aside></div>`
       : `<div class="bar">${dateNav(label)} <a href="naver-stock.html?view=items">예약상품</a></div><div class="wrap"><div class="Calendar__inner-contents__px333">
       <div class="Calendar__inner-header__y3esS"><div class="d-flex Calendar__week-row__JWB4z">${PRODUCTS.map((x) => `<div class="Calendar__week-cell__ntFou"><span class="Calendar__day-header__6caUi">${x}</span></div>`).join("")}</div></div>
       <div class="Calendar__row-wrap__8dvIt">${rowsHtml(lag ? lag.keep || 0 : times.length)}</div>
@@ -255,7 +260,7 @@
       if (lag.ms < 1e8) setTimeout(() => { wrap.innerHTML = rowsHtml(times.length); const l = document.querySelector('[class*="Loading__load_area"]'); if (l) l.remove(); }, lag.ms);
     }
     // 오른쪽 목록: 아래로 내리면 카드 2장씩 더
-    const wrapEl = document.querySelector('[class*="List__list-wrap"]');
+    const wrapEl = document.querySelector('[class*="List__list-wrap"], [class*="BookingCard__list"]');
     if (wrapEl) wrapEl.addEventListener("scroll", () => {
       if (wrapEl.scrollTop + wrapEl.clientHeight >= wrapEl.scrollHeight - 30) setTimeout(() => [...wrapEl.querySelectorAll("[hidden]")].slice(0, 2).forEach((c) => (c.hidden = false)), 150);
     });
@@ -277,8 +282,8 @@
       if (cu && sel) { e.preventDefault(); setTimeout(() => go({ sel: JSON.stringify(Object.assign({}, sel, { c: cu.dataset.cust, cm: "" })) }), 150); return; }
       const mo = e.target.closest("[data-more]");
       if (mo && sel) { setTimeout(() => go({ sel: JSON.stringify(Object.assign({}, sel, { cm: 1 })) }), 150); return; }
-      const ua = e.target.closest("[data-tst_click_link]");
-      if (ua && sel && ua.closest('[class*="List__contents-box"]') && !P.get("nodetail") && localStorage.getItem("mockNoDetail") !== "1") { e.preventDefault(); setTimeout(() => go({ sel: JSON.stringify(Object.assign({}, sel, { d: ua.dataset.tst_click_link })) }), 150); return; }
+      const ua = e.target.closest("[data-tst_click_link], [data-x-link]");
+      if (ua && sel && ua.closest('[class*="List__contents-box"], [class*="BookingCard__item"]') && !P.get("nodetail") && localStorage.getItem("mockNoDetail") !== "1") { e.preventDefault(); setTimeout(() => go({ sel: JSON.stringify(Object.assign({}, sel, { d: ua.dataset.tst_click_link || ua.dataset.xLink })) }), 150); return; }
       const tab = e.target.closest("[data-tab]");
       if (tab) { e.preventDefault(); setTimeout(() => go({ sel: JSON.stringify(Object.assign(sel, { s: tab.dataset.tab })) }), 150); return; }
       const cx = e.target.closest("[data-cancel]");
@@ -327,11 +332,12 @@
         const x = db[day].find((y) => y.no === c.dataset.complete);
         const aside = document.querySelector("aside");
         setTimeout(() => {
+          // 머리(뒤로 · 닫기) 아래 본문 칸 하나에 손님 정보 · 알림 글 · 초록 [이용완료] (12/10 — 본문이 한 칸에 묶여 있어도 초록 단추를 카드 단추로 보지 않는지)
           aside.innerHTML = `<div class="CompleteView__root__q1"><div><button type="button" aria-label="뒤로">‹</button> <b>이용완료</b> <button type="button" aria-label="닫기" onclick="go({sel:''})">×</button></div>
-            <div><span class="badge">확정</span> <strong>${x.name}</strong> <a href="#">완료 ${x.done}</a></div>
+            <div class="CompleteView__body__q1"><div><span class="badge">확정</span> <strong>${x.name}</strong> <a href="#">완료 ${x.done}</a></div>
             <dl><dt>예약자</dt><dd>${x.name}</dd><dt>예약번호</dt><dd>${x.no}</dd><dt>상품</dt><dd>${PRODUCTS[x.product]}</dd><dt>수량</dt><dd>4인 입장권 ${x.qty}</dd></dl>
             <p class="notice">이용완료 시 사용자에게 이용완료 알림이 발송됩니다.</p>
-            <button type="button" class="green" id="final-complete">이용완료</button></div>`;
+            <button type="button" class="green" id="final-complete">이용완료</button></div></div>`;
           // localStorage "mockSlowDone" = 초 (11/27 — 실제 네이버가 이용완료를 늦게 반영: 누른 뒤 n초 동안은 확정 칸에 그대로)
           const slow = Number(localStorage.getItem("mockSlowDone") || 0);
           aside.querySelector("#final-complete").onclick = () => {

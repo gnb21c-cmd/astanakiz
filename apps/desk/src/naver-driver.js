@@ -22,7 +22,7 @@
    - 이용완료는 두 단계 (현장 화면 10/6): 카드의 [이용완료] → 오른쪽이 '이용완료' 화면("이용완료 시 사용자에게 이용완료 알림이 발송됩니다.")으로 바뀜 → 맨 아래 초록 [이용완료]: window.confirm 이면 자동 확인, 화면 안 창이면 "하시겠습니까" 글자 옆 [확인] */
 
 function installNaverDriver() {
-  if (window.__naver && window.__naver.v === 15) return true; // 15 = 네이버 새 예약현황 표 (12/10)
+  if (window.__naver && window.__naver.v === 16) return true; // 16 = 오른쪽 예약정보 카드를 이름표 글자로도 찾음 (12/10 · 15 = 네이버 새 예약현황 표)
 
   const norm = (s) => String(s || "").replace(/\s+/g, "");
   const vis = (el) => !!(el && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden");
@@ -162,12 +162,45 @@ function installNaverDriver() {
     }
     return null;
   };
-  // 예약정보 카드: 목록 카드들, 없으면 상세정보 한 장
+  /* 오른쪽 예약정보 칸 (12/10 네이버 새 판: SideLayer__side-layer-container) · 달력 표 안의 것은 빼고 찾음
+     네이버가 12/10 예약현황 표의 이름표를 통째로 바꿈 → 오른쪽 카드 이름표(List__contents-box · Summary__)도 언제든 바뀔 수 있어
+     카드 이름표가 없으면 글자로 찾음: 글자가 딱 '예약번호'인 칸마다 위로 올라가 다른 '예약번호' · 탭 줄(확정 3 · 완료 1) · [닫기]를 품기 직전까지 = 카드 한 장
+     목록 화면(탭 줄이 있음)일 때만 — '이용완료' 마지막 화면 · '예약 취소'(환불기준) 화면에도 예약자 · 예약번호가 있어 카드로 잘못 보면
+     마지막 초록 [이용완료]를 '카드 안 단추'로 알고 안 누르거나 환불기준 화면을 못 찾음 → 그 화면들은 카드가 아님 */
+  const sidePane = () => cls(document, "SideLayer__side-layer-container");
+  const inCalendar = (e) => !!e.closest('[class*="CalendarTable"], [class*="Calendar__"], [class*="CalendarStatusButton"], [class*="DatePeriod"]');
+  const labelsIn = (root, label) => [...root.querySelectorAll("*")].filter((e) => norm(e.textContent) === label && vis(e) && ![...e.children].some((c) => norm(c.textContent) === label));
+  // 탭(확정 3 · 완료 1)이 둘 이상 · [닫기] = 카드 바깥 (카드 안의 '완료 3' 방문 횟수 링크는 하나뿐)
+  const tabLike = (e) => /^(전체|신청|확정|완료|이용완료|취소|노쇼|예약가능)\d+$/.test(textOf(e));
+  const closeLike = (e) => textOf(e) === "닫기" || /닫기|close/i.test(`${e.getAttribute("aria-label") || ""} ${e.getAttribute("title") || ""}`);
+  const outerBox = (p) => { const cl = clickables(p); return cl.some(closeLike) || cl.filter(tabLike).length >= 2; };
+  const cardsByLabel = () => {
+    const side = sidePane();
+    if (!side && !calTable() && !cls(document, "Calendar__inner-contents")) return []; // 예약현황 화면에서만 (예약자관리 목록 등은 아님)
+    const root = side || document.body;
+    if (!clickables(root).some((e) => !inCalendar(e) && tabLike(e))) return []; // 목록 화면이 아님 (상세정보 · 이용완료 · 예약 취소 화면)
+    const ls = labelsIn(root, "예약번호").filter((l) => !inCalendar(l));
+    const out = [];
+    for (const l of ls) {
+      let best = null;
+      for (let p = l.parentElement; p && p !== root && p !== document.body; p = p.parentElement) {
+        if (ls.some((x) => x !== l && p.contains(x)) || outerBox(p)) break;
+        best = p;
+      }
+      if (!best || out.includes(best)) continue;
+      const t = norm(best.textContent), bs = clickables(best).map(textOf);
+      if (!/이용일시|예약자/.test(t) || /환불기준|알림이발송/.test(t)) continue; // 예약 취소 · 이용완료 화면 글자
+      if (bs.includes("이용완료") && !bs.includes("예약취소")) continue; // 혼자 있는 [이용완료] = 마지막 화면의 초록 단추
+      out.push(best);
+    }
+    return out;
+  };
+  // 예약정보 카드: 목록 카드들, 없으면 상세정보 한 장, 그래도 없으면 이름표 글자로 찾은 카드들
   const cards = () => {
     const list = $$('[class*="List__contents-box"]').filter(vis);
     if (list.length) return list;
     const d = detailPanel();
-    return d ? [d] : [];
+    return d ? [d] : cardsByLabel();
   };
   // 이름표(예약자 · 전화번호 …) 옆 값: 목록 카드의 Summary__item-title, 없으면 글자가 딱 그 이름표인 칸의 다음 칸
   const field = (card, label) => {
@@ -224,7 +257,9 @@ function installNaverDriver() {
   const nameOnly = (s) => String(s || "").replace(/(?:\s*(?:대리예약|블랙리스트))+\s*$/, "").trim();
   const readCard = (c) => {
     const [doneCount, cancelCount] = visitsOf(c);
-    const badge = c.querySelector("[data-tst_booking_status]") || cls(c, "Summary__user-state") || leafs(c).find((e) => !e.closest("button, a") && /^(확정|완료|이용완료|취소|신청|노쇼)$/.test(norm(e.textContent)));
+    const isState = (e) => /^(확정|완료|이용완료|취소|신청|노쇼)$/.test(norm(e.textContent));
+    // 상태 동그라미: 이름표가 바뀌면 글자로 — 목록 카드는 손님 칸 링크(a) 안에 있음 (12/10 · 단추 [이용완료]는 빼고)
+    const badge = c.querySelector("[data-tst_booking_status]") || cls(c, "Summary__user-state") || leafs(c).find((e) => !e.closest("button, a") && isState(e)) || leafs(c).find((e) => !e.closest("button") && isState(e));
     const when = field(c, "이용일시");
     const qtyEl = (() => {
       const t = $$('[class*="Summary__item-title"]', c).find((e) => norm(e.textContent) === "수량");
@@ -285,8 +320,9 @@ function installNaverDriver() {
   const ownText = (root, label) => [...root.querySelectorAll("*")].find((e) => vis(e) && norm(e.textContent) === label && ![...e.children].some((c) => norm(c.textContent) === label));
   const refundPage = () => {
     const t = ownText(document, "환불기준");
+    const cs = t ? cards() : [];
     for (let p = t && t.parentElement; p && p !== document.body; p = p.parentElement) {
-      if (cards().some((c) => p.contains(c))) return null;
+      if (cs.some((c) => p.contains(c))) return null;
       if (clickables(p).some((b) => textOf(b) === "예약취소")) return p;
     }
     return null;
@@ -361,12 +397,14 @@ function installNaverDriver() {
   window.alert = () => {};
 
   window.__naver = {
-    v: 15,
+    v: 16,
     /** 목록 카드의 손님 칸(예약번호 링크)을 눌러 그 예약의 '예약 상세정보'를 엶 — [이용완료] · [예약취소] 단추는 누르지 않음 (부분취소 환불정보를 읽으려고 · 11/11) */
     openCard(no) {
-      const card = $$('[class*="List__contents-box"]').filter(vis).find((c) => field(c, "예약번호") === String(no));
+      const list = $$('[class*="List__contents-box"]').filter(vis);
+      const card = (list.length ? list : cardsByLabel()).find((c) => field(c, "예약번호") === String(no));
       if (!card) return { ok: false, why: "카드 없음" };
-      const t = card.querySelector(`a[data-tst_click_link="${String(no).replace(/[^0-9A-Za-z_-]/g, "")}"]`) || cls(card, "Summary__name") || cls(card, "Summary__user-area");
+      const t = card.querySelector(`a[data-tst_click_link="${String(no).replace(/[^0-9A-Za-z_-]/g, "")}"]`) || cls(card, "Summary__name") || cls(card, "Summary__user-area") ||
+        [...card.querySelectorAll("a")].find((a) => vis(a) && !/^tel:/i.test(a.getAttribute("href") || "") && !a.closest("button"));
       if (!t || t.closest("button") || /이용완료|예약취소/.test(textOf(t))) return { ok: false, why: "누를 곳 없음" };
       t.click();
       return { ok: true };
@@ -539,9 +577,10 @@ function installNaverDriver() {
     cancelConfirm() {
       const boxSel = '[role=dialog], [role=alertdialog], [class*="odal"], [class*="ialog"], [class*="ayer"], [class*="opup"], [class*="lert"], [class*="onfirm"]';
       const rp = refundPage();
+      const cs = cards();
       const ok = clickables().find((e) => {
         if (!["확인", "OK", "예", "예약취소", "취소하기", "예약취소하기"].includes(textOf(e)) || e.hasAttribute("data-astana-cancel")) return false;
-        if (cards().some((c) => c.contains(e)) || (rp && rp.contains(e))) return false;
+        if (cs.some((c) => c.contains(e)) || (rp && rp.contains(e))) return false;
         const box = e.closest(boxSel);
         if (box) return true;
         for (let p = e.parentElement, i = 0; p && i < 6; p = p.parentElement, i++) if (/취소하시겠습니까|취소하면|취소 사유|취소사유|취소 시/.test(p.textContent)) return true;
@@ -591,7 +630,9 @@ function installNaverDriver() {
     },
     /** 예약정보 탭: "확정" | "완료" */
     openTab(kind) {
-      const t = $$('[class*="BookingListTab__item"] a, [class*="BookingListTab__item"]').find((e) => new RegExp(`^${kind}\\d+$`).test(textOf(e)));
+      const re = new RegExp(`^${kind}\\d+$`);
+      const t = $$('[class*="BookingListTab__item"] a, [class*="BookingListTab__item"]').find((e) => re.test(textOf(e))) ||
+        clickables(sidePane() || document).find((e) => !inCalendar(e) && re.test(textOf(e)));
       if (!t) return { ok: false, why: `'${kind}' 탭을 못 찾음` };
       press(t);
       return { ok: true };
@@ -609,7 +650,8 @@ function installNaverDriver() {
     /** 확인 창이 떠 있으면 [확인]: 창(dialog · modal · layer · popup · alert) 안의 확인 · OK · 예 · 이용완료 단추.
         예약 카드 · 상세정보 안의 [이용완료]는 빼고 (다시 누르면 같은 창만 또 뜸) */
     confirm() {
-      const inCard = (e) => cards().some((c) => c.contains(e));
+      const cs = cards();
+      const inCard = (e) => cs.some((c) => c.contains(e));
       // 카드 · 상세정보의 [이용완료]는 옆에 [예약취소]가 있음 → 빼기. 마지막 '이용완료' 화면의 초록 [이용완료]는 혼자 있음 (현장 화면 10/6)
       const besideCancel = (e) => { for (let p = e.parentElement, i = 0; p && i < 3; p = p.parentElement, i++) if (clickables(p).some((x) => textOf(x) === "예약취소")) return true; return false; };
       const boxSel = '[role=dialog], [role=alertdialog], [class*="odal"], [class*="ialog"], [class*="ayer"], [class*="opup"], [class*="lert"], [class*="onfirm"]';
