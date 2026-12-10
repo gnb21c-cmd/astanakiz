@@ -216,7 +216,8 @@
           <div class="CustomerInfo__hist"><h3>지난 예약</h3>${(cust.hist || []).length > rows.length ? `<button type="button" class="more" data-more="1">더보기 &gt;</button>` : ""}
           ${rows.length ? `<ul>${rows.map(([st, d, t]) => `<li><span class="st">${st}</span> <span class="dt">${kdate(d, t)}</span></li>`).join("")}</ul>` : `<p>지난 예약이 없습니다.</p>`}</div></section>`;
       } else
-      if (shown.length === 1) {
+      // 새 판(?v2=1, 사장님 화면 12/11): 예약이 1건이어도 상세정보가 바로 뜨지 않고 탭(예약가능 n · 확정 n) + 목록 카드 한 장 · 카드의 이름 칸(>)을 눌러야 상세정보
+      if (shown.length === 1 && (!V2 || sel.d)) {
         const b = shown[0]; const [ap, hm] = ampm(b.time);
         panel = `<section class="BookingDetail__root__x9"><div class="BookingDetail__head">${sel.d ? `<button type="button" class="btn_back" onclick="go({sel:JSON.stringify(Object.assign({}, sel, { d: '' }))})">←</button>` : ""}<h2>예약 상세정보</h2><button type="button" class="btn_close" onclick="go({sel:''})"><svg width="10" height="10"></svg></button></div>
           <div class="BookingDetail__user"><span class="badge">${b.status}</span><strong>${mName(b.name)}</strong>${b.black ? `<span class="label label-black">블랙리스트</span>` : ""}${b.visitor ? `<span class="tag">대리예약</span>` : ""}<a href="#" data-cust="${b.no}">${visitText(b)}<svg width="6" height="10" aria-hidden="true"></svg></a></div>
@@ -226,7 +227,7 @@
           ${payHtml(b)}${b.status === "확정" ? (b.unpaid ? `<button type="button" class="wide" data-cancel="${b.no}">예약취소</button>` : `<button type="button" data-cancel="${b.no}">예약취소</button><button type="button" data-complete="${b.no}">이용완료</button>`) : ""}</section>`;
       } else
       panel = `<div><b>예약정보</b> <button type="button" onclick="go({sel:''})">닫기</button></div>
-        <ul>${["확정", "완료"].map((s) => `<li class="BookingListTab__item__WvfHs ${s === sel.s ? "BookingListTab__active__rhhuS" : ""}"><a href="#" class="BookingListTab__anchor__CNbqG" data-tab="${s}">${s}${n(s)}</a></li>`).join("")}</ul>
+        <ul>${V2 ? `<li class="BookingListTab__item__WvfHs"><a href="#" class="BookingListTab__anchor__CNbqG">예약가능${Math.max(0, capOf(sel.p, sel.t) - bs.filter((b) => b.status !== "취소").reduce((a, b) => a + left(b), 0))}</a></li>` : ""}${["확정", "완료"].map((s) => `<li class="BookingListTab__item__WvfHs ${s === sel.s ? "BookingListTab__active__rhhuS" : ""}"><a href="#" class="BookingListTab__anchor__CNbqG" data-tab="${s}">${s}${n(s)}</a></li>`).join("")}</ul>
         <div class="List__list-wrap__k2Lq9">${shown.map((b, i) => { const [ap, hm] = ampm(b.time); return `<div class="List__contents-box__aIuHh" ${i >= 2 ? "hidden" : ""}><div class="Summary__root__J7Cxm"><div class="Summary__profile__65ECc">
           <a href="#" class="Summary__user-area__d8i5K" data-tst_click_link="${b.no}"><span class="Summary__user-state__-w1Zi"><span class="label label-round" data-tst_booking_status="0">${b.status}</span></span>
           <span class="Summary__user-info__5U4rs"><span class="Summary__user-name__gnk40"><span class="Summary__name__MDiZ7">${mName(b.name)}</span>${b.black ? `<span class="label label-black">블랙리스트</span>` : ""}${b.visitor ? `<span class="label">대리예약</span>` : ""}</span><div class="Summary__user-state-label__uvLuO"><div><div class="text-info-sub"> ${visitText(b)}</div></div></div></span></a></div>

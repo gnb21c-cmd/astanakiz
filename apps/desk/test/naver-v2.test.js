@@ -60,7 +60,7 @@ test("새 판 표 (12/10): 예전 표와 같은 예약 · 시간 칸 숫자를 �
    → 데스크는 글자가 딱 '예약번호'인 칸에서 위로 올라가 카드 한 장을 찾음 (다른 '예약번호' · 탭 줄 · [닫기]를 품기 직전까지) */
 const all = (r) => JSON.stringify(r.bookings.map((b) => [b.no, b.name, b.phone, b.time, b.status, b.qty, b.doneCount, b.cancelCount, b.qtyCut, b.qtySrc, b.qtyBooked]).sort());
 for (const [label, base] of [["새 표", "&v2=1"], ["예전 표", ""]]) {
-  test(`카드 이름표가 바뀌어도 (${label}): 하루 읽기 · 목록 카드 이용완료 · 부분취소 상세 열기 · 결제한 예약 전액 취소가 그대로`, async () => {
+  test(`카드 이름표가 바뀌어도 (${label}): 하루 읽기 · 목록 카드 이용완료 · 부분취소 상세 열기 · 결제한 예약 전액 취소 · 1건 칸 이용완료가 그대로`, async () => {
     const a = await open(base + "&partial=1");
     const b = await open(base + "&partial=1&panel2=1");
     try {
@@ -87,12 +87,23 @@ for (const [label, base] of [["새 표", "&v2=1"], ["예전 표", ""]]) {
       assert.strictEqual(r3.bookings.find((x) => x.no === one.no).status, "완료", "이름표가 바뀐 목록 카드에서 이용완료");
       assert.strictEqual(r3.bookings.filter((x) => x.status === "완료").length, r2.bookings.filter((x) => x.status === "완료").length + 1, "다른 손님은 그대로");
       // 결제한 예약 취소 (BC 쓰리아웃 [전액 취소]): 목록 카드의 [예약취소] → '예약 취소'(환불기준) 화면 → 전액환불 → [예약 취소]
-      const paid = r3.bookings.find((x) => x.status === "확정" && x.pay !== "입금대기" && x.no !== one.no);
+      const alone = (x, r) => r.bookings.filter((y) => y.status === "확정" && y.time === x.time && y.product === x.product).length === 1;
+      const single = r3.bookings.find((x) => x.status === "확정" && x.pay !== "입금대기" && alone(x, r3));
+      assert.ok(single, "확정이 1건인 칸");
+      const paid = r3.bookings.find((x) => x.status === "확정" && x.pay !== "입금대기" && x.no !== one.no && x.no !== single.no);
       assert.ok(paid, "취소해 볼 결제한 예약");
       const k = await b.sync.cancelPaid({ day: "2026-10-05", time: paid.time, product: paid.product, no: paid.no, qty: paid.qty });
       assert.ok(k.ok, JSON.stringify(k));
       const refund = await b.page.evaluate((no) => JSON.parse(localStorage.getItem("mockNaver3"))["2026-10-05"].find((x) => x.no === no).refund, paid.no);
       assert.strictEqual(refund, "full", "이름표가 바뀐 화면에서도 전액환불로 취소");
+      // 예약이 1건인 칸 (사장님 화면 12/11): 새 판은 상세정보가 바로 뜨지 않고 탭 + 목록 카드 한 장 → 그 카드로 이용완료
+      const o1 = await b.sync.openSlot(single.product, single.time, "확정");
+      assert.ok(o1.ok, JSON.stringify(o1));
+      const st = await b.page.evaluate(() => window.__naver.read().cards.map((c) => [c.no, c.status, c.detail, c.canComplete]));
+      assert.deepStrictEqual(st, [[single.no, "확정", label === "새 표" ? false : true, true]], "1건 칸 = 새 표는 목록 카드 한 장 · 예전 표는 상세정보");
+      const k1 = await b.sync.complete({ day: "2026-10-05", no: single.no, time: single.time, product: single.product, name: single.name });
+      assert.ok(k1.ok, JSON.stringify(k1));
+      assert.strictEqual((await b.sync.loadDay("2026-10-05")).bookings.find((x) => x.no === single.no).status, "완료", "1건 칸도 이용완료");
     } finally {
       await a.browser.close();
       await b.browser.close();
