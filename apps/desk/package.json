@@ -32,7 +32,8 @@
         "from": "../../prototype/manual",
         "to": "manual",
         "filter": [
-          "*.jpg"
+          "*.jpg",
+          "sound/**/*.mp3"
         ]
       }
     ],

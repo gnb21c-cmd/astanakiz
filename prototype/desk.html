@@ -558,6 +558,7 @@ textarea.notein:focus { outline: none; border-color: var(--accent); }
 .qmany { display: inline-block; background: var(--yellow); color: var(--yellow-fg); font-weight: 800; border-radius: 6px; padding: 0 7px; line-height: 1.4; } /* 예약 수량 2장 이상 = 노랑 네모 · 빨강 글씨 (미입장 스티커처럼 · 사장님 10/16) */
 .golden { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
 .golden[hidden] { display: none; }
+.annline { margin: 2px 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(127, 127, 127, .1)); font-size: 13px; line-height: 1.55; }
 .golden .gbox { width: min(560px, 92%); background: var(--surface); border: 3px solid #F2C94C; border-radius: 18px; padding: 24px 26px; text-align: center; display: grid; gap: 12px; box-shadow: 0 24px 70px rgba(0,0,0,.5); }
 .golden .gtitle { font-size: 30px; font-weight: 900; color: #F2C94C; letter-spacing: 2px; }
 .golden .gmsg { margin: 0; font-size: 21px; font-weight: 800; line-height: 1.5; color: var(--ink); }
@@ -1062,12 +1063,13 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const SYNC_ROLE = (() => { try { return (SYNC && SYNC.role()) || ""; } catch (e) { return ""; } })();
   let OFFICE = SYNC_ROLE === "office"; // 체험판 '사무실 PC 화면 미리 보기'에서도 켬
   const SYNCV = { t0: Date.now(), st: null, info: null, snapAt: 0, snapText: "", dayOff: "", last: null, demo: false, stale: false, sentAt: 0, lastSnap: "" };
-  /* 안내 방송 (사장님 11/07) — 설정(두 PC 가 같이) · 이 PC 목소리 · 지금 방송 상태 (아래 announce) */
-  const ANN = { on: true, auto: true, again: 5, chime: true, bgm: true, golden: true, repeat: 1, rate: 0.95, volume: 1,
+  /* 안내 방송 (사장님 11/07) — 설정(두 PC 가 같이) · 이 PC 목소리 · 지금 방송 상태 (아래 announce)
+     12/11 사장님: 기계음 대신 소리 파일 — voiceSet(목소리 파일 kid · woman · man, tts = 예전 Windows 기계음) · goldenSound(종소리 · 빵빠레 · 국악 차임) · goldenDays(골든벨 하는 날) */
+  const ANN = { on: true, auto: true, again: 5, chime: true, bgm: true, golden: true, repeat: 1, rate: 0.95, volume: 1, voiceSet: "kid", goldenSound: "bell", goldenDays: "all",
     exitText: "퇴장 안내드립니다. {열쇠} 고객님 이용 시간이 끝났습니다. 다음 손님 입장을 위해 열쇠 반납해 주세요.",
     goldenText: "지금부터 모든 고객의 퇴장 시간 제한이 없어집니다. 자유로이 퇴장하시며 열쇠만 꼭 반납해 주세요." };
   const ANNV = { voice: "" };
-  const ANNS = { busy: "", token: 0, bgm: null, last: null, said: [], chimes: 0, bgms: 0 };
+  const ANNS = { busy: "", token: 0, bgm: null, last: null, said: [], chimes: 0, bgms: 0, played: [], bells: 0 };
   /* 글 칸 커서 되살리기 (사장님 10/26: 메모 칸을 눌러도 커서가 어쩌다 생기고 어쩌다 안 생겨 글이 안 써짐)
      설치한 앱(Electron · Windows)은 확인 창(confirm)을 닫은 뒤나 숨은 창(네이버 · 아마노 · 톡톡)이 잠깐 앞에 왔다 간 뒤
      창은 앞인데 키보드 포커스가 없어 글 칸에 커서가 안 생기는 일이 있음 →
@@ -2856,12 +2858,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
      이런 손님이 열쇠를 가지고 안에 있으면 골든벨(무제한 · 방송)을 하지 않고 기다림 → 그 손님이 퇴장(열쇠 반납)한 뒤 조건이 맞으면 그때 */
   const longBuy = (h) => !h.svc && ((h.plusT || 0) > 0 || (!h.walk && (bookings[TODAY] || []).some((x) => x.chainHead === h.id && x.slot > h.slot)));
   const goldenBlockers = () => holders().filter((h) => h.keys.length && longBuy(h));
+  /** 골든벨 하는 날 (사장님 12/11 — 운영 설정 → 안내 방송): 모든 요일 · 평일만 · 휴일만 (1시간 50분 제한이 있는 날 중에서) */
+  const goldenDayOk = (key) => (ANN.goldenDays === "weekday" ? !isHoliday(key) : ANN.goldenDays === "holiday" ? isHoliday(key) : true);
   function goldenCheck() {
     const G = RULES.golden;
     const was = goldenHold ? goldenHold.join(",") : "";
     goldenHold = null;
     const done = () => { if ((goldenHold ? goldenHold.join(",") : "") !== was) $("date").innerHTML = `${dateLabel(viewDay)}<small>${dayKind(viewDay)}</small>`; };
-    if (golden || !G.on || !timedDay(TODAY) || now < toMin(G.from)) return done();
+    if (golden || !G.on || !timedDay(TODAY) || !goldenDayOk(TODAY) || now < toMin(G.from)) return done();
     const n = holders().reduce((a, h) => a + h.keys.length, 0);
     if (n > G.keys) return done();
     const rest = restBooked();
@@ -2871,7 +2875,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     golden = { at: now, keys: n, rest };
     $("golden-sub").textContent = `${hm(now)} · 안에 있는 열쇠 ${n}개 · 남은 예약 ${rest}장 → 지금 열쇠와 앞으로 들어오는 손님 모두 무제한으로 바꿨어요`;
     $("golden").hidden = false;
-    annGoldenAuto(); // 안내 방송 (사장님 11/07): 배경음악과 함께 골든벨 멘트
+    annGoldenAuto(); // 안내 방송 (사장님 11/07 · 12/11): 소리 파일이면 종소리 → 골든벨 멘트 → 종소리 · 기계음이면 배경음악과 함께
     renderAll();
   }
   function renderAll() { manInject(TODAY); if (!OFFICE) { saveState(); evSync(); manPastSync(); hvSync(); cdbSync(); notesSync(); bcWatch(); } renderMaskChip(); $("now").textContent = hm(now); $("refresh-at").textContent = refreshText(); $("refresh-at").style.color = (naverErr || (bookings[TODAY] || []).some((b) => b.naverPending && b.naverWhy)) && !naverBusy ? "var(--red)" : ""; renderSlots(); renderRes(); renderKeys(); renderCars(); if (!OFFICE) goldenCheck(); renderMemoBoxes(); renderCapForce(); renderSyncChip(); renderRentBtn(); renderRevBtn(); fitTop(); }
@@ -3291,7 +3295,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (k === "naver") { const n = (RULES.capAuto.on ? 1 : 0) + (ST.view && ST.view.cfg && ST.view.cfg.on ? 1 : 0); return n ? `켜짐 ${n}` : "꺼짐"; }
     if (k === "etc") return WEV.name ? `${WEV.name} 이벤트` : "";
     if (k === "sync") return syncBadge();
-    if (k === "announce") return !ANN.on ? "꺼짐" : !SYN ? "음성 없음" : annKo().length ? `켜짐${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : "한국어 음성 없음";
+    if (k === "announce") return !ANN.on ? "꺼짐" : ANN.voiceSet !== "tts" ? `켜짐 · ${({ kid: "어린이", woman: "여성", man: "남성" })[ANN.voiceSet] || ""} 목소리${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : !SYN ? "음성 없음" : annKo().length ? `켜짐${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : "한국어 음성 없음";
     if (k === "cust") { if (!custList) { custLoad(); return ""; } const n = custList.filter((x) => x.bc).length; return n ? `BC ${n}명` : "BC · 마일리지 SKIP"; }
     return "";
   }
@@ -3635,7 +3639,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             <li>열쇠 ${RULES.keys}개 = 기본 ${RULES.baseKeys}개 + 유동 ${RULES.keys - RULES.baseKeys}개 · 좌석 ${RULES.seats}석</li>
             <li>열쇠 색: 예약 입장시간부터 1시간 50분까지 검정 → 2시간까지 분홍 → 그 뒤 빨강</li>
             <li>초과요금: 1:50:01부터 카운트, 2:00:00 정각 5,000원 · 10분이 꽉 찰 때마다 5,000원 × 열쇠 수</li>
-            <li>골든벨: 1시간 50분 제한이 있는 날 ${RULES.golden.from} 이후 안에 있는 열쇠 ${RULES.golden.keys}개 이하 · 남은 예약 ${RULES.golden.rest}장 이하 — 둘 다 되면 알림창 · 그때부터 모든 손님 무제한${golden ? ` (오늘 ${hm(golden.at)} 울림)` : ` (지금 열쇠 ${holders().reduce((a, h) => a + h.keys.length, 0)}개 · 남은 예약 ${restBooked()}장)`}</li>
+            <li>골든벨: 1시간 50분 제한이 있는 날(${({ all: "모든 요일", weekday: "평일만", holiday: "휴일만" })[ANN.goldenDays] || "모든 요일"} — 운영 설정 → 안내 방송) ${RULES.golden.from} 이후 안에 있는 열쇠 ${RULES.golden.keys}개 이하 · 남은 예약 ${RULES.golden.rest}장 이하 — 둘 다 되면 알림창 · 그때부터 모든 손님 무제한${golden ? ` (오늘 ${hm(golden.at)} 울림)` : ` (지금 열쇠 ${holders().reduce((a, h) => a + h.keys.length, 0)}개 · 남은 예약 ${restBooked()}장)`}</li>
             <li>네이버 예약 자동 불러오기: ${RULES.naverAuto.from}부터 매시 ${RULES.naverAuto.at.join("분 · ")}분 (${hm(autoUntil())}까지 — 기본 ${RULES.naverAuto.until} · 21:00 같은 늦은 회차가 있는 날은 그 회차 10분 전까지) · 그 사이에 들어온 예약은 [새로고침]</li>
           </ul>
 `;
@@ -7727,6 +7731,15 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   //   [퇴장 안내 방송] (열쇠판 위) = 누른 순간 분홍 열쇠(반납 시간 ~ 10분) 번호를 모아 읽음 · 빨강(이미 10분 넘음)과 직원 열쇠는 뺌
   //   골든벨이 울리면 배경음악과 함께 골든벨 멘트를 자동으로 (열쇠는 지금처럼 모두 무제한) · 알림음 · 배경음악은 데스크가 직접 만든 소리(저작권 없음)
   //   멘트 · 목소리 · 빠르기 · 크기 · 되풀이는 운영 설정 → 안내 방송 (목소리는 그 PC 것 · 나머지는 두 PC 가 같이)
+  /* 소리 파일 (사장님 12/11 — "기계음이 아닌 파일을 저장해 두고 그때그때 불러와 송출"): GPT 음성으로 만든 목소리 · 데스크용으로 새로 합성한 띵동 · 종소리 (apps/desk/tools/sound-make.py)
+       manual/sound/ — desk.html 옆 (설치본 · 고친 내용 묶음에 같이 들어감) · 목소리마다 1 ~ 45.mp3 · exit.mp3 · golden.mp3 · chime · bell · fanfare · gugak.mp3
+     퇴장 = 띵동 → 분홍 열쇠 번호 파일을 차례로 → 공통 멘트 / 골든벨 = 종소리 → 멘트 → 종소리 · 파일을 못 틀면 그 조각만 Windows 기계음으로 (방송이 빠지지 않게) */
+  const SND = "manual/sound/";
+  const ANN_SETS = [["kid", "어린이 (밝은 목소리)"], ["woman", "아나운서 · 여성"], ["man", "아나운서 · 남성"], ["tts", "Windows 기계음 (예전 · 멘트를 고칠 수 있음)"]];
+  const GOLD_SOUNDS = [["bell", "종소리"], ["fanfare", "빵빠레"], ["gugak", "국악 차임"]];
+  const GOLD_DAYS = [["all", "모든 요일"], ["weekday", "평일만"], ["holiday", "휴일만"]];
+  const ANN_FILE_TEXT = { exit: "이용 시간이 다 되었습니다. 정리하고 퇴장하시며 열쇠 반납해 주세요.", golden: "지금 시간부터 남아 계신 모든 분들의 이용 시간 제한이 없어집니다. 자유로이 퇴장하시되 열쇠는 꼭 반납해 주세요." };
+  const annFiles = () => ANN.voiceSet !== "tts";
   const SYN = typeof window.speechSynthesis !== "undefined" && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function" ? window.speechSynthesis : null;
   let annVoices = [];
   const annLoadVoices = () => { if (!SYN) return; try { annVoices = SYN.getVoices() || []; } catch (e) { annVoices = []; } if (sheet.mode === "settings" && sheet.tab === "announce") syncSheetSoon(); };
@@ -7741,6 +7754,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (v.rate >= 0.6 && v.rate <= 1.4) ANN.rate = v.rate;
     if (v.volume >= 0.1 && v.volume <= 1) ANN.volume = v.volume;
     for (const k of ["exitText", "goldenText"]) if (typeof v[k] === "string" && v[k].trim()) ANN[k] = v[k].slice(0, 300);
+    if (ANN_SETS.some(([k]) => k === v.voiceSet)) ANN.voiceSet = v.voiceSet;
+    if (GOLD_SOUNDS.some(([k]) => k === v.goldenSound)) ANN.goldenSound = v.goldenSound;
+    if (GOLD_DAYS.some(([k]) => k === v.goldenDays)) ANN.goldenDays = v.goldenDays;
   }
   const annSave = () => { const v = JSON.parse(JSON.stringify(ANN)); if (APP && window.desk.config) window.desk.config.set({ announce: v }); else try { localStorage.setItem("astanakiz-announce", JSON.stringify(v)); } catch (e) { /* 저장 못 해도 동작 */ } };
   const annSaveVoice = () => { if (APP && window.desk.config) window.desk.config.set({ annVoice: ANNV.voice }); else try { localStorage.setItem("astanakiz-annvoice", ANNV.voice); } catch (e) { /* 없음 */ } };
@@ -7750,6 +7766,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const annPink = () => holders().filter((h) => !(h.svc && !h.of)).flatMap((h) => h.keys.filter((k) => keyColor(h, k) === "pink")).sort((a, b) => a - b);
   const annKeys = (ks) => ks.map((k) => `${k}번`).join(", ");
   const annExitText = (ks) => ANN.exitText.replace(/\{열쇠\}/g, annKeys(ks));
+  /** 지금 설정으로 나갈 말 (단추 안내 · 마지막 방송 기록) */
+  const annLine = (kind, ks) => (annFiles() ? (kind === "golden" ? ANN_FILE_TEXT.golden : `${annKeys(ks)} — ${ANN_FILE_TEXT.exit}`) : kind === "golden" ? ANN.goldenText : annExitText(ks));
   /** 오디오 (알림음 · 배경음악) — 앱(Electron)은 누르지 않아도 소리가 남 · 체험판 브라우저는 한 번 누른 뒤부터 */
   let annCtx = null;
   const annAudio = () => { try { annCtx = annCtx || new (window.AudioContext || window.webkitAudioContext)(); if (annCtx.state === "suspended") annCtx.resume(); } catch (e) { annCtx = null; } return annCtx; };
@@ -7803,8 +7821,65 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       try { SYN.speak(u); } catch (e) { done(); }
     });
   }
-  /** 방송: 알림음 → 멘트(되풀이) · 골든벨은 배경음악을 깔고 */
-  async function announce(kind, text) {
+  /** 소리 파일 하나 틀기 — 끝나면 true · 못 틀면(파일 없음 · 막힘) false · 멈춤(annStop)이면 바로 풀림 · 30초 넘게 안 끝나면 다음으로
+      재생기 하나를 돌려 씀 (휴대폰 브라우저는 처음 누를 때 허락된 재생기만 이어서 소리를 냄 — 체험판) */
+  let annCur = null, annEl = null;
+  function annFile(rel) {
+    return new Promise((res) => {
+      let a = null, t = 0, fin = null;
+      const done = (ok) => { if (!fin) return; fin = null; clearTimeout(t); if (a) a.onended = a.onerror = null; if (annCur && annCur.a === a) annCur = null; res(ok); };
+      fin = done;
+      ANNS.played.push(rel);
+      if (ANNS.played.length > 80) ANNS.played.shift();
+      try { a = annEl || (annEl = new Audio()); a.src = SND + rel; } catch (e) { done(false); return; }
+      a.volume = Math.max(0, Math.min(1, ANN.volume));
+      annCur = { a, done };
+      t = setTimeout(() => done(true), 30000);
+      a.onended = () => done(true);
+      a.onerror = () => done(false);
+      try { const p = a.play(); if (p && p.catch) p.catch(() => done(false)); } catch (e) { done(false); }
+    });
+  }
+  /** 파일 방송 (사장님 12/11): 퇴장 = 띵동 → 번호들 → 공통 멘트 / 골든벨 = 종소리 → 멘트 → 종소리 · 되풀이는 번호 · 멘트만 */
+  async function annPlayFiles(kind, keys, tok) {
+    const V = `${ANN.voiceSet}/`, live = () => tok === ANNS.token;
+    const piece = async (rel, text) => { if (!live()) return false; if (!(await annFile(rel)) && live()) await annSay(text); return live(); };
+    const ding = async (rel) => {
+      if (!live()) return false;
+      if (await annFile(rel)) { if (rel === "chime.mp3") ANNS.chimes++; return live(); }
+      return live() && annSleep(annChime() * 1000, tok); // 파일을 못 틀면 데스크가 만든 띵동댕동 (annChime 이 chimes 를 셈)
+    };
+    if (kind === "golden") {
+      ANNS.bells++;
+      if (!(await ding(`${ANN.goldenSound}.mp3`)) || !(await annSleep(600, tok))) return;
+      for (let i = 0; i < ANN.repeat; i++) {
+        if (!(await piece(`${V}golden.mp3`, ANN_FILE_TEXT.golden))) return;
+        if (!(await annSleep(i < ANN.repeat - 1 ? 800 : 500, tok))) return;
+      }
+      ANNS.bells++;
+      await ding(`${ANN.goldenSound}.mp3`);
+      return;
+    }
+    if (ANN.chime && (!(await ding("chime.mp3")) || !(await annSleep(200, tok)))) return;
+    for (let i = 0; i < ANN.repeat; i++) {
+      for (const k of keys) if (!(await piece(`${V}${k}.mp3`, `${k}번`)) || !(await annSleep(120, tok))) return;
+      if (!(await piece(`${V}exit.mp3`, ANN_FILE_TEXT.exit))) return;
+      if (i < ANN.repeat - 1 && !(await annSleep(800, tok))) return;
+    }
+  }
+  /** 방송: 알림음 → 멘트(되풀이) · 골든벨은 배경음악을 깔고 — 소리 파일 목소리면 annPlayFiles (keys = 퇴장 안내 열쇠 번호) */
+  async function announce(kind, text, keys) {
+    if (annFiles()) {
+      annStop(true);
+      const tok = ++ANNS.token;
+      ANNS.busy = kind; renderAnnBtn();
+      try {
+        await annPlayFiles(kind, keys || [], tok);
+      } finally {
+        if (tok === ANNS.token) { ANNS.busy = ""; ANNS.last = { kind, text: annLine(kind, keys || []), at: hm(now) }; renderAnnBtn(); }
+      }
+      return;
+    }
     if (!SYN) { toast("이 PC 에서는 음성 방송을 할 수 없어요 (음성 합성 없음)", 6000); return; }
     if (!annKo().length) toast("이 PC 에 한국어 음성이 없어요 — Windows 설정 → 시간 및 언어 → 음성 → 음성 추가 → 한국어 (그동안 다른 목소리로 읽어요)", 8000);
     annStop(true);
@@ -7830,6 +7905,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function annStop(quiet) {
     ANNS.token++;
     try { if (SYN) SYN.cancel(); } catch (e) { /* 없음 */ }
+    const c = annCur; annCur = null;
+    if (c) { try { c.a.pause(); } catch (e) { /* 없음 */ } c.done(true); }
     if (ANNS.bgm) { ANNS.bgm.stop(); ANNS.bgm = null; }
     if (ANNS.busy) { ANNS.busy = ""; renderAnnBtn(); if (!quiet) toast("방송을 멈췄어요"); }
   }
@@ -7856,13 +7933,16 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     return { keys: [...keys].sort((a, b) => a - b), marks };
   }
   function annAutoTick() {
-    if (!ANN.on || !ANN.auto || OFFICE || ANNS.busy || !SYN || !annKo().length) return; // 한국어 음성이 없으면 자동으로는 안 함 (다른 말 목소리로 읽지 않게 · 수동은 알림과 함께)
+    if (!ANN.on || !ANN.auto || OFFICE || ANNS.busy) return;
+    if (!annFiles() && (!SYN || !annKo().length)) return; // 기계음인데 한국어 음성이 없으면 자동으로는 안 함 (다른 말 목소리로 읽지 않게 · 수동은 알림과 함께)
+    // 체험판(브라우저)은 화면을 한 번 누른 뒤부터 — 그 전에는 브라우저가 소리를 막아 들리지 않은 채 '부른 것'으로 지나가 버림 (시험 브라우저는 바로)
+    if (!APP && !navigator.webdriver && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) return;
     const d = annAutoDue();
     if (!d.keys.length) return;
     for (const x of d.marks) annDone.add(x);
     try { localStorage.setItem(ANN_DONE_KEY, JSON.stringify([...annDone].slice(-600))); } catch (e) { /* 저장 못 해도 동작 */ }
-    announce("exit", annExitText(d.keys));
-    toast(`자동 퇴장 안내 방송: ${annKeys(d.keys)}`, 4000);
+    announce("exit", annExitText(d.keys), d.keys);
+    if (APP) toast(`자동 퇴장 안내 방송: ${annKeys(d.keys)}`, 4000); // 체험판은 알림 글 없이 (12/11 — 소리 파일이라 체험판도 바로 방송 · 다른 알림 글을 덮지 않게)
   }
   /** 골든벨이 울린 순간 (goldenCheck) — 켜져 있으면 배경음악과 함께 */
   function annGoldenAuto() { if (ANN.on && ANN.golden && !OFFICE) announce("golden", ANN.goldenText); }
@@ -7874,35 +7954,39 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     b.classList.toggle("has", n > 0); b.classList.toggle("busy", !!ANNS.busy);
     b.disabled = !ANNS.busy && !n;
     b.innerHTML = ANNS.busy ? `방송 멈춤` : `퇴장 안내 방송${n ? ` <b class="num">${n}</b>` : ""}`;
-    b.title = ANNS.busy ? "누르면 방송을 멈춰요" : n ? `분홍 열쇠 ${annKeys(annPink())} — 누르면 "${annExitText(annPink())}"` : "지금 분홍 열쇠(반납 시간 ~ 10분)가 없어요";
+    b.title = ANNS.busy ? "누르면 방송을 멈춰요" : n ? `분홍 열쇠 ${annKeys(annPink())} — 누르면 ${annFiles() ? `띵동 → ${annKeys(annPink())} → "${ANN_FILE_TEXT.exit}"` : `"${annExitText(annPink())}"`}` : "지금 분홍 열쇠(반납 시간 ~ 10분)가 없어요";
   }
-  /** 운영 설정 → 안내 방송 */
+  /** 운영 설정 → 안내 방송 (12/11: 소리 파일 목소리 · 골든벨 소리 · 골든벨 하는 날 / 기계음을 고르면 예전처럼 멘트 · 목소리 · 빠르기) */
   function annPage() {
-    const ko = annKo(), v = annPickVoice(), dis = SYN ? "" : "disabled";
+    const files = annFiles(), ko = annKo(), v = annPickVoice(), dis = files || SYN ? "" : "disabled";
     const voiceOpts = (ko.length ? ko : annVoices).map((x) => `<option value="${esc(x.voiceURI)}" ${v && x.voiceURI === v.voiceURI ? "selected" : ""}>${esc(x.name)}${x.lang ? ` (${esc(x.lang)})` : ""}</option>`).join("");
-    const sel = (id, list, cur) => `<select id="${id}" class="cfg" style="width:110px" ${dis}>${list.map(([val, t]) => `<option value="${val}" ${String(cur) === String(val) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const sel = (id, list, cur, w = 110) => `<select id="${id}" class="cfg" style="width:${w}px">${list.map(([val, t]) => `<option value="${val}" ${String(cur) === String(val) ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     const last = ANNS.last ? `마지막 방송 ${esc(ANNS.last.at)} — ${esc(ANNS.last.text.slice(0, 60))}${ANNS.last.text.length > 60 ? "…" : ""}` : "아직 방송 안 함";
+    const gname = (GOLD_SOUNDS.find(([k]) => k === ANN.goldenSound) || GOLD_SOUNDS[0])[1];
     const html = `
       <div class="setcard plain stack"><b>안내 방송 <span class="help">POS PC 스피커(헤드폰) 출력 → 매장 앰프 · Windows 소리 출력 장치를 그 단자로</span></b>
         <label class="chk"><input type="checkbox" id="ann-on" ${ANN.on ? "checked" : ""}> <b>안내 방송 쓰기</b> <span class="help">열쇠판 위 [퇴장 안내 방송] · 골든벨 자동 방송</span></label>
-        <div class="field"><span class="label">목소리 <span class="help">${SYN ? (ko.length ? `이 PC 한국어 음성 ${ko.length}개` : `<b style="color:var(--amber)">한국어 음성이 없어요 — Windows 설정 → 시간 및 언어 → 음성 → 음성 추가 → 한국어</b>`) : "이 PC 에서는 음성 합성을 쓸 수 없어요"}</span></span>
-          <div class="btns" style="align-items:center"><select id="ann-voice" class="cfg" style="min-width:240px" ${dis}>${voiceOpts || `<option value="">(목소리 없음)</option>`}</select>
-            <label class="help" for="ann-rate">빠르기</label>${sel("ann-rate", [[0.8, "느리게"], [0.9, "조금 느리게"], [0.95, "보통"], [1.05, "조금 빠르게"], [1.15, "빠르게"]], ANN.rate)}
+        <div class="field"><span class="label">목소리 <span class="help">${files ? "GPT 음성으로 미리 만든 소리 파일 (기계음 아님) — 번호 1 ~ 45 · 멘트" : SYN ? (ko.length ? `이 PC 한국어 음성 ${ko.length}개` : `<b style="color:var(--amber)">한국어 음성이 없어요 — Windows 설정 → 시간 및 언어 → 음성 → 음성 추가 → 한국어</b>`) : "이 PC 에서는 음성 합성을 쓸 수 없어요"}</span></span>
+          <div class="btns" style="align-items:center">${sel("ann-set", ANN_SETS, ANN.voiceSet, 300)}
+            ${files ? "" : `<select id="ann-voice" class="cfg" style="min-width:240px" ${SYN ? "" : "disabled"}>${voiceOpts || `<option value="">(목소리 없음)</option>`}</select>
+            <label class="help" for="ann-rate">빠르기</label>${sel("ann-rate", [[0.8, "느리게"], [0.9, "조금 느리게"], [0.95, "보통"], [1.05, "조금 빠르게"], [1.15, "빠르게"]], ANN.rate)}`}
             <label class="help" for="ann-vol">크기</label>${sel("ann-vol", [[0.5, "50%"], [0.7, "70%"], [0.85, "85%"], [1, "100%"]], ANN.volume)}
             <label class="help" for="ann-rep">되풀이</label>${sel("ann-rep", [[1, "한 번"], [2, "두 번"], [3, "세 번"]], ANN.repeat)}</div></div>
-        <label class="chk"><input type="checkbox" id="ann-chime" ${ANN.chime ? "checked" : ""}> 멘트 앞에 알림음 (띵동댕동)</label>
+        <div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-chime" ${ANN.chime ? "checked" : ""}> 멘트 앞에 알림음 (띵동댕동)</label>${files ? `<button class="btn btn-sm" data-act="annHear" data-f="chime">띵동 듣기</button>` : ""}</div>
       </div>
-      <div class="setcard plain stack"><b>퇴장 안내 <span class="help">분홍 열쇠 번호 · {열쇠} 자리에 "3번, 12번, 27번"</span></b>
+      <div class="setcard plain stack"><b>퇴장 안내 <span class="help">${files ? "분홍 열쇠 번호를 차례로 부른 뒤 공통 멘트" : `분홍 열쇠 번호 · {열쇠} 자리에 "3번, 12번, 27번"`}</span></b>
         <div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-auto" ${ANN.auto ? "checked" : ""}> <b>자동 방송</b> — 열쇠가 분홍이 되는 순간 (1시간 50분)</label>
           <label class="help" for="ann-again">다시 한 번</label><select id="ann-again" class="cfg" style="width:150px">${[[0, "안 함"], [3, "3분 뒤"], [5, "5분 뒤 (1시간 55분)"]].map(([v, t]) => `<option value="${v}" ${ANN.again === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <span class="help">근무자는 열쇠판 위 [퇴장 안내 방송]으로 언제든 (그 순간 분홍 열쇠 모두) · 같은 때 분홍이 된 열쇠는 한 멘트로</span>
-        <textarea id="ann-exit" class="cfg anntext" rows="3" maxlength="300">${esc(ANN.exitText)}</textarea>
+        ${files ? `<p class="annline" id="ann-exit-line">${ANN.chime ? "띵동댕동 → " : ""}<b>"3번" → "12번"</b> (분홍 열쇠 번호 차례로) → "${ANN_FILE_TEXT.exit}"</p>` : `<textarea id="ann-exit" class="cfg anntext" rows="3" maxlength="300">${esc(ANN.exitText)}</textarea>`}
         <div class="btns"><button class="btn btn-sm" data-act="annTest" data-k="exit" ${dis}>시험 방송 (3번, 12번)</button><span class="help">지금 분홍 열쇠 ${annPink().length ? annKeys(annPink()) : "없음"}</span></div>
       </div>
       <div class="setcard plain stack"><b>골든벨 <span class="help">골든벨이 울리면 자동으로 · 열쇠는 지금처럼 모두 무제한</span></b>
         <label class="chk"><input type="checkbox" id="ann-golden" ${ANN.golden ? "checked" : ""}> 골든벨이 울리면 자동 방송</label>
-        <label class="chk"><input type="checkbox" id="ann-bgm" ${ANN.bgm ? "checked" : ""}> 배경음악 깔기 (데스크가 만든 밝은 음악)</label>
-        <textarea id="ann-gtext" class="cfg anntext" rows="3" maxlength="300">${esc(ANN.goldenText)}</textarea>
+        <div class="btns" style="align-items:center"><label class="help" for="ann-gdays"><b>골든벨 하는 날</b></label>${sel("ann-gdays", GOLD_DAYS, ANN.goldenDays, 130)}<span class="help">1시간 50분 제한이 있는 날 중에서 · 고른 날에만 골든벨(무제한)을 해요</span></div>
+        ${files ? `<div class="btns" style="align-items:center"><label class="help" for="ann-gsound"><b>골든벨 소리</b></label>${sel("ann-gsound", GOLD_SOUNDS, ANN.goldenSound, 130)}<button class="btn btn-sm" data-act="annHear" data-f="golden">소리 듣기</button></div>
+        <p class="annline" id="ann-golden-line">${esc(gname)} → "${ANN_FILE_TEXT.golden}" → ${esc(gname)}</p>` : `<label class="chk"><input type="checkbox" id="ann-bgm" ${ANN.bgm ? "checked" : ""}> 배경음악 깔기 (데스크가 만든 밝은 음악)</label>
+        <textarea id="ann-gtext" class="cfg anntext" rows="3" maxlength="300">${esc(ANN.goldenText)}</textarea>`}
         <div class="btns"><button class="btn btn-sm" data-act="annTest" data-k="golden" ${dis}>시험 방송</button><button class="btn btn-sm" data-act="annStop">방송 멈춤</button><span class="help" id="ann-last">${last}</span></div>
       </div>`;
     return { html };
@@ -7916,6 +8000,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     else if (t.id === "ann-rep") ANN.repeat = Number(t.value) || 1;
     else if (t.id === "ann-exit" || t.id === "ann-gtext") { const v = t.value.slice(0, 300); if (!v.trim()) return; ANN[t.id === "ann-exit" ? "exitText" : "goldenText"] = v; }
     else if (t.id === "ann-voice") { ANNV.voice = t.value; annSaveVoice(); return; }
+    else if (t.id === "ann-set" && ANN_SETS.some(([k]) => k === t.value)) { ANN.voiceSet = t.value; annSave(); renderAnnBtn(); syncSheetSoon(); return; } // 기계음 ↔ 파일: 칸이 바뀜
+    else if (t.id === "ann-gsound" && GOLD_SOUNDS.some(([k]) => k === t.value)) { ANN.goldenSound = t.value; annSave(); syncSheetSoon(); return; }
+    else if (t.id === "ann-gdays" && GOLD_DAYS.some(([k]) => k === t.value)) ANN.goldenDays = t.value;
     else return;
     annSave(); renderAnnBtn();
   }
@@ -7924,12 +8011,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (ANNS.busy) { annStop(); return; }
       const ks = annPink();
       if (!ks.length) { toast("지금 분홍 열쇠(반납 시간 ~ 10분)가 없어요"); return; }
-      announce("exit", annExitText(ks));
+      announce("exit", annExitText(ks), ks);
       toast(`퇴장 안내 방송: ${annKeys(ks)}`, 4000);
     },
     annGolden() { announce("golden", ANN.goldenText); },
-    annTest(btn) { if (btn.dataset.k === "golden") announce("golden", ANN.goldenText); else announce("exit", annExitText([3, 12])); },
+    annTest(btn) { if (btn.dataset.k === "golden") announce("golden", ANN.goldenText); else announce("exit", annExitText([3, 12]), [3, 12]); },
     annStop() { annStop(); },
+    /** 소리만 들어 보기 (띵동 · 골든벨 소리) */
+    annHear(btn) { annStop(true); const tok = ++ANNS.token; annFile(btn.dataset.f === "chime" ? "chime.mp3" : `${ANN.goldenSound}.mp3`).then((ok) => { if (!ok && tok === ANNS.token) toast("소리 파일을 못 틀었어요 — 데스크를 새 판으로 다시 켜 보세요"); }); },
   });
 
   // ── 두 PC 연결 (사장님 11/06): 현장 POS ↔ 사무실 PC · 같은 버전끼리 (앱 본체 desk-sync.js · docs/SYNC.md) ──
@@ -8064,7 +8153,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntWho", "ntWhoPick", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04 · 직원소통 12/08) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
     "staffAdd", "staffDel", "liveToggle", "svKeySave", "svKeyDel", "stToggle", "printMode", "drawerPin", "findPorts", "pickPort", "findPrinters", "pickPrinter", "bcFilter",
-    "annTest", "annStop", "syncRole", "syncCodeNew", "syncCodeSave", "syncRelaunch", "syncOpen", "syncDemo", "rentOpen"]);
+    "annTest", "annStop", "annHear", "syncRole", "syncCodeNew", "syncCodeSave", "syncRelaunch", "syncOpen", "syncDemo", "rentOpen"]);
   /* 새 판 바꾸기 (사장님 11/16 · 11/18 — "업뎃해" 한 판만 · 지웠다가 다시 설치하지 않게): 앱이 10분마다 GitHub 최신 판을 보기만 하다가 새 판이면 고친 내용만 받아 둠 → 위 띠 → 1분 뒤 데스크만 다시 켬
      체험판(앱 아님)은 없음 */
   const UPD_API = window.desk && window.desk.update ? window.desk.update : null;
@@ -8539,7 +8628,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   // 편집 칸을 내리면 왼쪽 줄 수 칸도 같이
   window.addEventListener("resize", () => { if (sheet.mode === "settings" && sheet.tab === "prints") tplFit(); }); // 편집 칸 글씨 크기 다시 (창 크기)
   document.addEventListener("change", (e) => { if (/^cap-(target|max|ceil|p1|p2|p3|boost)$/.test(e.target.id)) renderSheet(); if (e.target.id === "note-m") noteFlush(); }); // 숫자를 다 넣으면 계획 다시
-  window.__deskTest = { memo: () => JSON.parse(JSON.stringify(MEMO)), memoLoad: (v) => { memoLoad(v); renderAll(); }, keyGone, freeKeys, lostNow, rev: { targets: () => revTargets(), msg: (l) => revMsg(l), image: (l) => revImage(l), sent: () => revSent, rule: (last, day) => evRule(last, day), due: (d) => evDue(d), say: (l) => revSay(l), dueOf: (l) => revDue(l) }, CW, RT, qtyPicks: () => qtyPicks, rent: { list: () => rentals, payload: () => rentPayload(), RS, dirty: () => rentDirty() }, fitTop, golden: () => golden, goldenHold: () => goldenHold, longBuy: (id) => { const h = holders().find((x) => x.id === id); return h ? longBuy(h) : null; }, ann: { pink: () => annPink(), text: (ks) => annExitText(ks), state: () => ANNS, ANN, stop: () => annStop(), due: () => annAutoDue(), tick: () => annAutoTick() }, sync: SYNC_T, projection, capWalkOut, notes: () => Object.fromEntries(NOTES), evLoadCfg, today: () => TODAY, useDueText, printSecs, PRINT_: () => PRINT, sealOf, withSeal, SEAL, evSample: (i) => evSample(i), sealClear: () => sealCache.clear(), EV_: () => EV, liveSnap, LIVE, svcKeys: () => svcKeys, extScan, extFor: (id) => { const h = holders().find((x) => x.id === id || x.name === id); return h ? extFor(h) : null; }, addBooking: (...a) => { const b = booking(...a); return b.id; }, bk: (id) => (bookings[TODAY] || []).find((b) => b.id === id), useOf, holders2: () => holders().map((h) => ({ id: h.id, name: h.name, keys: h.keys.slice(), slot: h.slot, end: extEnd(h) })), planCaps, capRanges, capPlan, capRun, capApply, capTick, capMoving: () => capMoveN > 0, capTeamExtra, capState: () => JSON.parse(JSON.stringify(capState)), capLock: (ts) => { capState.locks = ts.slice(); saveCapState(); }, capKeysAt, capKeysParts, capWalkSold, capWalkDue: () => capWalkDue, returnKeys: (id, ks) => { const h = holders().find((x) => x.id === id); if (h) { returnKeys(h, ks); renderAll(); } }, capLog, capDemo, capMix, capNoHist, capForecast, capVisible, dayType, capPresent, RULES, walkin, setNow: (m) => { now = m; renderAll(); }, keyVals, receiptLines, escposParts, form: (v) => enterText(v), formFor: (v) => ticketText(v), splitForm, joinForms, lastPrint: () => LASTPRINT, BC2_: () => BC2, holders: () => holders(), LINE_COLS, receiptDocs, sendPrint, PRINT, renderSheet, sheet, evOf: (b) => evOf(b),
+  window.__deskTest = { memo: () => JSON.parse(JSON.stringify(MEMO)), memoLoad: (v) => { memoLoad(v); renderAll(); }, keyGone, freeKeys, lostNow, rev: { targets: () => revTargets(), msg: (l) => revMsg(l), image: (l) => revImage(l), sent: () => revSent, rule: (last, day) => evRule(last, day), due: (d) => evDue(d), say: (l) => revSay(l), dueOf: (l) => revDue(l) }, CW, RT, qtyPicks: () => qtyPicks, rent: { list: () => rentals, payload: () => rentPayload(), RS, dirty: () => rentDirty() }, fitTop, golden: () => golden, goldenHold: () => goldenHold, longBuy: (id) => { const h = holders().find((x) => x.id === id); return h ? longBuy(h) : null; }, ann: { pink: () => annPink(), text: (ks) => annExitText(ks), state: () => ANNS, ANN, dayOk: (k) => goldenDayOk(k), files: () => annFiles(), stop: () => annStop(), due: () => annAutoDue(), tick: () => annAutoTick() }, sync: SYNC_T, projection, capWalkOut, notes: () => Object.fromEntries(NOTES), evLoadCfg, today: () => TODAY, useDueText, printSecs, PRINT_: () => PRINT, sealOf, withSeal, SEAL, evSample: (i) => evSample(i), sealClear: () => sealCache.clear(), EV_: () => EV, liveSnap, LIVE, svcKeys: () => svcKeys, extScan, extFor: (id) => { const h = holders().find((x) => x.id === id || x.name === id); return h ? extFor(h) : null; }, addBooking: (...a) => { const b = booking(...a); return b.id; }, bk: (id) => (bookings[TODAY] || []).find((b) => b.id === id), useOf, holders2: () => holders().map((h) => ({ id: h.id, name: h.name, keys: h.keys.slice(), slot: h.slot, end: extEnd(h) })), planCaps, capRanges, capPlan, capRun, capApply, capTick, capMoving: () => capMoveN > 0, capTeamExtra, capState: () => JSON.parse(JSON.stringify(capState)), capLock: (ts) => { capState.locks = ts.slice(); saveCapState(); }, capKeysAt, capKeysParts, capWalkSold, capWalkDue: () => capWalkDue, returnKeys: (id, ks) => { const h = holders().find((x) => x.id === id); if (h) { returnKeys(h, ks); renderAll(); } }, capLog, capDemo, capMix, capNoHist, capForecast, capVisible, dayType, capPresent, RULES, walkin, setNow: (m) => { now = m; renderAll(); }, keyVals, receiptLines, escposParts, form: (v) => enterText(v), formFor: (v) => ticketText(v), splitForm, joinForms, lastPrint: () => LASTPRINT, BC2_: () => BC2, holders: () => holders(), LINE_COLS, receiptDocs, sendPrint, PRINT, renderSheet, sheet, evOf: (b) => evOf(b),
     evLog: (from) => { const L = evLog(from); return { from: L.from, count: L.count, people: Object.fromEntries([...L.people].map(([k, p]) => [k, JSON.parse(JSON.stringify(p))])) }; },
     // 장부에 지난 방문 한 줄 넣기: o = { day, n(네이버 순번, 기본 = 지금 완료 수), base, st("안내" | "성공"), due, from(장부 · 기본 지금 이벤트), no }
     evsPayload: () => evsPayload(),

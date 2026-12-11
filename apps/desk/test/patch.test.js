@@ -180,14 +180,19 @@ test("만들기(scripts/make-patch.js): 설치본과 같은 파일 — 동작 �
   const names = Object.keys(f);
   for (const n of ["src/boot.js", "src/main.js", "src/patch.js", "src/preload.js", "src/updater.js", "src/icon.png", "desk.html"]) assert.ok(names.includes(n), n);
   assert.ok(names.some((n) => /^manual\/.+\.jpg$/.test(n)), "설명서 사진");
+  // 안내 방송 소리 파일 (12/11): 목소리 3가지 × (번호 1 ~ 45 · 퇴장 · 골든벨) + 띵동 · 종소리 · 빵빠레 · 국악 차임 — 이름이 manual/… 라 이미 설치된 판도 받음
+  for (const v of ["kid", "woman", "man"]) for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "exit", "golden"]) assert.ok(names.includes(`manual/sound/${v}/${n}.mp3`), `${v}/${n}.mp3`);
+  for (const n of ["chime", "bell", "fanfare", "gugak"]) assert.ok(names.includes(`manual/sound/${n}.mp3`), n);
   assert.ok(names.every(P.safeRel), "모든 이름이 풀 수 있는 모양");
   const src = fs.readdirSync(path.join(__dirname, "..", "src")).filter((n) => !["build.json", "shell.json"].includes(n));
   assert.deepStrictEqual(names.filter((n) => n.startsWith("src/") && !/\/(build|shell)\.json$/.test(n)).map((n) => n.slice(4)).sort(), src.sort(), "src 폴더 그대로");
   const { info, text } = P.makePatch({ build: "2.31", tag: "v2.31", shell: SHELL, files: f });
-  assert.ok(info.size < 4 * 1024 * 1024, `묶음 ${Math.round(info.size / 1024)}KB`);
+  assert.ok(info.size < 8 * 1024 * 1024, `묶음 ${Math.round(info.size / 1024)}KB`); // 소리 파일(약 2MB)이 들어가 4MB → 8MB (12/11)
   const dir = tmp();
   P.stage(dir, info, text);
   assert.strictEqual(fs.readFileSync(path.join(dir, "2.31", "desk.html"), "utf8"), fs.readFileSync(path.join(__dirname, "..", "..", "..", "prototype", "desk.html"), "utf8"));
+  // 소리 파일도 desk.html 옆 manual/sound/ 에 그대로 풀림 (화면이 manual/sound/… 로 틂)
+  assert.ok(fs.readFileSync(path.join(dir, "2.31", "manual", "sound", "kid", "12.mp3")).equals(fs.readFileSync(path.join(__dirname, "..", "..", "..", "prototype", "manual", "sound", "kid", "12.mp3"))));
   // 껍데기 이름 (Electron 이 깔린 곳 — GitHub 이 만들 때는 늘 있음)
   let hasElectron = true;
   try { require.resolve("electron/package.json", { paths: [path.join(__dirname, "..")] }); } catch (e) { hasElectron = false; }

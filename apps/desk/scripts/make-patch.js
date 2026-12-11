@@ -1,7 +1,7 @@
 /* 고친 내용 묶음 만들기 (사장님 11/18 — "업뎃해" 하면 설치 파일 없이 고친 내용만 바꿈) · GitHub 이 설치 파일을 만들 때 (.github/workflows/build-win.yml)
    node scripts/make-patch.js shell                     → src/shell.json (껍데기 이름: Electron 큰 판 · boot.js 판 · 꾸러미) — 설치 파일 만들기 전에
    node scripts/make-patch.js bundle <폴더> <태그>       → <폴더>/desk-patch.json (작은 안내) · desk-patch-files.json (묶음)
-   묶음 = 설치본에 들어가는 것과 같은 파일: src/** (동작 파일) · desk.html (화면) · manual/*.jpg (설명서 사진)
+   묶음 = 설치본에 들어가는 것과 같은 파일: src/** (동작 파일) · desk.html (화면) · manual/*.jpg (설명서 사진) · manual/sound/ 아래 mp3 (안내 방송 소리 · 12/11)
    판(build) · 커밋(sha)은 src/build.json (workflow 가 먼저 적음) */
 "use strict";
 const fs = require("fs");
@@ -29,6 +29,9 @@ function collect() {
   files["desk.html"] = fs.readFileSync(path.join(ROOT, "prototype", "desk.html"));
   const man = path.join(ROOT, "prototype", "manual");
   if (fs.existsSync(man)) for (const n of fs.readdirSync(man).sort()) if (/\.jpg$/i.test(n)) files[`manual/${n}`] = fs.readFileSync(path.join(man, n));
+  // 안내 방송 소리 파일 (사장님 12/11): manual/sound/** — 묶음 이름은 manual/… 라서 이미 설치된 판(patch.js safeRel)도 받음
+  const snd = path.join(man, "sound");
+  if (fs.existsSync(snd)) for (const [r, buf] of Object.entries(walk(snd, "manual/sound", {}))) if (/\.mp3$/i.test(r)) files[r] = buf;
   return files;
 }
 function bundle(outDir, tag) {
