@@ -7738,6 +7738,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
        번호 1 ~ 45 는 사장님의 '1번 ~ 45번' 파일을 번호 사이 조용한 곳에서 원본 그대로 잘라 냄 (다시 압축 · 크기 맞춤 없음)
        골든벨 · 마지막 안내(exit) = 사장님 음성 그대로 (끝에 조용한 1초만 붙임 — 원래 파일은 '감사합니다' · '잊지 마세요' 뒤 쉼이 0.1 ~ 0.2초뿐이라 재생이 끝나며 끝소리가 잘려 들릴 수 있음)
        첫 안내(start) = 사장님 음성 그대로 (앞에 조용한 0.5초만 붙임 — 말이 0.02초 만에 시작해 소리가 켜지는 순간 첫소리가 잘려 들릴 수 있음)
+       앞 소리(intro) · 끝 차임(outro) (사장님 12/11 견본 그대로): 사장님 영상 소리 0 ~ 6초 · 1.5배 · 5 ~ 6초 페이드 아웃 · 6 ~ 7초 무음 → 7초에 "아스타나 …"
+         (intro 6.45초 + start 앞 쉼 0.55초) · 퇴장 안내 끝 → 마지막 안내 파일 뒤 쉼(약 1.1초) → 차임(사장님 알림 음악 · 7dB 줄임) · 되풀이해도 앞뒤에 한 번씩 · '알림음' 칸으로 켜고 끔
      골든벨 = 종소리 → 멘트 → 종소리 · 파일을 못 틀면 그 조각만 Windows 기계음으로 (방송이 빠지지 않게) */
   const SND = "manual/sound/";
   const ANN_SETS = [["aki", "아키 목소리 (사장님이 만든 안내 방송)"], ["woman", "여성 목소리 (안내 방송 파일)"], ["man", "남성 목소리 (안내 방송 파일)"], ["tts", "Windows 기계음 (예전 · 멘트를 고칠 수 있음)"]];
@@ -7746,7 +7748,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /** 목소리마다 멘트 (start 가 있으면 띵동 없이 그 말로 시작 · numGap = 번호 사이 쉼, 아키는 파일에 든 쉼 그대로) · golden 이 없으면 공통 골든벨 멘트
       gaps = 쉼(ms) [첫 안내 · 띵동 뒤, 번호 → 다시 안내, 다시 안내 → 번호, 번호 → 마지막 멘트] — 아키 파일은 끝에 쉼이 들어 있어 짧게 */
   const ANN_TEXTS = {
-    aki: { start: "아스타나 키즈 아키입니다. 이용 시간이 종료된 열쇠 번호 안내드립니다.", again: "다시 한 번 안내드립니다.", exit: "다음 이용객의 입장을 위해 퇴장해 주시고, 퇴장하실 때는 열쇠 반납하는 것을 잊지 마세요.", numGap: 0, gaps: [100, 300, 50, 300],
+    aki: { start: "아스타나 키즈 아키입니다. 이용 시간이 종료된 열쇠 번호 안내드립니다.", again: "다시 한 번 안내드립니다.", exit: "다음 이용객의 입장을 위해 퇴장해 주시고, 퇴장하실 때는 열쇠 반납하는 것을 잊지 마세요.", numGap: 0, gaps: [100, 300, 50, 300], intro: true, outro: true,
       golden: "아스타나 키즈 아키입니다. 현재 아스타나 키즈에 머무르고 계시는 모든 고객님들의 이용 시간 제한이 없어졌어요. 아쉬움이 남지 않게 원하시는 만큼 머무르시다가 9시 50분 전 언제든지 자유롭게 퇴장하세요. 감사합니다." },
     woman: { again: "다시 안내드립니다.", exit: "퇴장 시간이 되었습니다. 다음 예약분 입장을 위해 퇴장과 열쇠 반납 바랍니다.", numGap: 120, gaps: [200, 250, 300, 150] },
   };
@@ -7781,6 +7783,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const annExitText = (ks) => ANN.exitText.replace(/\{열쇠\}/g, annKeys(ks));
   /** 지금 설정으로 나갈 말 (단추 안내 · 마지막 방송 기록) */
   const annGoldenText = () => annText().golden || ANN_FILE_TEXT.golden;
+  /** 아키: 퇴장 안내 앞 소리(intro) · 끝 차임(outro) — '알림음' 칸으로 켜고 끔 */
+  const annBed = (k) => annFiles() && !!annText()[k] && ANN.chime;
   const annLine = (kind, ks) => { const T = annText(); return annFiles() ? (kind === "golden" ? annGoldenText() : `${T.start ? T.start + " " : ""}${annKeys(ks)} — ${T.again} ${annKeys(ks)} — ${T.exit}`) : kind === "golden" ? ANN.goldenText : annExitText(ks); };
   /** 오디오 (알림음 · 배경음악) — 앱(Electron)은 누르지 않아도 소리가 남 · 체험판 브라우저는 한 번 누른 뒤부터 */
   let annCtx = null;
@@ -7875,6 +7879,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       return;
     }
     const G = T.gaps;
+    const bed = async (k) => { if (!live()) return false; if (annBed(k)) await annFile(`${V}${k}.mp3`); return live(); }; // 못 틀면 그냥 지나감 (말은 그대로)
+    if (!(await bed("intro"))) return; // 아키: 앞 소리 6.45초 (끝 0.45초 무음) → 첫 안내 앞 쉼 0.55초 → 7초에 말
     if (T.start) { if (!(await piece(`${V}start.mp3`, T.start)) || !(await annSleep(G[0], tok))) return; } // 아키: 띵동 없이 첫 안내로
     else if (ANN.chime && (!(await ding("chime.mp3")) || !(await annSleep(G[0], tok)))) return;
     const nums = async () => { for (const k of keys) if (!(await piece(`${V}${k}.mp3`, `${k}번`)) || !(await annSleep(T.numGap, tok))) return false; return true; };
@@ -7885,6 +7891,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (!(await piece(`${V}exit.mp3`, T.exit))) return;
       if (i < ANN.repeat - 1 && !(await annSleep(800, tok))) return;
     }
+    await bed("outro"); // 아키: 마지막 안내 파일 끝 쉼(약 1.1초) 뒤 끝 차임 — 되풀이해도 맨 끝에 한 번
   }
   /** 방송: 알림음 → 멘트(되풀이) · 골든벨은 배경음악을 깔고 — 소리 파일 목소리면 annPlayFiles (keys = 퇴장 안내 열쇠 번호) */
   async function announce(kind, text, keys) {
@@ -7973,7 +7980,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     b.classList.toggle("has", n > 0); b.classList.toggle("busy", !!ANNS.busy);
     b.disabled = !ANNS.busy && !n;
     b.innerHTML = ANNS.busy ? `방송 멈춤` : `퇴장 안내 방송${n ? ` <b class="num">${n}</b>` : ""}`;
-    b.title = ANNS.busy ? "누르면 방송을 멈춰요" : n ? `분홍 열쇠 ${annKeys(annPink())} — 누르면 ${annFiles() ? `${annText().start ? `"${annText().start}"` : "띵동"} → ${annKeys(annPink())} → "${annText().again}" → ${annKeys(annPink())} → "${annText().exit}"` : `"${annExitText(annPink())}"`}` : "지금 분홍 열쇠(반납 시간 ~ 10분)가 없어요";
+    b.title = ANNS.busy ? "누르면 방송을 멈춰요" : n ? `분홍 열쇠 ${annKeys(annPink())} — 누르면 ${annFiles() ? `${annBed("intro") ? "앞 소리 → " : ""}${annText().start ? `"${annText().start}"` : "띵동"} → ${annKeys(annPink())} → "${annText().again}" → ${annKeys(annPink())} → "${annText().exit}"${annBed("outro") ? " → 끝 차임" : ""}` : `"${annExitText(annPink())}"`}` : "지금 분홍 열쇠(반납 시간 ~ 10분)가 없어요";
   }
   /** 운영 설정 → 안내 방송 (12/11: 소리 파일 목소리 · 골든벨 소리 · 골든벨 하는 날 / 기계음을 고르면 예전처럼 멘트 · 목소리 · 빠르기) */
   function annPage() {
@@ -7991,13 +7998,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             <label class="help" for="ann-rate">빠르기</label>${sel("ann-rate", [[0.8, "느리게"], [0.9, "조금 느리게"], [0.95, "보통"], [1.05, "조금 빠르게"], [1.15, "빠르게"]], ANN.rate)}`}
             <label class="help" for="ann-vol">크기</label>${sel("ann-vol", [[0.5, "50%"], [0.7, "70%"], [0.85, "85%"], [1, "100%"]], ANN.volume)}
             <label class="help" for="ann-rep">되풀이</label>${sel("ann-rep", [[1, "한 번"], [2, "두 번"], [3, "세 번"]], ANN.repeat)}</div></div>
-        <div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-chime" ${ANN.chime ? "checked" : ""}> 멘트 앞에 알림음 (띵동댕동)</label>${files ? `<button class="btn btn-sm" data-act="annHear" data-f="chime">띵동 듣기</button>` : ""}${files && annText().start ? `<span class="help">아키 목소리는 띵동 없이 첫 안내로 시작해요</span>` : ""}</div>
+        ${files && annText().intro ? `<div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-chime" ${ANN.chime ? "checked" : ""}> 안내 앞뒤 알림 소리 (앞 소리 6초 · 끝 차임)</label><button class="btn btn-sm" data-act="annHear" data-f="intro">앞 소리 듣기</button><button class="btn btn-sm" data-act="annHear" data-f="outro">끝 차임 듣기</button></div>`
+          : `<div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-chime" ${ANN.chime ? "checked" : ""}> 멘트 앞에 알림음 (띵동댕동)</label>${files ? `<button class="btn btn-sm" data-act="annHear" data-f="chime">띵동 듣기</button>` : ""}</div>`}
       </div>
       <div class="setcard plain stack"><b>퇴장 안내 <span class="help">${files ? "분홍 열쇠 번호 → 다시 안내 → 번호 → 공통 멘트" : `분홍 열쇠 번호 · {열쇠} 자리에 "3번, 12번, 27번"`}</span></b>
         <div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-auto" ${ANN.auto ? "checked" : ""}> <b>자동 방송</b> — 열쇠가 분홍이 되는 순간 (1시간 50분)</label>
           <label class="help" for="ann-again">다시 한 번</label><select id="ann-again" class="cfg" style="width:150px">${[[0, "안 함"], [3, "3분 뒤"], [5, "5분 뒤 (1시간 55분)"]].map(([v, t]) => `<option value="${v}" ${ANN.again === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
         <span class="help">근무자는 열쇠판 위 [퇴장 안내 방송]으로 언제든 (그 순간 분홍 열쇠 모두) · 같은 때 분홍이 된 열쇠는 한 멘트로</span>
-        ${files ? `<p class="annline" id="ann-exit-line">${annText().start ? `"${annText().start}" → ` : ANN.chime ? "띵동댕동 → " : ""}<b>"3번" → "12번"</b> (분홍 열쇠 번호 차례로) → "${annText().again}" → <b>"3번" → "12번"</b> → "${annText().exit}"</p>` : `<textarea id="ann-exit" class="cfg anntext" rows="3" maxlength="300">${esc(ANN.exitText)}</textarea>`}
+        ${files ? `<p class="annline" id="ann-exit-line">${annBed("intro") ? "앞 소리(6초) → " : ""}${annText().start ? `"${annText().start}" → ` : ANN.chime ? "띵동댕동 → " : ""}<b>"3번" → "12번"</b> (분홍 열쇠 번호 차례로) → "${annText().again}" → <b>"3번" → "12번"</b> → "${annText().exit}"${annBed("outro") ? " → 끝 차임" : ""}</p>` : `<textarea id="ann-exit" class="cfg anntext" rows="3" maxlength="300">${esc(ANN.exitText)}</textarea>`}
         <div class="btns"><button class="btn btn-sm" data-act="annTest" data-k="exit" ${dis}>시험 방송 (3번, 12번)</button><span class="help">지금 분홍 열쇠 ${annPink().length ? annKeys(annPink()) : "없음"}</span></div>
       </div>
       <div class="setcard plain stack"><b>골든벨 <span class="help">골든벨이 울리면 자동으로 · 열쇠는 지금처럼 모두 무제한</span></b>
@@ -8024,6 +8032,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     else if (t.id === "ann-gdays" && GOLD_DAYS.some(([k]) => k === t.value)) ANN.goldenDays = t.value;
     else return;
     annSave(); renderAnnBtn();
+    if (t.id === "ann-chime") syncSheetSoon(); // 안내 줄(띵동 · 앞 소리 · 끝 차임)도 바로
   }
   Object.assign(acts, {
     annExit() {
@@ -8037,7 +8046,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     annTest(btn) { if (btn.dataset.k === "golden") announce("golden", ANN.goldenText); else announce("exit", annExitText([3, 12]), [3, 12]); },
     annStop() { annStop(); },
     /** 소리만 들어 보기 (띵동 · 골든벨 소리) */
-    annHear(btn) { annStop(true); const tok = ++ANNS.token; annFile(btn.dataset.f === "chime" ? "chime.mp3" : `${ANN.goldenSound}.mp3`).then((ok) => { if (!ok && tok === ANNS.token) toast("소리 파일을 못 틀었어요 — 데스크를 새 판으로 다시 켜 보세요"); }); },
+    annHear(btn) { annStop(true); const tok = ++ANNS.token, f = btn.dataset.f; annFile(f === "chime" ? "chime.mp3" : f === "intro" || f === "outro" ? `${ANN.voiceSet}/${f}.mp3` : `${ANN.goldenSound}.mp3`).then((ok) => { if (!ok && tok === ANNS.token) toast("소리 파일을 못 틀었어요 — 데스크를 새 판으로 다시 켜 보세요"); }); },
   });
 
   // ── 두 PC 연결 (사장님 11/06): 현장 POS ↔ 사무실 PC · 같은 버전끼리 (앱 본체 desk-sync.js · docs/SYNC.md) ──

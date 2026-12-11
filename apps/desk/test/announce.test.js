@@ -210,10 +210,10 @@ const played = (p) => p.evaluate(() => window.__audio.slice());
 const idleOf = (p) => p.waitForFunction(() => !window.__deskTest.ann.state().busy, null, { timeout: 20000 });
 /** 퇴장 안내 한 번: 번호들 → 다시 안내 → 번호들 → 멘트 (띵동 빼고) */
 const exitSeq = (ks, v = "woman") => { const n = ks.map((k) => `${v}/${k}.mp3`); return [...n, `${v}/again.mp3`, ...n, `${v}/exit.mp3`]; };
-/** 아키 목소리 (사장님 12/11 · 기본): 첫 안내 → 번호들 → 다시 한 번 안내 → 번호들 → 마지막 안내 (띵동 없음) */
-const akiSeq = (ks) => ["aki/start.mp3", ...exitSeq(ks, "aki")];
+/** 아키 목소리 (사장님 12/11 · 기본): 앞 소리 → 첫 안내 → 번호들 → 다시 한 번 안내 → 번호들 → 마지막 안내 → 끝 차임 (띵동 없음) */
+const akiSeq = (ks, times = 1) => ["aki/intro.mp3", "aki/start.mp3", ...Array.from({ length: times }, () => exitSeq(ks, "aki")).flat(), "aki/outro.mp3"];
 
-test("아키 목소리 (사장님 12/11 · 기본): 퇴장 = 첫 안내 → 번호들 → 다시 한 번 안내 → 번호들 → 마지막 안내 (띵동 없이) · 골든벨 = 종소리 → 아키 골든벨 멘트 → 종소리 · 자동도", async () => {
+test("아키 목소리 (사장님 12/11 · 기본): 퇴장 = 앞 소리 → 첫 안내 → 번호들 → 다시 한 번 안내 → 번호들 → 마지막 안내 → 끝 차임 (띵동 없이) · 알림음 끄면 말만 · 골든벨 = 종소리 → 아키 골든벨 멘트 → 종소리", async () => {
   const browser = await launch();
   try {
     const page = await openFiles(browser, { auto: false });
@@ -221,17 +221,29 @@ test("아키 목소리 (사장님 12/11 · 기본): 퇴장 = 첫 안내 → 번�
     assert.strictEqual(await page.evaluate(() => window.__deskTest.ann.ANN.chime), true, "알림음이 켜져 있어도");
     const pink = await page.$$eval("#keys .key.pink", (e) => e.map((x) => Number(x.dataset.k)).sort((a, b) => a - b));
     assert.ok(pink.length >= 2);
-    assert.match(await page.getAttribute("#ann-btn", "title"), /^분홍 열쇠 .*번 — 누르면 "아스타나 키즈 아키입니다\. 이용 시간이 종료된 열쇠 번호 안내드립니다\." → .*번 → "다시 한 번 안내드립니다\." → .*번 → "다음 이용객의 입장을 위해 퇴장해 주시고, 퇴장하실 때는 열쇠 반납하는 것을 잊지 마세요\."/);
+    assert.match(await page.getAttribute("#ann-btn", "title"), /^분홍 열쇠 .*번 — 누르면 앞 소리 → "아스타나 키즈 아키입니다\. 이용 시간이 종료된 열쇠 번호 안내드립니다\." → .*번 → "다시 한 번 안내드립니다\." → .*번 → "다음 이용객의 입장을 위해 퇴장해 주시고, 퇴장하실 때는 열쇠 반납하는 것을 잊지 마세요\." → 끝 차임$/);
     await page.click("#ann-btn");
     await idleOf(page);
-    assert.deepStrictEqual(await played(page), akiSeq(pink), "띵동 없이 첫 안내 → 번호들 → 다시 한 번 → 번호들 → 마지막 안내");
+    assert.deepStrictEqual(await played(page), akiSeq(pink), "앞 소리 → 첫 안내 → 번호들 → 다시 한 번 → 번호들 → 마지막 안내 → 끝 차임");
     assert.deepStrictEqual(await said(page), [], "기계음은 안 씀");
     assert.match(await page.evaluate(() => window.__deskTest.ann.state().last.text), /^아스타나 키즈 아키입니다.*다시 한 번 안내드립니다.*열쇠 반납하는 것을 잊지 마세요\.$/);
-    // 되풀이 두 번 → 첫 안내는 한 번, 그 뒤 전부 두 번
+    // 되풀이 두 번 → 앞 소리 · 첫 안내 · 끝 차임은 한 번, 그 사이 전부 두 번
     await page.evaluate(() => { window.__deskTest.ann.ANN.repeat = 2; window.__audio = []; });
     await page.click("#ann-btn");
     await idleOf(page);
-    assert.deepStrictEqual(await played(page), akiSeq(pink).concat(exitSeq(pink, "aki")));
+    assert.deepStrictEqual(await played(page), akiSeq(pink, 2));
+    // 앞 소리 · 끝 차임 파일을 못 틀어도 말은 그대로 (기계음 없음)
+    await page.evaluate(() => { window.__deskTest.ann.ANN.repeat = 1; window.__audio = []; window.__audioFail = ["aki/intro.mp3", "aki/outro.mp3"]; });
+    await page.click("#ann-btn");
+    await idleOf(page);
+    assert.deepStrictEqual(await played(page), akiSeq(pink));
+    assert.deepStrictEqual(await said(page), [], "앞뒤 소리는 기계음으로 안 바꿈");
+    // 알림음을 끄면 앞 소리 · 끝 차임 없이 말만
+    await page.evaluate(() => { window.__deskTest.ann.ANN.chime = false; window.__audio = []; window.__audioFail = []; });
+    await page.click("#ann-btn");
+    await idleOf(page);
+    assert.deepStrictEqual(await played(page), akiSeq(pink).slice(1, -1));
+    await page.evaluate(() => { window.__deskTest.ann.ANN.chime = true; });
     // 첫 안내 파일을 못 틀면 그 말만 기계음, 나머지는 파일
     await page.evaluate(() => { window.__deskTest.ann.ANN.repeat = 1; window.__audio = []; window.__audioFail = ["aki/start.mp3"]; });
     await page.click("#ann-btn");
@@ -252,7 +264,20 @@ test("아키 목소리 (사장님 12/11 · 기본): 퇴장 = 첫 안내 → 번�
     await page.click('[data-t="announce"]');
     assert.match(await page.textContent('[data-t="announce"]'), /안내 방송\s*켜짐 · 아키 목소리 · 골든벨/);
     assert.deepStrictEqual(await page.$$eval("#ann-set option", (e) => e.map((x) => x.value)), ["aki", "woman", "man", "tts"], "아키 · 여성 · 남성 · 예전 기계음");
-    assert.match(await page.textContent("#ann-exit-line"), /^"아스타나 키즈 아키입니다\. 이용 시간이 종료된 열쇠 번호 안내드립니다\." → "3번" → "12번" \(분홍 열쇠 번호 차례로\) → "다시 한 번 안내드립니다\." → "3번" → "12번" → "다음 이용객의/);
+    assert.match(await page.textContent("#ann-exit-line"), /^앞 소리\(6초\) → "아스타나 키즈 아키입니다\. 이용 시간이 종료된 열쇠 번호 안내드립니다\." → "3번" → "12번" \(분홍 열쇠 번호 차례로\) → "다시 한 번 안내드립니다\." → "3번" → "12번" → "다음 이용객의 .*잊지 마세요\." → 끝 차임$/);
+    assert.match(await page.textContent("label:has(#ann-chime)"), /안내 앞뒤 알림 소리 \(앞 소리 6초 · 끝 차임\)/);
+    await page.evaluate(() => { window.__audio = []; });
+    await page.click('[data-act=annHear][data-f="intro"]');
+    await page.waitForTimeout(200);
+    await page.click('[data-act=annHear][data-f="outro"]');
+    await page.waitForTimeout(200);
+    assert.deepStrictEqual(await played(page), ["aki/intro.mp3", "aki/outro.mp3"], "앞 소리 듣기 · 끝 차임 듣기");
+    // 알림음 칸을 끄면 안내 줄에서도 빠짐
+    await page.uncheck("#ann-chime");
+    await page.waitForFunction(() => /^"아스타나/.test(document.getElementById("ann-exit-line").textContent));
+    assert.doesNotMatch(await page.textContent("#ann-exit-line"), /끝 차임/);
+    await page.check("#ann-chime");
+    await page.waitForFunction(() => /^앞 소리/.test(document.getElementById("ann-exit-line").textContent));
     assert.match(await page.textContent("#ann-golden-line"), /^종소리 → "아스타나 키즈 아키입니다\. 현재 아스타나 키즈에/);
     await page.evaluate(() => { window.__audio = []; });
     await page.click("[data-act=annTest][data-k=exit]");
@@ -274,6 +299,7 @@ test("아키 목소리 자동 퇴장 안내: 분홍이 되는 순간 그 번호�
     await page.evaluate(() => { const T = window.__deskTest, of = (k) => T.holders().find((h) => h.keys.includes(k)).id; T.returnKeys(of(24), [24]); T.returnKeys(of(26), [26]); window.__audio = []; });
     await page.evaluate(() => window.__deskTest.setNow(835));
     await page.waitForFunction(() => window.__audio.includes("aki/exit.mp3"), null, { timeout: 20000 });
+    await idleOf(page); // 끝 차임까지
     assert.deepStrictEqual(await played(page), akiSeq([2, 25]), "13:55 — 반납한 24 · 26번 빼고");
     assert.deepStrictEqual(await said(page), []);
     assert.deepStrictEqual(page.errs, []);
@@ -436,7 +462,7 @@ test("골든벨 하는 날 규칙: 모든 요일 = 늘 · 평일만 = 토 · 일
   }
 });
 
-test("진짜 소리 파일: 아키 · 여성 · 남성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨 · 아키 첫 안내) + 띵동 · 종소리 · 빵빠레 · 국악 차임이 모두 열리고 길이가 알맞음", async () => {
+test("진짜 소리 파일: 아키 · 여성 · 남성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨 · 아키 첫 안내 · 앞 소리 · 끝 차임) + 띵동 · 종소리 · 빵빠레 · 국악 차임이 모두 열리고 길이가 알맞음", async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -444,7 +470,7 @@ test("진짜 소리 파일: 아키 · 여성 · 남성 목소리 (번호 1 ~ 45 
     const r = await page.evaluate(async () => {
       const len = (rel) => new Promise((res) => { const a = new Audio("manual/sound/" + rel); a.preload = "metadata"; a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(-1); setTimeout(() => res(-2), 8000); });
       const out = {};
-      for (const v of ["aki", "woman", "man"]) for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden", ...(v === "aki" ? ["start"] : [])]) out[`${v}/${n}`] = await len(`${v}/${n}.mp3`);
+      for (const v of ["aki", "woman", "man"]) for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden", ...(v === "aki" ? ["start", "intro", "outro"] : [])]) out[`${v}/${n}`] = await len(`${v}/${n}.mp3`);
       for (const n of ["chime", "bell", "fanfare", "gugak"]) out[n] = await len(`${n}.mp3`);
       return out;
     });
@@ -453,7 +479,7 @@ test("진짜 소리 파일: 아키 · 여성 · 남성 목소리 (번호 1 ~ 45 
       const [lo, hi] = /^\d+$/.test(name) ? [0.3, 2.6] : name === "again" ? [0.6, 3] : name === "exit" ? [3, 9] : name === "golden" ? (k === "aki/golden" ? [15, 20] : [5, 14]) : [2, 7]; // 아키 골든벨은 긴 멘트 (17.8초)
       return !(d >= lo && d <= hi);
     });
-    assert.strictEqual(Object.keys(r).length, 149);
+    assert.strictEqual(Object.keys(r).length, 151);
     assert.deepStrictEqual(bad, [], "열리지 않거나 길이가 이상한 파일");
   } finally {
     await browser.close();
