@@ -2,12 +2,13 @@
 """안내 방송 소리 파일 만들기 (사장님 12/11) — prototype/manual/sound/ 에 저장 → 설치본 · 고친 내용 묶음에 같이 들어감
 
   python3 apps/desk/tools/sound-make.py fx                 띵동(chime) · 종소리(bell) · 빵빠레(fanfare) · 국악 차임(gugak) — 여기서 직접 합성 (저작권 없음)
-  python3 apps/desk/tools/sound-make.py voice kid woman man   GPT 음성(OpenAI TTS)으로 번호 1~45 · 퇴장 멘트 · 골든벨 멘트
+  python3 apps/desk/tools/sound-make.py voice woman         GPT 음성(OpenAI TTS)으로 번호 1~45 · '다시 안내드립니다' · 퇴장 멘트 · 골든벨 멘트
   python3 apps/desk/tools/sound-make.py check               만든 목소리를 받아쓰기로 다시 확인만
 
-- 목소리: kid = 어린이(밝은, shimmer 를 조금 높임) · woman = 아나운서 여성(nova) · man = 아나운서 남성(ash)
+- 목소리: woman = 아나운서 여성(nova) 하나로 통일 (사장님 12/11 — "느림보 같거나 또렷하지 않다 · 여성 목소리로 통일" → 어린이 · 남성은 뺌, 늘어지지 않게 보통 빠르기)
 - 파일마다 앞뒤 무음을 자르고 크기를 맞춘 mp3 (모노 · 64kbps) · 만든 뒤 받아쓰기(gpt-4o-transcribe)로 멘트와 같은지 보고 다르면 다시 만듦 (3번까지)
-- 멘트를 바꾸면 아래 EXIT · GOLDEN 을 고치고 voice 를 다시 (데스크 desk.html 의 ANN_FILE_TEXT 도 같이)
+- 멘트를 바꾸면 아래 EXIT · AGAIN · GOLDEN 을 고치고 voice 를 다시 (데스크 desk.html 의 ANN_FILE_TEXT 도 같이)
+- 퇴장 안내 순서 (사장님 12/11): 띵동 → 번호들 → AGAIN → 번호들 → EXIT
 - OpenAI 열쇠는 환경(OPENAI_API_KEY 또는 작업 환경 프록시)에서 — 저장소 · 대화에 쓰지 않음 · 합성(fx)은 numpy 필요(pip install numpy) · ffmpeg(libmp3lame · rubberband)
 """
 import base64
@@ -24,15 +25,14 @@ import urllib.request
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.join(ROOT, "prototype", "manual", "sound")
 KEYS = 45
-EXIT = "이용 시간이 다 되었습니다. 정리하고 퇴장하시며 열쇠 반납해 주세요."
+EXIT = "퇴장 시간이 되었습니다. 다음 예약분 입장을 위해 퇴장과 열쇠 반납 바랍니다."
+AGAIN = "다시 안내드립니다."
 GOLDEN = "지금 시간부터 남아 계신 모든 분들의 이용 시간 제한이 없어집니다. 자유로이 퇴장하시되 열쇠는 꼭 반납해 주세요."
 
 SETS = {
-    "kid": {"voice": "shimmer", "pitch": 1.19, "how": "여섯 살쯤 된 어린이가 키즈카페 안내 방송을 하듯, 해맑고 귀엽고 밝은 목소리로 또박또박 말해 주세요. 너무 빠르지 않게."},
-    "woman": {"voice": "nova", "pitch": None, "how": "키즈카페 매장 안내 방송 아나운서입니다. 또렷하고 친절하고 차분한 말투로, 넓은 매장에서도 잘 들리게 조금 천천히 말해 주세요."},
-    "man": {"voice": "ash", "pitch": None, "how": "키즈카페 매장 안내 방송 아나운서입니다. 또렷하고 친절하고 차분한 말투로, 넓은 매장에서도 잘 들리게 조금 천천히 말해 주세요."},
+    "woman": {"voice": "nova", "pitch": None, "how": "키즈카페 매장 안내 방송 아나운서입니다. 밝고 또렷한 목소리로, 늘어지지 않게 보통 빠르기로 또박또박 말해 주세요. 문장 끝을 흐리지 말고 분명하게, 넓은 매장에서도 한 번에 알아듣게."},
 }
-NUM_HOW = " 지금은 열쇠 번호 하나만 부릅니다. '삼 번'처럼 한자어 숫자로 또박또박 분명하게, 끝을 살짝 올려 다음 번호가 이어지는 느낌으로."
+NUM_HOW = " 지금은 열쇠 번호 하나만 부릅니다. '삼 번'처럼 한자어 숫자로 짧고 또렷하게, 늘어지지 않게."
 
 API = "https://api.openai.com/v1"
 
@@ -123,13 +123,13 @@ def voice(sets):
     jobs = []
     for sn in sets:
         if sn not in SETS:
-            sys.exit(f"모르는 목소리: {sn} (kid · woman · man)")
+            sys.exit(f"모르는 목소리: {sn} (woman)")
         jobs += [(sn, str(k), f"{k}번", k) for k in range(1, KEYS + 1)]
-        jobs += [(sn, "exit", EXIT, None), (sn, "golden", GOLDEN, None)]
+        jobs += [(sn, "exit", EXIT, None), (sn, "again", AGAIN, None), (sn, "golden", GOLDEN, None)]
     bad = []
     with cf.ThreadPoolExecutor(8) as ex:
         for sn, name, ok, heard, tries in ex.map(lambda j: make_clip(*j), jobs):
-            if not ok or tries > 1 or name in ("exit", "golden"):
+            if not ok or tries > 1 or name in ("exit", "again", "golden"):
                 print(f"{sn}/{name}: {'OK' if ok else '다름'} ({tries}번) — {heard}")
             if not ok:
                 bad.append(f"{sn}/{name}")
@@ -147,7 +147,7 @@ def check():
             h = transcribe(os.path.join(d, f"{k}.mp3"))
             if not same(f"{k}번", h, k):
                 bad.append((sn, k, h))
-        for name, text in (("exit", EXIT), ("golden", GOLDEN)):
+        for name, text in (("exit", EXIT), ("again", AGAIN), ("golden", GOLDEN)):
             h = transcribe(os.path.join(d, f"{name}.mp3"))
             print(f"{sn}/{name}: {h}")
             if not same(text, h):
@@ -323,7 +323,7 @@ if __name__ == "__main__":
         bad = []
         for item in sys.argv[2:]:
             sn, name = item.split("/")
-            text, key = (EXIT, None) if name == "exit" else (GOLDEN, None) if name == "golden" else (f"{int(name)}번", int(name))
+            text, key = {"exit": (EXIT, None), "again": (AGAIN, None), "golden": (GOLDEN, None)}.get(name) or (f"{int(name)}번", int(name))
             r = make_clip(sn, name, text, key)
             print(f"{r[0]}/{r[1]}: {'OK' if r[2] else '다름'} ({r[4]}번) — {r[3]}")
             if not r[2]:
