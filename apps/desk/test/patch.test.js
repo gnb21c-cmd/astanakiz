@@ -180,8 +180,8 @@ test("만들기(scripts/make-patch.js): 설치본과 같은 파일 — 동작 �
   const names = Object.keys(f);
   for (const n of ["src/boot.js", "src/main.js", "src/patch.js", "src/preload.js", "src/updater.js", "src/icon.png", "desk.html"]) assert.ok(names.includes(n), n);
   assert.ok(names.some((n) => /^manual\/.+\.jpg$/.test(n)), "설명서 사진");
-  // 안내 방송 소리 파일 (12/11): 여성 · 남성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨) + 띵동 · 종소리 · 빵빠레 · 국악 차임 — 이름이 manual/… 라 이미 설치된 판도 받음
-  for (const v of ["woman", "man"]) for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden"]) assert.ok(names.includes(`manual/sound/${v}/${n}.mp3`), `${v}/${n}.mp3`);
+  // 안내 방송 소리 파일 (12/11): 아키 · 여성 · 남성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨 · 아키 첫 안내) + 띵동 · 종소리 · 빵빠레 · 국악 차임 — 이름이 manual/… 라 이미 설치된 판도 받음
+  for (const v of ["aki", "woman", "man"]) for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden", ...(v === "aki" ? ["start"] : [])]) assert.ok(names.includes(`manual/sound/${v}/${n}.mp3`), `${v}/${n}.mp3`);
   for (const n of ["chime", "bell", "fanfare", "gugak"]) assert.ok(names.includes(`manual/sound/${n}.mp3`), n);
   assert.ok(names.every(P.safeRel), "모든 이름이 풀 수 있는 모양");
   const src = fs.readdirSync(path.join(__dirname, "..", "src")).filter((n) => !["build.json", "shell.json"].includes(n));
@@ -192,7 +192,7 @@ test("만들기(scripts/make-patch.js): 설치본과 같은 파일 — 동작 �
   P.stage(dir, info, text);
   assert.strictEqual(fs.readFileSync(path.join(dir, "2.31", "desk.html"), "utf8"), fs.readFileSync(path.join(__dirname, "..", "..", "..", "prototype", "desk.html"), "utf8"));
   // 소리 파일도 desk.html 옆 manual/sound/ 에 그대로 풀림 (화면이 manual/sound/… 로 틂)
-  assert.ok(fs.readFileSync(path.join(dir, "2.31", "manual", "sound", "woman", "12.mp3")).equals(fs.readFileSync(path.join(__dirname, "..", "..", "..", "prototype", "manual", "sound", "woman", "12.mp3"))));
+  for (const rel of [["woman", "12.mp3"], ["aki", "17.mp3"], ["aki", "golden.mp3"]]) assert.ok(fs.readFileSync(path.join(dir, "2.31", "manual", "sound", ...rel)).equals(fs.readFileSync(path.join(__dirname, "..", "..", "..", "prototype", "manual", "sound", ...rel))), rel.join("/"));
   // 껍데기 이름 (Electron 이 깔린 곳 — GitHub 이 만들 때는 늘 있음)
   let hasElectron = true;
   try { require.resolve("electron/package.json", { paths: [path.join(__dirname, "..")] }); } catch (e) { hasElectron = false; }
