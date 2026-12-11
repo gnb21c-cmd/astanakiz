@@ -180,8 +180,8 @@ test("만들기(scripts/make-patch.js): 설치본과 같은 파일 — 동작 �
   const names = Object.keys(f);
   for (const n of ["src/boot.js", "src/main.js", "src/patch.js", "src/preload.js", "src/updater.js", "src/icon.png", "desk.html"]) assert.ok(names.includes(n), n);
   assert.ok(names.some((n) => /^manual\/.+\.jpg$/.test(n)), "설명서 사진");
-  // 안내 방송 소리 파일 (12/11): 여성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨) + 띵동 · 종소리 · 빵빠레 · 국악 차임 — 이름이 manual/… 라 이미 설치된 판도 받음
-  for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden"]) assert.ok(names.includes(`manual/sound/woman/${n}.mp3`), `woman/${n}.mp3`);
+  // 안내 방송 소리 파일 (12/11): 여성 · 남성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨) + 띵동 · 종소리 · 빵빠레 · 국악 차임 — 이름이 manual/… 라 이미 설치된 판도 받음
+  for (const v of ["woman", "man"]) for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden"]) assert.ok(names.includes(`manual/sound/${v}/${n}.mp3`), `${v}/${n}.mp3`);
   for (const n of ["chime", "bell", "fanfare", "gugak"]) assert.ok(names.includes(`manual/sound/${n}.mp3`), n);
   assert.ok(names.every(P.safeRel), "모든 이름이 풀 수 있는 모양");
   const src = fs.readdirSync(path.join(__dirname, "..", "src")).filter((n) => !["build.json", "shell.json"].includes(n));

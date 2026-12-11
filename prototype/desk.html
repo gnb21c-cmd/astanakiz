@@ -1064,7 +1064,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   let OFFICE = SYNC_ROLE === "office"; // 체험판 '사무실 PC 화면 미리 보기'에서도 켬
   const SYNCV = { t0: Date.now(), st: null, info: null, snapAt: 0, snapText: "", dayOff: "", last: null, demo: false, stale: false, sentAt: 0, lastSnap: "" };
   /* 안내 방송 (사장님 11/07) — 설정(두 PC 가 같이) · 이 PC 목소리 · 지금 방송 상태 (아래 announce)
-     12/11 사장님: 기계음 대신 소리 파일 — voiceSet(woman = 여성 목소리 파일 하나로 통일 · tts = 예전 Windows 기계음) · goldenSound(종소리 · 빵빠레 · 국악 차임) · goldenDays(골든벨 하는 날) */
+     12/11 사장님: 기계음 대신 소리 파일 — voiceSet(woman = 여성 · man = 남성 목소리 파일 · tts = 예전 Windows 기계음) · goldenSound(종소리 · 빵빠레 · 국악 차임) · goldenDays(골든벨 하는 날) */
   const ANN = { on: true, auto: true, again: 5, chime: true, bgm: true, golden: true, repeat: 1, rate: 0.95, volume: 1, voiceSet: "woman", goldenSound: "bell", goldenDays: "all",
     exitText: "퇴장 안내드립니다. {열쇠} 고객님 이용 시간이 끝났습니다. 다음 손님 입장을 위해 열쇠 반납해 주세요.",
     goldenText: "지금부터 모든 고객의 퇴장 시간 제한이 없어집니다. 자유로이 퇴장하시며 열쇠만 꼭 반납해 주세요." };
@@ -3295,7 +3295,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (k === "naver") { const n = (RULES.capAuto.on ? 1 : 0) + (ST.view && ST.view.cfg && ST.view.cfg.on ? 1 : 0); return n ? `켜짐 ${n}` : "꺼짐"; }
     if (k === "etc") return WEV.name ? `${WEV.name} 이벤트` : "";
     if (k === "sync") return syncBadge();
-    if (k === "announce") return !ANN.on ? "꺼짐" : ANN.voiceSet !== "tts" ? `켜짐 · 여성 목소리${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : !SYN ? "음성 없음" : annKo().length ? `켜짐${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : "한국어 음성 없음";
+    if (k === "announce") return !ANN.on ? "꺼짐" : ANN.voiceSet !== "tts" ? `켜짐 · ${ANN.voiceSet === "man" ? "남성" : "여성"} 목소리${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : !SYN ? "음성 없음" : annKo().length ? `켜짐${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : "한국어 음성 없음";
     if (k === "cust") { if (!custList) { custLoad(); return ""; } const n = custList.filter((x) => x.bc).length; return n ? `BC ${n}명` : "BC · 마일리지 SKIP"; }
     return "";
   }
@@ -7732,11 +7732,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   //   골든벨이 울리면 배경음악과 함께 골든벨 멘트를 자동으로 (열쇠는 지금처럼 모두 무제한) · 알림음 · 배경음악은 데스크가 직접 만든 소리(저작권 없음)
   //   멘트 · 목소리 · 빠르기 · 크기 · 되풀이는 운영 설정 → 안내 방송 (목소리는 그 PC 것 · 나머지는 두 PC 가 같이)
   /* 소리 파일 (사장님 12/11 — "기계음이 아닌 파일을 저장해 두고 그때그때 불러와 송출"): GPT 음성으로 만든 목소리 · 데스크용으로 새로 합성한 띵동 · 종소리 (apps/desk/tools/sound-make.py)
-       manual/sound/ — desk.html 옆 (설치본 · 고친 내용 묶음에 같이 들어감) · woman/1 ~ 45.mp3 · again.mp3 · exit.mp3 · golden.mp3 · chime · bell · fanfare · gugak.mp3
-     퇴장 = 띵동 → 분홍 열쇠 번호들 → "다시 안내드립니다." → 번호들 → "퇴장 시간이 되었습니다 …" (사장님 12/11 · 여성 목소리로 통일)
+       manual/sound/ — desk.html 옆 (설치본 · 고친 내용 묶음에 같이 들어감) · woman · man/1 ~ 45.mp3 · again.mp3 · exit.mp3 · golden.mp3 · chime · bell · fanfare · gugak.mp3
+     퇴장 = 띵동 → 분홍 열쇠 번호들 → "다시 안내드립니다." → 번호들 → "퇴장 시간이 되었습니다 …" (사장님 12/11 · 여성(nova) · 남성(cedar) — 견본 목소리)
      골든벨 = 종소리 → 멘트 → 종소리 · 파일을 못 틀면 그 조각만 Windows 기계음으로 (방송이 빠지지 않게) */
   const SND = "manual/sound/";
-  const ANN_SETS = [["woman", "여성 목소리 (안내 방송 파일)"], ["tts", "Windows 기계음 (예전 · 멘트를 고칠 수 있음)"]];
+  const ANN_SETS = [["woman", "여성 목소리 (안내 방송 파일)"], ["man", "남성 목소리 (안내 방송 파일)"], ["tts", "Windows 기계음 (예전 · 멘트를 고칠 수 있음)"]];
   const GOLD_SOUNDS = [["bell", "종소리"], ["fanfare", "빵빠레"], ["gugak", "국악 차임"]];
   const GOLD_DAYS = [["all", "모든 요일"], ["weekday", "평일만"], ["holiday", "휴일만"]];
   const ANN_FILE_TEXT = { again: "다시 안내드립니다.", exit: "퇴장 시간이 되었습니다. 다음 예약분 입장을 위해 퇴장과 열쇠 반납 바랍니다.", golden: "지금 시간부터 남아 계신 모든 분들의 이용 시간 제한이 없어집니다. 자유로이 퇴장하시되 열쇠는 꼭 반납해 주세요." };

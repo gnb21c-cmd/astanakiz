@@ -2,10 +2,11 @@
 """안내 방송 소리 파일 만들기 (사장님 12/11) — prototype/manual/sound/ 에 저장 → 설치본 · 고친 내용 묶음에 같이 들어감
 
   python3 apps/desk/tools/sound-make.py fx                 띵동(chime) · 종소리(bell) · 빵빠레(fanfare) · 국악 차임(gugak) — 여기서 직접 합성 (저작권 없음)
-  python3 apps/desk/tools/sound-make.py voice woman         GPT 음성(OpenAI TTS)으로 번호 1~45 · '다시 안내드립니다' · 퇴장 멘트 · 골든벨 멘트
+  python3 apps/desk/tools/sound-make.py voice woman man     GPT 음성(OpenAI TTS)으로 번호 1~45 · '다시 안내드립니다' · 퇴장 멘트 · 골든벨 멘트
   python3 apps/desk/tools/sound-make.py check               만든 목소리를 받아쓰기로 다시 확인만
 
-- 목소리: woman = 아나운서 여성(nova) 하나로 통일 (사장님 12/11 — "느림보 같거나 또렷하지 않다 · 여성 목소리로 통일" → 어린이 · 남성은 뺌, 늘어지지 않게 보통 빠르기)
+- 목소리: woman = 여성(nova) · man = 남성(cedar) (사장님 12/11 — 견본3 nova · 견본4 cedar 가 "차라리 괜찮다 · 남자 여자로 (어린이 제외)")
+  견본을 만들 때와 같은 말투 지시 그대로 · 번호는 한글로 ('이십칠 번' — 숫자 '27번'은 외국인처럼 읽는 일이 있어서)
 - 파일마다 앞뒤 무음을 자르고 크기를 맞춘 mp3 (모노 · 64kbps) · 만든 뒤 받아쓰기(gpt-4o-transcribe)로 멘트와 같은지 보고 다르면 다시 만듦 (3번까지)
 - 멘트를 바꾸면 아래 EXIT · AGAIN · GOLDEN 을 고치고 voice 를 다시 (데스크 desk.html 의 ANN_FILE_TEXT 도 같이)
 - 퇴장 안내 순서 (사장님 12/11): 띵동 → 번호들 → AGAIN → 번호들 → EXIT
@@ -29,10 +30,12 @@ EXIT = "퇴장 시간이 되었습니다. 다음 예약분 입장을 위해 퇴�
 AGAIN = "다시 안내드립니다."
 GOLDEN = "지금 시간부터 남아 계신 모든 분들의 이용 시간 제한이 없어집니다. 자유로이 퇴장하시되 열쇠는 꼭 반납해 주세요."
 
+HOW = "한국 키즈카페의 매장 안내 방송입니다. 또렷하고 친절한 아나운서 말투로, 넓은 매장에서도 잘 들리게 조금 천천히, 숫자는 분명하게 읽어 주세요."  # 견본3 · 견본4 그대로
 SETS = {
-    "woman": {"voice": "nova", "pitch": None, "how": "키즈카페 매장 안내 방송 아나운서입니다. 밝고 또렷한 목소리로, 늘어지지 않게 보통 빠르기로 또박또박 말해 주세요. 문장 끝을 흐리지 말고 분명하게, 넓은 매장에서도 한 번에 알아듣게."},
+    "woman": {"voice": "nova", "pitch": None, "how": HOW},
+    "man": {"voice": "cedar", "pitch": None, "how": HOW},
 }
-NUM_HOW = " 지금은 열쇠 번호 하나만 부릅니다. '삼 번'처럼 한자어 숫자로 짧고 또렷하게, 늘어지지 않게."
+NUM_HOW = ""
 
 API = "https://api.openai.com/v1"
 
@@ -106,8 +109,8 @@ def make_clip(setname, name, text, key=None):
     how = s["how"] + (NUM_HOW if key is not None else "")
     last = ""
     for attempt in range(4):
-        # 번호: 처음은 '6번' 그대로, 다시 만들 때는 한글 읽는 법 '육 번' 으로 (숫자만 있으면 엉뚱하게 읽는 일이 있어서 · 12/11)
-        say = f"{sino(key)} 번" if key is not None and attempt > 0 else text
+        # 번호는 한글 읽는 법 '이십칠 번' 으로 (숫자 '27번' 은 외국인처럼 읽거나 '스물일곱'으로 읽는 일이 있어서 · 사장님 12/11)
+        say = f"{sino(key)} 번" if key is not None else text
         with tempfile.TemporaryDirectory() as tmp:
             w = os.path.join(tmp, "a.wav")
             with open(w, "wb") as f:
@@ -123,7 +126,7 @@ def voice(sets):
     jobs = []
     for sn in sets:
         if sn not in SETS:
-            sys.exit(f"모르는 목소리: {sn} (woman)")
+            sys.exit(f"모르는 목소리: {sn} (woman · man)")
         jobs += [(sn, str(k), f"{k}번", k) for k in range(1, KEYS + 1)]
         jobs += [(sn, "exit", EXIT, None), (sn, "again", AGAIN, None), (sn, "golden", GOLDEN, None)]
     bad = []

@@ -182,9 +182,10 @@ test("자동 퇴장 안내 (사장님 11/07): 분홍이 되는 순간(1시간 50
   }
 });
 
-/* ───── 소리 파일 방송 (사장님 12/11 — "기계음이 아닌 파일을 저장해 두고 그때그때 불러와 송출" · 여성 목소리로 통일) ─────
+/* ───── 소리 파일 방송 (사장님 12/11 — "기계음이 아닌 파일을 저장해 두고 그때그때 불러와 송출" · 여성 · 남성 목소리) ─────
    퇴장 = 띵동 → 분홍 열쇠 번호들 → "다시 안내드립니다." → 번호들 → "퇴장 시간이 되었습니다. 다음 예약분 입장을 위해 퇴장과 열쇠 반납 바랍니다."
    골든벨 = 종소리(빵빠레 · 국악 차임) → 멘트 → 종소리
+   목소리: 여성(nova · 기본) · 남성(cedar) — 사장님이 고른 견본 목소리
    소리는 시험 브라우저에서 '튼 파일 이름만 남기는 가짜 Audio' 로 (진짜 파일이 열리는지는 맨 아래 시험) */
 async function openFiles(browser, setup) {
   const page = await open(browser);
@@ -208,7 +209,7 @@ async function openFiles(browser, setup) {
 const played = (p) => p.evaluate(() => window.__audio.slice());
 const idleOf = (p) => p.waitForFunction(() => !window.__deskTest.ann.state().busy, null, { timeout: 20000 });
 /** 퇴장 안내 한 번: 번호들 → 다시 안내 → 번호들 → 멘트 (띵동 빼고) */
-const exitSeq = (ks) => { const n = ks.map((k) => `woman/${k}.mp3`); return [...n, "woman/again.mp3", ...n, "woman/exit.mp3"]; };
+const exitSeq = (ks, v = "woman") => { const n = ks.map((k) => `${v}/${k}.mp3`); return [...n, `${v}/again.mp3`, ...n, `${v}/exit.mp3`]; };
 
 test("소리 파일 (12/11): 퇴장 = 띵동 → 번호들 → 다시 안내드립니다 → 번호들 → 퇴장 멘트 · 되풀이 · 못 튼 번호만 기계음 · 멈춤 · 골든벨 = 종소리 → 멘트 → 종소리 · 여성 목소리", async () => {
   const browser = await launch();
@@ -289,7 +290,7 @@ test("운영 설정 → 안내 방송 (12/11): 여성 목소리 파일 · 띵동
     await page.dblclick("#now");
     await page.click('[data-t="announce"]');
     assert.match(await page.textContent('[data-t="announce"]'), /안내 방송\s*켜짐 · 여성 목소리 · 골든벨/);
-    assert.deepStrictEqual(await page.$$eval("#ann-set option", (e) => e.map((x) => x.value)), ["woman", "tts"], "여성 목소리로 통일 · 예전 기계음");
+    assert.deepStrictEqual(await page.$$eval("#ann-set option", (e) => e.map((x) => x.value)), ["woman", "man", "tts"], "여성 · 남성 · 예전 기계음");
     assert.strictEqual(await page.$("#ann-voice"), null, "파일 목소리면 Windows 목소리 · 빠르기 칸 없음");
     assert.strictEqual(await page.$("#ann-exit"), null, "멘트는 정해진 파일");
     assert.match(await page.textContent("#ann-exit-line"), /띵동댕동 → "3번" → "12번" \(분홍 열쇠 번호 차례로\) → "다시 안내드립니다\." → "3번" → "12번" → "퇴장 시간이 되었습니다\. 다음 예약분 입장을 위해 퇴장과 열쇠 반납 바랍니다\."/);
@@ -302,11 +303,18 @@ test("운영 설정 → 안내 방송 (12/11): 여성 목소리 파일 · 띵동
     await page.waitForTimeout(200);
     assert.deepStrictEqual(await played(page), ["chime.mp3", "gugak.mp3"]);
     assert.match(await page.textContent("#ann-golden-line"), /^국악 차임 → /);
-    // 시험 방송 (3번, 12번)
+    // 시험 방송 (3번, 12번) — 여성 · 남성으로 바꾸면 남성 파일
     await page.evaluate(() => { window.__audio = []; });
     await page.click("[data-act=annTest][data-k=exit]");
     await idleOf(page);
     assert.deepStrictEqual(await played(page), ["chime.mp3", ...exitSeq([3, 12])]);
+    await page.selectOption("#ann-set", "man");
+    await page.waitForTimeout(300);
+    assert.match(await page.textContent('[data-t="announce"]'), /켜짐 · 남성 목소리/);
+    await page.evaluate(() => { window.__audio = []; });
+    await page.click("[data-act=annTest][data-k=exit]");
+    await idleOf(page);
+    assert.deepStrictEqual(await played(page), ["chime.mp3", ...exitSeq([3, 12], "man")]);
     // 골든벨 하는 날
     const holi = await page.evaluate(() => /휴일/.test(window.__deskTest.liveSnap().dayKind));
     await page.selectOption("#ann-gdays", holi ? "weekday" : "holiday");
@@ -314,8 +322,8 @@ test("운영 설정 → 안내 방송 (12/11): 여성 목소리 파일 · 띵동
     assert.strictEqual(await page.evaluate(() => window.__deskTest.ann.dayOk(window.__deskTest.today())), false, "오늘은 고른 날이 아님");
     // 다시 켜도 그대로 (소리 · 날)
     await page.reload();
-    assert.deepStrictEqual(await page.evaluate(() => { const A = window.__deskTest.ann.ANN; return [A.voiceSet, A.goldenSound, A.goldenDays]; }), ["woman", "gugak", holi ? "weekday" : "holiday"]);
-    // 예전에 저장한 어린이 · 남성(체험판에 잠깐 있던 것)은 여성으로
+    assert.deepStrictEqual(await page.evaluate(() => { const A = window.__deskTest.ann.ANN; return [A.voiceSet, A.goldenSound, A.goldenDays]; }), ["man", "gugak", holi ? "weekday" : "holiday"]);
+    // 예전에 저장한 어린이(체험판에 잠깐 있던 것)는 기본 여성으로
     await page.evaluate(() => { const v = JSON.parse(localStorage.getItem("astanakiz-announce")); v.voiceSet = "kid"; localStorage.setItem("astanakiz-announce", JSON.stringify(v)); });
     await page.reload();
     assert.strictEqual(await page.evaluate(() => window.__deskTest.ann.ANN.voiceSet), "woman");
@@ -357,7 +365,7 @@ test("골든벨 하는 날 규칙: 모든 요일 = 늘 · 평일만 = 토 · 일
   }
 });
 
-test("진짜 소리 파일: 여성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨) + 띵동 · 종소리 · 빵빠레 · 국악 차임이 모두 열리고 길이가 알맞음", async () => {
+test("진짜 소리 파일: 여성 · 남성 목소리 (번호 1 ~ 45 · 다시 안내 · 퇴장 · 골든벨) + 띵동 · 종소리 · 빵빠레 · 국악 차임이 모두 열리고 길이가 알맞음", async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -365,7 +373,7 @@ test("진짜 소리 파일: 여성 목소리 (번호 1 ~ 45 · 다시 안내 · 
     const r = await page.evaluate(async () => {
       const len = (rel) => new Promise((res) => { const a = new Audio("manual/sound/" + rel); a.preload = "metadata"; a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(-1); setTimeout(() => res(-2), 8000); });
       const out = {};
-      for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden"]) out[`woman/${n}`] = await len(`woman/${n}.mp3`);
+      for (const v of ["woman", "man"]) for (const n of [...Array.from({ length: 45 }, (_, i) => i + 1), "again", "exit", "golden"]) out[`${v}/${n}`] = await len(`${v}/${n}.mp3`);
       for (const n of ["chime", "bell", "fanfare", "gugak"]) out[n] = await len(`${n}.mp3`);
       return out;
     });
@@ -374,7 +382,7 @@ test("진짜 소리 파일: 여성 목소리 (번호 1 ~ 45 · 다시 안내 · 
       const [lo, hi] = /^\d+$/.test(name) ? [0.3, 2.6] : name === "again" ? [0.6, 3] : name === "exit" ? [3, 9] : name === "golden" ? [5, 14] : [2, 7];
       return !(d >= lo && d <= hi);
     });
-    assert.strictEqual(Object.keys(r).length, 52);
+    assert.strictEqual(Object.keys(r).length, 100);
     assert.deepStrictEqual(bad, [], "열리지 않거나 길이가 이상한 파일");
   } finally {
     await browser.close();
