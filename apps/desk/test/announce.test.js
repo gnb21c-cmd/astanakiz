@@ -289,6 +289,51 @@ test("아키 목소리 (사장님 12/11 · 기본): 퇴장 = 앞 소리 → 첫 
   }
 });
 
+test("늦은 골든벨 (사장님 12/12): 19:30 부터 울리면 방송 안 함 · 무제한 · 알림창은 그대로 · [골든벨 방송 다시]는 됨 · 설정으로 바꿈", async () => {
+  const browser = await launch();
+  try {
+    const page = await openFiles(browser, { auto: false });
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.ann.ANN.goldenUntil), "19:30", "기본 19:30");
+    assert.deepStrictEqual(await page.evaluate(() => [1169, 1170, 1230].map((m) => window.__deskTest.ann.timeOk(m))), [true, false, false], "19:29 방송 · 19:30 부터 안 함");
+    // 19:30 에 조건이 맞아 울림 → 알림창 · 무제한은 그대로, 방송은 없음
+    await page.evaluate(() => { window.__audio = []; window.__deskTest.setNow(1170); });
+    assert.ok(await page.isVisible("#golden"), "알림창은 뜸");
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.golden().at), 1170, "무제한 시작");
+    assert.match(await page.textContent("#golden-sub"), /19:30 이후라 골든벨 방송은 안 해요/);
+    await page.waitForTimeout(800);
+    assert.deepStrictEqual(await played(page), [], "종소리 · 멘트 없음");
+    // 근무자가 [골든벨 방송 다시]를 누르면 그때는 방송
+    await page.click("[data-act=annGolden]");
+    await idleOf(page);
+    assert.deepStrictEqual(await played(page), ["bell.mp3", "aki/golden.mp3", "bell.mp3"]);
+    await page.click("[data-act=goldenOk]");
+    // 설정: 늦은 골든벨 칸 · 바꾸면 다시 켜도 그대로
+    await page.dblclick("#now");
+    await page.click('[data-t="announce"]');
+    assert.deepStrictEqual(await page.$$eval("#ann-guntil option", (e) => e.map((x) => x.value)), ["19:00", "19:30", "20:00", "20:30", "none"]);
+    await page.selectOption("#ann-guntil", "20:00");
+    await page.waitForTimeout(300);
+    await page.reload();
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.ann.ANN.goldenUntil), "20:00");
+    assert.deepStrictEqual(page.errs, []);
+    // 20:00 으로 바꾼 PC 에서는 19:30 골든벨도 방송
+    const p2 = await openFiles(browser, { auto: false, goldenUntil: "20:00" });
+    await p2.evaluate(() => { window.__audio = []; window.__deskTest.setNow(1170); });
+    assert.ok(await p2.isVisible("#golden"));
+    assert.doesNotMatch(await p2.textContent("#golden-sub"), /방송은 안 해요/);
+    await p2.waitForFunction(() => window.__audio.length === 3, null, { timeout: 15000 });
+    await idleOf(p2);
+    assert.deepStrictEqual(await played(p2), ["bell.mp3", "aki/golden.mp3", "bell.mp3"]);
+    // '늘 방송'이면 늦게 울려도 방송 · 잘못 저장된 값은 기본 19:30
+    assert.deepStrictEqual(await p2.evaluate(() => { const A = window.__deskTest.ann.ANN; A.goldenUntil = "none"; const r = window.__deskTest.ann.timeOk(1300); return r; }), true);
+    const p3 = await openFiles(browser, { auto: false, goldenUntil: "25:00" });
+    assert.strictEqual(await p3.evaluate(() => window.__deskTest.ann.ANN.goldenUntil), "19:30");
+    assert.deepStrictEqual(p2.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("아키 목소리 자동 퇴장 안내: 분홍이 되는 순간 그 번호들 · 5분 뒤 그 순간 분홍인 번호만", async () => {
   const browser = await launch();
   try {
