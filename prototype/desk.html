@@ -1065,12 +1065,13 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const SYNCV = { t0: Date.now(), st: null, info: null, snapAt: 0, snapText: "", dayOff: "", last: null, demo: false, stale: false, sentAt: 0, lastSnap: "" };
   /* 안내 방송 (사장님 11/07) — 설정(두 PC 가 같이) · 이 PC 목소리 · 지금 방송 상태 (아래 announce)
      12/11 사장님: 기계음 대신 소리 파일 — voiceSet(aki = 사장님이 만든 아키 목소리 파일 · woman = 여성 · man = 남성 · tts = 예전 Windows 기계음) · goldenSound(종소리 · 빵빠레 · 국악 차임) · goldenDays(골든벨 하는 날)
-     12/12 사장님: goldenUntil = 골든벨이 이 시각부터 울리면 방송은 안 함 (무제한 · 알림창은 그대로 · "none" = 늘 방송) — 기본 19:30 */
-  const ANN = { on: true, auto: true, again: 5, chime: true, bgm: true, golden: true, repeat: 1, rate: 0.95, volume: 1, voiceSet: "aki", goldenSound: "bell", goldenDays: "all", goldenUntil: "19:30",
+     12/12 사장님: goldenUntil = 골든벨이 이 시각부터 울리면 방송은 안 함 (무제한 · 알림창은 그대로 · "none" = 늘 방송) — 기본 19:30
+     12/14 사장님: duck = 방송할 때 다른 소리(유튜브 캐롤 등)를 페이드 아웃 → 끝나면 페이드 인 (앱 본체 src/duck.js) */
+  const ANN = { on: true, auto: true, again: 5, chime: true, bgm: true, golden: true, repeat: 1, rate: 0.95, volume: 1, voiceSet: "aki", goldenSound: "bell", goldenDays: "all", goldenUntil: "19:30", duck: true,
     exitText: "퇴장 안내드립니다. {열쇠} 고객님 이용 시간이 끝났습니다. 다음 손님 입장을 위해 열쇠 반납해 주세요.",
     goldenText: "지금부터 모든 고객의 퇴장 시간 제한이 없어집니다. 자유로이 퇴장하시며 열쇠만 꼭 반납해 주세요." };
   const ANNV = { voice: "" };
-  const ANNS = { busy: "", token: 0, bgm: null, last: null, said: [], chimes: 0, bgms: 0, played: [], bells: 0 };
+  const ANNS = { busy: "", token: 0, bgm: null, last: null, said: [], chimes: 0, bgms: 0, played: [], bells: 0, ducked: false, duckTok: 0 };
   /* 글 칸 커서 되살리기 (사장님 10/26: 메모 칸을 눌러도 커서가 어쩌다 생기고 어쩌다 안 생겨 글이 안 써짐)
      설치한 앱(Electron · Windows)은 확인 창(confirm)을 닫은 뒤나 숨은 창(네이버 · 아마노 · 톡톡)이 잠깐 앞에 왔다 간 뒤
      창은 앞인데 키보드 포커스가 없어 글 칸에 커서가 안 생기는 일이 있음 →
@@ -7768,7 +7769,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const annPickVoice = () => annKo().find((v) => v.voiceURI === ANNV.voice) || annKo().find((v) => /heami|해미/i.test(v.name)) || annKo()[0] || null;
   function annLoad(v) {
     if (!v || typeof v !== "object") return;
-    for (const k of ["on", "auto", "chime", "bgm", "golden"]) if (typeof v[k] === "boolean") ANN[k] = v[k];
+    for (const k of ["on", "auto", "chime", "bgm", "golden", "duck"]) if (typeof v[k] === "boolean") ANN[k] = v[k];
     if ([0, 3, 5].includes(v.again)) ANN.again = v.again;
     if ([1, 2, 3].includes(v.repeat)) ANN.repeat = v.repeat;
     if (v.rate >= 0.6 && v.rate <= 1.4) ANN.rate = v.rate;
@@ -7900,14 +7901,34 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     await bed("outro"); // 아키: 마지막 안내 파일 끝 쉼(약 1.1초) 뒤 끝 차임 — 되풀이해도 맨 끝에 한 번
   }
   /** 방송: 알림음 → 멘트(되풀이) · 골든벨은 배경음악을 깔고 — 소리 파일 목소리면 annPlayFiles (keys = 퇴장 안내 열쇠 번호) */
+  /* 방송할 때 다른 소리 줄이기 (사장님 12/14 — 유튜브 캐롤 등): 방송 전 페이드 아웃(약 1.2초 — 다 줄어든 뒤 방송) → 끝나거나 멈추면 페이드 인(약 2초)
+     앱(Windows)에서만 · 방송 중에 새 방송이 이어받으면 사이에 다시 키우지 않음(맨 끝에 한 번) · 체험판 시험은 window.__annDuck */
+  const annDuckApi = () => (APP && window.desk.audioDuck) || (typeof window.__annDuck === "function" ? window.__annDuck : null);
+  async function annDuckOn(tok) {
+    const f = annDuckApi();
+    if (!f || !ANN.duck) return;
+    ANNS.duckTok = tok;
+    if (ANNS.ducked) return;
+    ANNS.ducked = true;
+    try { await Promise.race([Promise.resolve(f(true)), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* 못 줄여도 방송은 */ }
+  }
+  function annDuckOff(tok) {
+    if (!ANNS.ducked || ANNS.duckTok !== tok) return;
+    ANNS.ducked = false; ANNS.duckTok = 0;
+    const f = annDuckApi();
+    try { if (f) Promise.resolve(f(false)).catch(() => {}); } catch (e) { /* 없음 */ }
+  }
+  if (APP && window.desk.audioDuck) window.desk.audioDuck(false).catch(() => {}); // 화면을 다시 켰을 때 줄여 놓은 채면 되돌림
   async function announce(kind, text, keys) {
     if (annFiles()) {
       annStop(true);
       const tok = ++ANNS.token;
       ANNS.busy = kind; renderAnnBtn();
       try {
-        await annPlayFiles(kind, keys || [], tok);
+        await annDuckOn(tok); // 다른 소리가 다 줄어든 뒤 방송
+        if (tok === ANNS.token) await annPlayFiles(kind, keys || [], tok);
       } finally {
+        annDuckOff(tok);
         if (tok === ANNS.token) { ANNS.busy = ""; ANNS.last = { kind, text: annLine(kind, keys || []), at: hm(now) }; renderAnnBtn(); }
       }
       return;
@@ -7917,6 +7938,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     annStop(true);
     const tok = ++ANNS.token;
     ANNS.busy = kind; renderAnnBtn();
+    try { await annDuckOn(tok); } catch (e) { /* 없음 */ }
+    if (tok !== ANNS.token) { annDuckOff(tok); return; }
     const bgm = kind === "golden" && ANN.bgm ? annBgm() : null;
     ANNS.bgm = bgm;
     try {
@@ -7930,6 +7953,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       }
       if (bgm) await annSleep(1500, tok);
     } finally {
+      annDuckOff(tok);
       if (tok === ANNS.token) { if (bgm) bgm.stop(); ANNS.bgm = null; ANNS.busy = ""; ANNS.last = { kind, text, at: hm(now) }; renderAnnBtn(); }
     }
   }
@@ -8006,6 +8030,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             <label class="help" for="ann-rep">되풀이</label>${sel("ann-rep", [[1, "한 번"], [2, "두 번"], [3, "세 번"]], ANN.repeat)}</div></div>
         ${files && annText().intro ? `<div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-chime" ${ANN.chime ? "checked" : ""}> 안내 앞뒤 알림 소리 (앞 소리 6초 · 끝 차임)</label><button class="btn btn-sm" data-act="annHear" data-f="intro">앞 소리 듣기</button><button class="btn btn-sm" data-act="annHear" data-f="outro">끝 차임 듣기</button></div>`
           : `<div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-chime" ${ANN.chime ? "checked" : ""}> 멘트 앞에 알림음 (띵동댕동)</label>${files ? `<button class="btn btn-sm" data-act="annHear" data-f="chime">띵동 듣기</button>` : ""}</div>`}
+        <label class="chk"><input type="checkbox" id="ann-duck" ${ANN.duck ? "checked" : ""}> 방송할 때 다른 소리(유튜브 음악 등) 줄이기 <span class="help">방송 전 1.2초 페이드 아웃 → 방송이 끝나면 2초 페이드 인 · 데스크 앱에서만</span></label>
       </div>
       <div class="setcard plain stack"><b>퇴장 안내 <span class="help">${files ? "분홍 열쇠 번호 → 다시 안내 → 번호 → 공통 멘트" : `분홍 열쇠 번호 · {열쇠} 자리에 "3번, 12번, 27번"`}</span></b>
         <div class="btns" style="align-items:center"><label class="chk"><input type="checkbox" id="ann-auto" ${ANN.auto ? "checked" : ""}> <b>자동 방송</b> — 열쇠가 분홍이 되는 순간 (1시간 50분)</label>
@@ -8027,7 +8052,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   /** 운영 설정 → 안내 방송의 칸 */
   function annInput(t) {
-    if (t.id === "ann-on" || t.id === "ann-auto" || t.id === "ann-chime" || t.id === "ann-golden" || t.id === "ann-bgm") ANN[{ "ann-on": "on", "ann-auto": "auto", "ann-chime": "chime", "ann-golden": "golden", "ann-bgm": "bgm" }[t.id]] = t.checked;
+    if (t.id === "ann-on" || t.id === "ann-auto" || t.id === "ann-chime" || t.id === "ann-golden" || t.id === "ann-bgm" || t.id === "ann-duck") ANN[{ "ann-on": "on", "ann-auto": "auto", "ann-chime": "chime", "ann-golden": "golden", "ann-bgm": "bgm", "ann-duck": "duck" }[t.id]] = t.checked;
     else if (t.id === "ann-again") ANN.again = Number(t.value) || 0;
     else if (t.id === "ann-rate") ANN.rate = Number(t.value) || 0.95;
     else if (t.id === "ann-vol") ANN.volume = Number(t.value) || 1;

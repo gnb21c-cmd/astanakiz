@@ -211,6 +211,7 @@ const idleOf = (p) => p.waitForFunction(() => !window.__deskTest.ann.state().bus
 /** 퇴장 안내 한 번: 번호들 → 다시 안내 → 번호들 → 멘트 (띵동 빼고) */
 const exitSeq = (ks, v = "woman") => { const n = ks.map((k) => `${v}/${k}.mp3`); return [...n, `${v}/again.mp3`, ...n, `${v}/exit.mp3`]; };
 /** 아키 목소리 (사장님 12/11 · 기본): 앞 소리 → 첫 안내 → 번호들 → 다시 한 번 안내 → 번호들 → 마지막 안내 → 끝 차임 (띵동 없음) */
+const akiSeqLen = (ks) => akiSeq(ks).length;
 const akiSeq = (ks, times = 1) => ["aki/intro.mp3", "aki/start.mp3", ...Array.from({ length: times }, () => exitSeq(ks, "aki")).flat(), "aki/outro.mp3"];
 
 test("아키 목소리 (사장님 12/11 · 기본): 퇴장 = 앞 소리 → 첫 안내 → 번호들 → 다시 한 번 안내 → 번호들 → 마지막 안내 → 끝 차임 (띵동 없이) · 알림음 끄면 말만 · 골든벨 = 종소리 → 아키 골든벨 멘트 → 종소리", async () => {
@@ -284,6 +285,64 @@ test("아키 목소리 (사장님 12/11 · 기본): 퇴장 = 앞 소리 → 첫 
     await idleOf(page);
     assert.deepStrictEqual(await played(page), akiSeq([3, 12]), "시험 방송도 아키");
     assert.deepStrictEqual(page.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("다른 소리 줄이기 (사장님 12/14 — 유튜브 캐롤 등): 방송 전 페이드 아웃이 끝난 뒤 방송 · 끝나면 페이드 인 · 멈추면 되돌림 · 이어받으면 맨 끝에 한 번 · 끄면 안 함", async () => {
+  const browser = await launch();
+  try {
+    const page = await openFiles(browser, { auto: false });
+    // 앱 본체 대신: 줄이기는 0.3초 걸려 끝남 · 부른 때의 재생 수를 기록
+    await page.evaluate(() => { window.__duck = []; window.__annDuck = (on) => { window.__duck.push([on ? "줄임" : "되돌림", window.__audio.length]); return new Promise((r) => setTimeout(() => r({ ok: true }), on ? 300 : 0)); }; });
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.ann.ANN.duck), true, "기본 켜짐");
+    const pink = await page.$$eval("#keys .key.pink", (e) => e.map((x) => Number(x.dataset.k)).sort((a, b) => a - b));
+    await page.click("#ann-btn");
+    await page.waitForTimeout(150);
+    assert.deepStrictEqual(await played(page), [], "줄이는 동안은 방송 안 함");
+    await idleOf(page);
+    assert.deepStrictEqual(await page.evaluate(() => window.__duck), [["줄임", 0], ["되돌림", akiSeqLen(pink)]].map(([a, b]) => [a, b]), "앞 소리 전에 줄이고 · 끝 차임 뒤에 되돌림");
+    // 방송 중 [방송 멈춤] → 되돌림
+    await page.evaluate(() => { window.__duck = []; window.__audio = []; });
+    await page.click("#ann-btn");
+    await page.waitForFunction(() => window.__audio.length >= 2);
+    await page.click("#ann-btn");
+    await page.waitForFunction(() => window.__duck.length === 2);
+    assert.deepStrictEqual((await page.evaluate(() => window.__duck)).map((x) => x[0]), ["줄임", "되돌림"]);
+    // 퇴장 안내 중 골든벨이 이어받으면 사이에 키우지 않고 골든벨이 끝난 뒤 한 번만
+    await page.evaluate(() => { window.__duck = []; window.__audio = []; window.__deskTest.ann.ANN.golden = true; });
+    await page.click("#ann-btn");
+    await page.waitForFunction(() => window.__audio.length >= 2);
+    await page.evaluate(() => window.__deskTest.setNow(1050));
+    await page.waitForFunction(() => window.__audio.includes("aki/golden.mp3"), null, { timeout: 15000 });
+    await idleOf(page);
+    const d = await page.evaluate(() => window.__duck);
+    assert.deepStrictEqual(d.map((x) => x[0]), ["줄임", "되돌림"], "이어받아도 한 번씩");
+    assert.strictEqual(d[1][1], await page.evaluate(() => window.__audio.length), "골든벨 끝 종소리까지 나간 뒤 되돌림");
+    await page.click("[data-act=goldenOk]");
+    // 설정: 칸 · 끄면 안 줄임 · 다시 켜도 그대로
+    await page.dblclick("#now");
+    await page.click('[data-t="announce"]');
+    assert.match(await page.textContent("label:has(#ann-duck)"), /방송할 때 다른 소리\(유튜브 음악 등\) 줄이기/);
+    assert.ok(await page.isChecked("#ann-duck"));
+    await page.uncheck("#ann-duck");
+    await page.evaluate(() => { window.__duck = []; window.__audio = []; });
+    await page.click("[data-act=annTest][data-k=exit]");
+    await idleOf(page);
+    assert.ok((await played(page)).length > 0, "방송은 그대로");
+    assert.deepStrictEqual(await page.evaluate(() => window.__duck), [], "끄면 안 줄임");
+    await page.reload();
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.ann.ANN.duck), false);
+    assert.deepStrictEqual(page.errs, []);
+    // 줄이기가 안 끝나도(본체가 답하지 않음) 4초 뒤 방송은 나감 · 기계음 방송도 줄임
+    const p2 = await openFiles(browser, { auto: false, voiceSet: "tts" });
+    await p2.evaluate(() => { window.__duck = []; window.__annDuck = (on) => { window.__duck.push(on ? "줄임" : "되돌림"); return on ? new Promise(() => {}) : Promise.resolve({ ok: true }); }; });
+    await p2.click("#ann-btn");
+    await p2.waitForFunction(() => window.__duck.includes("되돌림"), null, { timeout: 20000 });
+    assert.deepStrictEqual(await p2.evaluate(() => window.__duck), ["줄임", "되돌림"]);
+    assert.ok((await said(p2)).length > 0, "4초 기다린 뒤 방송");
+    assert.deepStrictEqual(p2.errs, []);
   } finally {
     await browser.close();
   }

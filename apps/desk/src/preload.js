@@ -4,6 +4,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("desk", {
   refocus: () => ipcRenderer.invoke("desk:refocus"), // 글 칸 커서 되살리기 (사장님 10/26)
+  audioDuck: (on) => ipcRenderer.invoke("ann:duck", !!on), // 방송할 때 다른 소리(유튜브 등) 페이드 아웃 · 끝나면 페이드 인 (사장님 12/14)
   amano: {
     search: (day, no) => ipcRenderer.invoke("amano:search", { day, no }),
     select: (id) => ipcRenderer.invoke("amano:select", id),

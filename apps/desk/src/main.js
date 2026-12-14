@@ -1312,6 +1312,21 @@ ipcMain.handle("history:send", async (_e, job) => {
 });
 // ── 글 칸 커서 되살리기 (사장님 10/26): 확인 창(confirm) 뒤나 다른 창이 앞에 왔다 간 뒤 글 칸을 눌러도 커서가 안 생길 때
 //   데스크가 부름 → 창을 잠깐 놓았다가 다시 잡고 화면에 키보드 포커스 (Electron · Windows 에서 알려진 문제의 해결법)
+/* 방송할 때 다른 소리 줄이기 (사장님 12/14 — 유튜브 캐롤 등): 방송 전 페이드 아웃 → 끝나면 페이드 인 (src/duck.js · Windows 소리 세션)
+   데스크 앱의 프로세스들(본체 · 화면 · 소리 담당)은 빼고 줄임 · 현장 POS · 사무실 PC 모두 (방송하는 PC) */
+const { Ducker } = require("./duck");
+let ducker = null;
+const duckerOf = () =>
+  ducker ||
+  (ducker = new Ducker({
+    spawn,
+    stateFile: path.join(app.getPath("userData"), "ann-duck.json"),
+    selfPids: () => { try { return [process.pid, ...app.getAppMetrics().map((m) => m.pid)]; } catch (e) { return [process.pid]; } },
+    log: (m) => errLog("다른 소리 줄이기", m),
+  }));
+ipcMain.handle("ann:duck", async (_e, on) => {
+  try { return on ? await duckerOf().duck() : await duckerOf().unduck(); } catch (e) { errLog("다른 소리 줄이기", e); return { ok: false, why: String((e && e.message) || e) }; }
+});
 ipcMain.handle("desk:refocus", () => {
   if (!deskWin || deskWin.isDestroyed()) return { ok: false };
   if (deskWin.isFocused()) deskWin.blur();
@@ -2091,6 +2106,7 @@ app.whenReady().then(() => {
   if (pos) startPosAgent(); // POS로 넘어가는 도우미를 미리 켜 둠
   if (pos) setTimeout(startPrnAgent, 3000); // 현금통 · 프린터 도우미도 (환전 오픈을 바로)
   if (pos) setTimeout(talkTick, 8000); // 톡톡 상담 목록 (네이버 예약 창이 먼저 뜬 뒤)
+  setTimeout(() => duckerOf().start(), 6000); // 방송할 때 다른 소리 줄이기 도우미 (처음 준비에 1 ~ 3초 · 지난번에 못 되돌린 것 되돌림 · 12/14)
   if (pos) setInterval(talkTick, 20 * 1000);
   syncStart();
   updStart(); // 새 판 바꾸기 — "업뎃해" 한 판만 · 고친 내용만 (11/18) — POS · 사무실 PC 모두
@@ -2101,5 +2117,6 @@ app.on("before-quit", () => {
   app.isQuitting = true;
   stopPosAgent();
   stopPrnAgent();
+  if (ducker) ducker.stop(); // 줄여 놓은 다른 소리가 있으면 바로 되돌림
 });
 app.on("window-all-closed", () => app.quit());

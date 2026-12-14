@@ -1,0 +1,19 @@
+# 방송할 때 다른 소리 줄이기 도우미 점검 (사장님 12/14) — GitHub 의 Windows 컴퓨터에서 Windows PowerShell 5.1 로 실제로 띄워 봄
+# feature/next 에 apps/desk/src/duck.js 가 바뀌어 올라가면 저절로 (설치 파일 · 새 판은 만들지 않음)
+name: 다른 소리 줄이기 도우미 점검
+on:
+  push:
+    branches: [feature/next]
+    paths: ["apps/desk/src/duck.js", "apps/desk/scripts/duck-check.js", ".github/workflows/duck-check.yml"]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 도우미 띄워 보기
+        working-directory: apps/desk
+        run: node scripts/duck-check.js
