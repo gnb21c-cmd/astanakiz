@@ -306,3 +306,116 @@ test("예약 없는 손님 (11/30 박은지): 미리 등록한 손님이 다른 
     await browser.close();
   }
 });
+
+test("예약 없는 손님 (12/16 이주아): 등록 창 날짜는 늘 오늘부터 (어제 명단을 보다가 열어도) · 지난 날짜면 빨간 안내 · 등록 때 한 번 더 묻고 [취소]면 등록 안 함 · 오늘로 고치면 그 시간 카드", async () => {
+  const browser = await launch();
+  try {
+    const page = await open(browser);
+    await page.click('[data-act=day][data-d="-1"]'); // 어제 명단을 보다가
+    await page.click("[data-act=manOpen]");
+    assert.strictEqual(await page.inputValue("#man-day"), "2026-10-05", "어제를 보고 있어도 오늘 날짜");
+    assert.strictEqual(await page.isVisible("#man-pastwarn"), false);
+    await page.fill("#man-day", "2026-10-04");
+    assert.ok(await page.isVisible("#man-pastwarn"), "지난 날짜 빨간 안내");
+    assert.match(sp(await page.textContent("#man-pastwarn")), /지난 날짜 — 카드 · 열쇠 없이 장부에만 적어요/);
+    await page.selectOption("#man-slot", "600");
+    await page.fill("#man-name", "이주아");
+    await page.fill("#man-phone", "010-3149-3153");
+    page.removeAllListeners("dialog");
+    let asked = "";
+    page.once("dialog", (d) => { asked = d.message(); d.dismiss(); });
+    await page.click("[data-act=manSave]");
+    assert.match(asked, /10\/4는 지난 날짜예요[\s\S]*카드 · 열쇠 · 입장권 없이 장부에만[\s\S]*오늘 오신 손님이면 \[취소\]/);
+    assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.list()), [], "[취소] — 등록 안 함");
+    assert.match(await page.textContent("#sheet-title"), /예약 없는 손님 등록/, "창은 그대로");
+    await page.fill("#man-day", "2026-10-05");
+    assert.strictEqual(await page.isVisible("#man-pastwarn"), false);
+    page.on("dialog", (d) => d.accept());
+    await page.click("[data-act=manSave]");
+    assert.match(sp(await page.textContent("#toast")), /이주아님 등록 — 오늘 10:00 명단에 '예약 없음' 카드/);
+    assert.deepStrictEqual((await page.evaluate(() => window.__deskTest.man.cards())).map((c) => [c.name, c.slot, c.status]), [["이주아", 600, "확정"]]);
+    assert.match(await page.textContent("#res-title"), /10:00 예약자/, "그 시간 명단으로 옮겨 보여 줌");
+    assert.ok(await page.isVisible('.res:has-text("이주아")'));
+    // 다음 날 명단을 보다가 열면 그날 (미리 등록)
+    await page.click('[data-act=day][data-d="1"]');
+    await page.click("[data-act=manOpen]");
+    assert.strictEqual(await page.inputValue("#man-day"), "2026-10-06");
+    await page.keyboard.press("Escape");
+    assert.deepStrictEqual(page.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("예약 없는 손님 (12/16 사장님 — 데스크 내부 고객 정보와 비교): 고객 데이터베이스에만 이벤트 기간 방문이 있는 손님 → '예약 없음' 카드도 이벤트 도전 성공 · 입장하면 장부 '성공' · 다음 네이버 예약도 그 방문부터 기한", async () => {
+  const browser = await launch();
+  try {
+    const ctx = await browser.newContext(); // 다음 날 창이 같은 저장소(장부 · 고객 데이터베이스)를 보게
+    const page = await ctx.newPage({ viewport: { width: 1024, height: 768 } });
+    page.errs = [];
+    page.on("pageerror", (e) => page.errs.push(e.message));
+    page.on("dialog", (d) => d.accept());
+    await page.addInitScript((cfg) => { if (!sessionStorage.getItem("once")) { sessionStorage.setItem("once", "1"); localStorage.clear(); localStorage.setItem("astanakiz-visitevent", JSON.stringify(cfg)); } }, EVCFG);
+    await page.goto(DESK);
+    // 데스크 고객 데이터베이스에만 있는 지난 방문 (9/25 · 장부에는 없음)
+    await page.evaluate(() => window.__deskTest.cdbVisit({ day: "2026-09-25", no: "990001", qty: 1, name: "이주아", phone: "010-3149-3153", phoneFull: "01031493153" }));
+    assert.strictEqual((await page.evaluate(() => window.__deskTest.evLog().people))["m:이아3153"], undefined, "장부에는 없음");
+    await register(page, { slot: 840, name: "이주아", phone: "010-3149-3153", qty: 1 });
+    const card = sp(await page.textContent('.res:has-text("이주아")'));
+    assert.match(card, /예약 없음/);
+    assert.match(card, /이벤트 도전 성공/, "9/25 + 20일 안 = 성공 (예전엔 장부만 봐서 '도전 시작')");
+    await page.click('.res:has-text("이주아")');
+    await pickKeys(page);
+    await page.click("#enter-done");
+    assert.match(sp(await page.textContent("#toast")), /이주아님 입장 \(예약 없음 · 판매 아님\) · 열쇠 .* · 이벤트 도전 성공 — 수제돈까스 드리세요/);
+    let p = (await page.evaluate(() => window.__deskTest.evLog().people))["m:이아3153"];
+    assert.deepStrictEqual(p.visits.map((v) => [v.day, v.st, v.man]), [["2026-10-05", "성공", 1]], "장부에 성공 한 줄 (예약 없음)");
+    const db = await page.evaluate(() => window.__deskTest.cdb());
+    assert.ok(Object.values(db.c).some((x) => x.p4 === "3153" && x.v.some((v) => v[0] === "2026-10-05") && x.v.some((v) => v[0] === "2026-09-25")), "고객 데이터베이스에 오늘 방문도");
+    // 다음 날 네이버 예약(가린 정보) — 오늘 방문이 장부에 있어 '오늘 이미 방문'이 아니라 같은 날 ... → 다음 방문 기준이 오늘(10/5)부터
+    const id = await page.evaluate(() => { const T = window.__deskTest; return T.addBooking(T.today(), "16:30", "이*아", "***-****-3153", 1, { prevDone: 2 }); });
+    await page.click('.slot[data-s="990"]');
+    assert.match(sp(await page.textContent(`.res[data-id="${id}"]`)), /오늘 이미 방문/, "같은 날 두 번째 = 오늘 이미 방문 (예약 없음 방문도 같은 손님으로)");
+    assert.deepStrictEqual(page.errs, []);
+    // 일주일 뒤(10/12) 같은 손님 네이버 예약 (가린 정보) — 10/5 예약 없음 방문의 기한(10/25) 안 → 이벤트 도전 성공
+    await page.waitForTimeout(1200); // 고객 데이터베이스 저장 (0.8초 뒤)
+    const p2 = await ctx.newPage({ viewport: { width: 1024, height: 768 } });
+    p2.errs = [];
+    p2.on("pageerror", (e) => p2.errs.push(e.message));
+    await p2.addInitScript(() => { window.__today = "2026-10-12"; });
+    await p2.goto(DESK);
+    const id2 = await p2.evaluate(() => { const T = window.__deskTest; return T.addBooking(T.today(), "16:30", "이*아", "***-****-3153", 1, { prevDone: 3 }); });
+    await p2.click('.slot[data-s="990"]');
+    assert.match(sp(await p2.textContent(`.res[data-id="${id2}"]`)), /이벤트 도전 성공/, "다음 예약에도 예약 없음 방문이 기준");
+    assert.deepStrictEqual(p2.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("예약 없는 손님 (12/16): 사무실 PC 데스크 날짜가 현장 POS 와 다르면 등록을 막음 (그대로 등록하면 현장 POS 오늘 명단에 카드가 안 생김) · 날짜가 같아지면 등록", async () => {
+  const browser = await launch();
+  try {
+    const page = await open(browser);
+    const snap = await page.evaluate(() => JSON.stringify(window.__deskTest.sync.snap()));
+    await page.evaluate(() => window.__deskTest.sync.demo(true)); // 사무실 PC
+    const s2 = JSON.parse(snap); s2.day = "2026-10-06"; // 현장 POS 는 벌써 다음 날
+    await page.evaluate((s) => window.__deskTest.sync.apply(s, "2026-10-06 10:05:00"), s2);
+    await page.click("[data-act=manOpen]");
+    await page.selectOption("#man-slot", "600");
+    await page.fill("#man-name", "이주아");
+    await page.fill("#man-phone", "010-3149-3153");
+    await page.click("[data-act=manSave]");
+    assert.match(sp(await page.textContent("#toast")), /현장 POS 날짜\(10\/6\)와 이 PC 데스크 날짜\(10\/5\)가 달라요 — 두 PC 의 날짜 · 시계를 맞춘 뒤 등록해 주세요/);
+    assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.man.list()), [], "등록 안 함");
+    assert.match(await page.textContent("#sheet-title"), /예약 없는 손님 등록/, "창은 그대로 (쓴 것 남음)");
+    // 날짜가 같은 현장 POS 화면을 받으면 등록됨
+    await page.evaluate((s) => window.__deskTest.sync.apply(JSON.parse(s), "2026-10-05 13:50:00"), snap);
+    await page.click("[data-act=manSave]");
+    assert.deepStrictEqual((await page.evaluate(() => window.__deskTest.man.list())).map((g) => [g.name, g.day, g.slot]), [["이주아", "2026-10-05", 600]]);
+    assert.deepStrictEqual(page.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+

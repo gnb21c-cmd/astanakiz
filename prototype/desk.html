@@ -558,6 +558,7 @@ textarea.notein:focus { outline: none; border-color: var(--accent); }
 .qmany { display: inline-block; background: var(--yellow); color: var(--yellow-fg); font-weight: 800; border-radius: 6px; padding: 0 7px; line-height: 1.4; } /* 예약 수량 2장 이상 = 노랑 네모 · 빨강 글씨 (미입장 스티커처럼 · 사장님 10/16) */
 .golden { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
 .golden[hidden] { display: none; }
+.mangrid .help.manpast { display: block; margin-top: 4px; color: var(--red); font-weight: 600; }
 .annline { margin: 2px 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-2, rgba(127, 127, 127, .1)); font-size: 13px; line-height: 1.55; }
 .golden .gbox { width: min(560px, 92%); background: var(--surface); border: 3px solid #F2C94C; border-radius: 18px; padding: 24px 26px; text-align: center; display: grid; gap: 12px; box-shadow: 0 24px 70px rgba(0,0,0,.5); }
 .golden .gtitle { font-size: 30px; font-weight: 900; color: #F2C94C; letter-spacing: 2px; }
@@ -4973,7 +4974,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     // 네이버 고객정보 '지난 예약'의 마지막 이용완료 (사장님 11/26 — 가린 정보로 장부와 못 이어도 · 같은 네이버 아이디) — 장부보다 늦으면 그 날 기준
     // 네이버 정보가 먼저 (사장님 11/26 — 읽을 수 있는 동안은 네이버로 마일리지 · 이벤트 · 사은권) · 현장 POS 고객 데이터베이스는 네이버 지난 예약을 끝내 못 읽었을 때만 대신
     //   (네이버가 '신규예약'(완료 0)이라 한 손님 · 아직 읽는 중(세 번까지)인 손님은 우리 기록을 안 씀)
-    const nv = b.manual ? "" : naverLast(b), naverTrying = !b.manual && custUnsure(b) && (custTried.get(b.no) || 0) < 3;
+    // 예약 없는 손님(11/28 · 12/16 사장님 — "데스크 내부 고객 정보와 비교, 이벤트 기준에 합당하다면"): 네이버 지난 예약이 없으니 현장 POS 고객 데이터베이스의 지난 방문으로
+    const nv = b.manual ? undefined : naverLast(b), naverTrying = !b.manual && custUnsure(b) && (custTried.get(b.no) || 0) < 3;
     const dv = !OFFICE && nv === undefined && b.prevDone !== 0 && !naverTrying ? cdbLast(b) : undefined, ext = nv !== undefined ? nv : dv || ""; // 사무실 PC 는 현장 장부대로 (고객 데이터베이스는 연락용으로 보기만)
     if (!before.length) {
       if (ext) return evRule({ day: ext, due: "" }, b.day);
@@ -5115,7 +5117,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   /** 등록 창 (예약자 명단 위 [+ 예약 없음]) */
   function manSheetHtml() {
     const lo = shiftDay(TODAY, -30), hi = shiftDay(TODAY, 60), f = sheet.mf || {};
-    const day0 = f["man-day"] || sheet.day, day = isDay(day0) && day0 >= lo && day0 <= hi ? day0 : TODAY;
+    // 날짜는 늘 오늘부터 (12/16 — 어제 명단을 보다가 [+ 예약 없음]을 누르면 어제 날짜로 등록돼 카드가 안 생겼음) · 다음 날을 보고 있으면 그날
+    const day0 = f["man-day"] || (isDay(sheet.day) && sheet.day > TODAY ? sheet.day : TODAY), day = isDay(day0) && day0 >= lo && day0 <= hi ? day0 : TODAY;
     const slot0 = Number(f["man-slot"] ?? sheet.slot), slot = SLOTS.includes(slot0) ? slot0 : SLOTS[0], qty = Number(f["man-qty"] || 1);
     const L = evActive() ? evLog() : null;
     const rows = MAN.slice().sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.slot - a.slot)).map((g) => {
@@ -5129,7 +5132,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     return `<h3 id="sheet-title">예약 없는 손님 등록 <button class="x" data-act="close" aria-label="닫기">×</button></h3>
       <div class="banner">네이버 예약은 모두 취소됐지만(일부 환불 · 일부 수수료) 그 장수만큼 입장시키기로 한 손님 — 등록하면 그 날짜 · 시간 명단에 <b>예약 없음</b> 카드가 생겨요. 오시면 카드를 눌러 평소처럼 입장(열쇠 · 입장권). 네이버 실적이 없어 총 판매수에는 안 세고, 재방문 이벤트 장부에는 입장한 날 방문으로 적혀 그날부터 기한(${EV.days || EV_DAYS}일)이 시작돼요.<br><b>지난 날짜</b>는 그날 이미 왔던 손님을 적는 것 — 카드 · 열쇠 · 입장권 없이 장부 · 고객 기록만 남아요.${OFFICE ? "<br>사무실 PC 에서 등록하면 현장 POS 명단에도 바로 생겨요 (입장은 현장 POS 에서)." : ""}</div>
       <div class="mangrid">
-        <div class="field"><label for="man-day">날짜</label><input id="man-day" type="date" min="${lo}" max="${hi}" value="${day}"></div>
+        <div class="field"><label for="man-day">날짜</label><input id="man-day" type="date" min="${lo}" max="${hi}" value="${day}"><span class="help manpast" id="man-pastwarn"${day < TODAY ? "" : " hidden"}>지난 날짜 — 카드 · 열쇠 없이 장부에만 적어요 (오늘 오신 손님은 오늘 날짜로)</span></div>
         <div class="field"><label for="man-slot">입장 시간</label><select id="man-slot">${SLOTS.map((s) => `<option value="${s}"${s === slot ? " selected" : ""}>${hm(s)}</option>`).join("")}</select></div>
         <div class="field"><label for="man-name">이름</label><input id="man-name" maxlength="20" autocomplete="off" value="${v("man-name")}" placeholder="홍길동" data-autofocus></div>
         <div class="field"><label for="man-phone">전화번호</label><input id="man-phone" inputmode="numeric" autocomplete="off" maxlength="13" value="${v("man-phone")}" placeholder="010-0000-0000"></div>
@@ -6842,6 +6845,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     manOpen() { openSheet({ mode: "man", day: viewDay, slot: selSlot }); },
     manSave() {
       const v = (id) => ($(id) ? $(id).value : "");
+      // 날짜 확인 (12/16 — 사무실 PC 데스크가 어제 날짜에 머문 채 등록하면 현장 POS 오늘 명단에 카드가 안 생김)
+      if (APP && localKey(new Date()) !== TODAY) { toast("날짜가 바뀌었어요 — 데스크를 새 날로 다시 열어요. 열린 뒤 다시 등록해 주세요", 8000); closeSheet(); setTimeout(() => location.reload(), 1500); return; }
+      if (OFFICE && SYNCV.dayOff) { toast(`현장 POS 날짜(${md2(SYNCV.dayOff)})와 이 PC 데스크 날짜(${md2(TODAY)})가 달라요 — 두 PC 의 날짜 · 시계를 맞춘 뒤 등록해 주세요 (그대로 등록하면 현장 POS 오늘 명단에 카드가 안 생겨요)`, 9000); return; }
+      const d0 = v("man-day");
+      if (isDay(d0) && d0 < TODAY && !confirm(`${md2(d0)}는 지난 날짜예요.\n지난 날짜는 그날 이미 왔던 손님을 적는 것이라 카드 · 열쇠 · 입장권 없이 장부에만 적어요.\n\n오늘 오신 손님이면 [취소]를 누르고 날짜를 오늘로 바꿔 주세요.`)) return;
       const r = manAdd({ day: v("man-day"), slot: Number(v("man-slot")), name: v("man-name"), phone: v("man-phone"), qty: Number(v("man-qty")), note: v("man-note") });
       if (!r.ok) { toast(r.why); return; }
       const g = r.g;
@@ -8609,6 +8617,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (t.id === "w-mannote") sheet.manNote = t.value;
     if (t.id === "ep-q") sheet.epq = digits(t.value).slice(0, 8); // 연속이용 손님 주차 차량번호 (11/30)
     if (sheet.mode === "man" && /^man-/.test(t.id || "")) (sheet.mf || (sheet.mf = {}))[t.id] = t.value; // 예약 없는 손님 등록 창 — 다시 그려도 쓰던 값 그대로
+    if (sheet.mode === "man" && t.id === "man-day" && $("man-pastwarn")) $("man-pastwarn").hidden = !(isDay(t.value) && t.value < TODAY); // 지난 날짜 빨간 안내 (12/16)
     if (t.id === "e-mid") midSet(t.value); // 네이버 손님 전화번호 가운데 4자리 (11/26)
     const m = /^p(f|t)-(\d+)$/.exec(t.id);
     if (m && t.value) { RULES.peaks[+m[2]][m[1] === "f" ? "from" : "to"] = t.value; savePeaks(); renderAll(); }
@@ -8664,7 +8673,10 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   })();
   if (APP) {
     // 자정이 지나 날짜가 바뀌면 새 날로 다시 열기 (열쇠·입장 기록은 날짜별로 저장돼 있음). 팝업을 쓰는 중이면 닫은 뒤
-    setInterval(() => { if (localKey(new Date()) !== TODAY && !sheet.mode) location.reload(); }, 30 * 1000);
+    // 팝업이 열린 채 밤을 넘기면 다시 열지 못해 어제 날짜에 머물렀음 (12/16 사무실 PC — 예약 없는 손님 카드가 현장 POS 오늘 명단에 안 생김) → 10분 동안 아무도 안 만지면 팝업이 열려 있어도
+    let dayTouchAt = Date.now();
+    for (const ev of ["pointerdown", "keydown"]) document.addEventListener(ev, () => { dayTouchAt = Date.now(); }, true);
+    setInterval(() => { if (localKey(new Date()) !== TODAY && (!sheet.mode || Date.now() - dayTouchAt > 10 * 60 * 1000)) location.reload(); }, 30 * 1000);
     document.querySelectorAll("[data-act=time]").forEach((b) => (b.hidden = true));
     document.querySelector(".top .tgrp").hidden = true;
     document.querySelector(".top .tag").textContent = "";
