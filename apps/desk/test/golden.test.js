@@ -138,3 +138,102 @@ test("골든벨 대기: 연속예약(15:00 · 17:00)을 입장 때 함께 이용
     await browser.close();
   }
 });
+
+/* 골든벨 바로 울리기 (사장님 12/19 — "모든열쇠 무제한으로 임의변경하는 버튼 … 퇴장안내방송 박스와 재방문 안내 박스 사이에 … 누르면 골든벨 방송 나가면서 모든 열쇠가 무제한"
+   · "사무실에서도 골든벨을 울릴수있어야해") — 소리는 가짜 재생기로 순서만 봄 */
+async function openGold(browser, today) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  page.errs = [];
+  page.on("pageerror", (e) => page.errs.push(e.message));
+  await page.addInitScript((day) => {
+    if (day) window.__today = day;
+    if (!sessionStorage.getItem("once")) { sessionStorage.setItem("once", "1"); localStorage.clear(); localStorage.setItem("astanakiz-announce", JSON.stringify({ auto: false })); }
+    window.__audio = [];
+    window.Audio = function (src) {
+      const a = this; a.src = src || ""; a.volume = 1;
+      a.play = () => { window.__audio.push(String(a.src).replace(/^.*manual\/sound\//, "")); a.__t = setTimeout(() => a.onended && a.onended(), 30); return Promise.resolve(); };
+      a.pause = () => clearTimeout(a.__t);
+    };
+  }, today || "");
+  await page.goto(DESK);
+  return page;
+}
+const idle = (p) => p.waitForFunction(() => !window.__deskTest.ann.state().busy, null, { timeout: 20000 });
+
+test("골든벨 바로 울리기 (12/19): [퇴장 안내 방송] 바로 오른쪽 단추 → 묻고 [확인]이면 골든벨 방송 + 모든 열쇠 무제한 · 알림창 '근무자가 울림' · 그날 저장 · 사무실 화면에 · [취소]면 아무 일 없음", async () => {
+  const browser = await launch();
+  try {
+    const page = await openGold(browser);
+    // 자리: [퇴장 안내 방송] 바로 오른쪽 · [재방문 안내] 앞
+    assert.deepStrictEqual(await page.$$eval(".keyhead > *", (e) => e.map((x) => x.id).filter((id) => /ann-btn|gold-btn|rev-btn/.test(id))), ["ann-btn", "gold-btn", "rev-btn"]);
+    const [a, g] = await Promise.all(["#ann-btn", "#gold-btn"].map((s) => page.locator(s).boundingBox()));
+    assert.ok(g.x > a.x + a.width && g.x - (a.x + a.width) < 16 && Math.abs(g.y - a.y) < 6, "같은 줄 바로 옆");
+    assert.strictEqual((await page.textContent("#gold-btn")).trim(), "골든벨 · 모두 무제한");
+    assert.strictEqual(await page.isDisabled("#gold-btn"), false);
+    assert.ok(await page.isHidden("#golden"), "13:50 — 아직 조건 안 됨");
+    // [취소] → 아무 일 없음
+    let asked = "";
+    page.once("dialog", (d) => { asked = d.message(); d.dismiss(); });
+    await page.click("#gold-btn");
+    assert.match(asked, /지금 골든벨을 울릴까요\?[\s\S]*골든벨 방송이 나가요[\s\S]*지금 열쇠 19개와 앞으로 들어오는 손님 모두 무제한[\s\S]*되돌릴 수 없어요/);
+    assert.strictEqual(await page.evaluate(() => window.__deskTest.golden()), null);
+    assert.deepStrictEqual(await page.evaluate(() => window.__audio), []);
+    // [확인] → 골든벨
+    page.once("dialog", (d) => d.accept());
+    await page.click("#gold-btn");
+    assert.ok(await page.isVisible("#golden"), "알림창");
+    assert.match(await page.textContent("#golden-sub"), /^13:50 · 근무자가 울림 · 안에 있는 열쇠 19개 · 남은 예약 \d+장 → 지금 열쇠와 앞으로 들어오는 손님 모두 무제한/);
+    assert.ok(await page.evaluate(() => window.__deskTest.holders().every((h) => window.__deskTest.useOf(h) == null)), "모든 열쇠 무제한");
+    assert.strictEqual(await page.$$eval("#keys .key.pink, #keys .key.red", (e) => e.length), 0, "시간 색 없음");
+    assert.match(await page.textContent("#date"), /골든벨 무제한 13:50~/);
+    await idle(page);
+    assert.deepStrictEqual(await page.evaluate(() => window.__audio), ["bell.mp3", "aki/golden.mp3", "bell.mp3"], "골든벨 방송 (종소리 → 멘트 → 종소리)");
+    assert.strictEqual((await page.textContent("#gold-btn")).trim(), "골든벨 무제한 13:50~");
+    assert.strictEqual(await page.isDisabled("#gold-btn"), true, "한 번만");
+    assert.deepStrictEqual(await page.evaluate(() => { const g = window.__deskTest.golden(); return [g.at, g.manual, g.by]; }), [830, true, "pos"]);
+    // 그날 저장 · 사무실 PC 로 보내는 화면에 같은 골든벨 (앱은 다시 켜도 그대로 — 체험판은 저장 안 함)
+    assert.deepStrictEqual(await page.evaluate(() => window.__deskTest.sync.snap().g), { at: 830, keys: 19, rest: await page.evaluate(() => window.__deskTest.golden().rest), manual: true, by: "pos" });
+    await page.click("[data-act=goldenOk]");
+    assert.ok(await page.isHidden("#golden"));
+    assert.deepStrictEqual(page.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("골든벨 바로 울리기 (12/19 — 사무실에서도): 사무실 PC 에서 누르면 현장 POS 가 골든벨 방송 + 모든 열쇠 무제한 · 알림창 '사무실 PC 에서 울림' · 사무실에 결과", async () => {
+  const browser = await launch();
+  try {
+    const page = await openGold(browser);
+    await page.evaluate(() => window.__deskTest.sync.demo(true)); // 사무실 PC 화면 미리 보기 (보낸 명령을 이 화면이 현장 POS 로 처리)
+    assert.strictEqual(await page.isDisabled("#gold-btn"), false, "사무실에서도 누름");
+    let asked = "";
+    page.once("dialog", (d) => { asked = d.message(); d.accept(); });
+    await page.click("#gold-btn");
+    assert.match(asked, /현장 POS 스피커로 골든벨 방송이 나가요/);
+    assert.match(await page.textContent("#toast"), /현장 POS 로 보냈어요 — 골든벨이 울리면 알려 드려요/);
+    await page.waitForFunction(() => /현장 POS 가 골든벨을 울렸어요/.test(document.getElementById("toast").textContent), null, { timeout: 5000 });
+    assert.match(await page.textContent("#toast"), /현장 POS 가 골든벨을 울렸어요 — 13:50 골든벨 — 골든벨 방송 · 지금 열쇠 19개와 앞으로 들어오는 손님 모두 무제한/);
+    assert.deepStrictEqual(await page.evaluate(() => { const g = window.__deskTest.golden(); return [g.at, g.by]; }), [830, "office"]);
+    assert.match(await page.textContent("#golden-sub"), /13:50 · 사무실 PC 에서 울림/);
+    await idle(page);
+    assert.deepStrictEqual(await page.evaluate(() => window.__audio), ["bell.mp3", "aki/golden.mp3", "bell.mp3"], "현장 POS 가 방송");
+    assert.strictEqual((await page.textContent("#gold-btn")).trim(), "골든벨 무제한 13:50~");
+    assert.match(await page.getAttribute("#gold-btn", "title"), /사무실 PC 에서 울린 골든벨/);
+    assert.deepStrictEqual(page.errs, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("골든벨 바로 울리기 (12/19): 시간 제한이 없는 날(비수기 평일)은 단추를 못 누름", async () => {
+  const browser = await launch();
+  try {
+    const page = await openGold(browser, "2026-10-06"); // 비수기 화요일 = 무제한인 날
+    assert.strictEqual(await page.isDisabled("#gold-btn"), true);
+    assert.match(await page.getAttribute("#gold-btn", "title"), /오늘은 시간 제한이 없는 날이에요/);
+    assert.deepStrictEqual(page.errs, []);
+  } finally {
+    await browser.close();
+  }
+});

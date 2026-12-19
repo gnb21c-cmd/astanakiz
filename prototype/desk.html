@@ -627,6 +627,10 @@ textarea.notein:focus { outline: none; border-color: var(--accent); }
 .annbtn:disabled { opacity: .55; cursor: default; }
 /* 재방문 안내 (사장님 11/15): 열쇠판 위 단추 · 창 — 왼쪽 안내 이미지 · 오른쪽 단추와 문구 · 아래 명단 */
 .annbtn.revbtn { margin-right: 0; }
+/* 골든벨 바로 울리기 (12/19): [퇴장 안내 방송] 바로 오른쪽 — 그 뒤로 [재방문 안내] · 열쇠 수가 오른쪽 */
+#ann-btn { margin-right: 6px; }
+.annbtn.goldbtn { margin-right: auto; border-color: #C9A227; color: var(--fg); }
+.annbtn.goldbtn.on { border-color: var(--line); color: var(--muted); }
 .revsheet { width: min(900px, 96vw) !important; }
 .revbody { display: grid; gap: 14px; max-height: 560px; overflow: auto; padding-right: 4px; }
 .revsec h4 { margin: 2px 0 8px; font-size: 16px; } .revsec h4 small { color: var(--muted); font-weight: 600; margin-left: 6px; }
@@ -956,6 +960,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         <h2 id="h-keys">열쇠</h2>
         <!-- 안내 방송 (사장님 11/07): 누른 순간 분홍 열쇠 번호를 매장 스피커로 · 숫자 = 지금 분홍 열쇠 수 -->
         <button class="annbtn" id="ann-btn" data-act="annExit" disabled>퇴장 안내 방송</button>
+        <!-- 골든벨 바로 울리기 (사장님 12/19): 주말 등 골든벨을 앞당길 때 — 누르면 골든벨 방송 + 모든 열쇠 무제한 (사무실 PC 에서 누르면 현장 POS 가 울림) -->
+        <button class="annbtn goldbtn" id="gold-btn" data-act="goldenNow">골든벨 · 모두 무제한</button>
         <!-- 재방문 안내 (사장님 11/15): 돈까스 기한 5일 · 3일 남은 손님 명단 · 안내 이미지 · 문구 (현장 POS) -->
         <button class="annbtn revbtn" id="rev-btn" data-act="revOpen" hidden>재방문 안내</button>
         <span class="stat num" id="key-stat"></span>
@@ -2877,13 +2883,30 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (rest > G.rest) return done();
     const hold = goldenBlockers();
     if (hold.length) { goldenHold = hold.flatMap((h) => h.keys).sort((a, b) => a - b); return done(); }
-    golden = { at: now, keys: n, rest };
-    $("golden-sub").textContent = `${hm(now)} · 안에 있는 열쇠 ${n}개 · 남은 예약 ${rest}장 → 지금 열쇠와 앞으로 들어오는 손님 모두 무제한으로 바꿨어요${ANN.on && ANN.golden && !goldenAnnOk(now) ? ` · ${ANN.goldenUntil} 이후라 골든벨 방송은 안 해요` : ""}`;
+    goldenRing(n, rest, "");
+  }
+  /** 골든벨 울림: 알림창 + 그때부터 모든 손님 무제한 + 방송 — 조건이 맞아 저절로(goldenCheck · by "") · 근무자가 [골든벨 · 모두 무제한](사장님 12/19 — 주말에 골든벨을 앞당길 때 · by "pos" 현장 POS · "office" 사무실 PC) */
+  function goldenRing(n, rest, by) {
+    const manual = !!by;
+    golden = Object.assign({ at: now, keys: n, rest }, manual ? { manual: true, by } : {});
+    goldenHold = null;
+    $("golden-sub").textContent = `${hm(now)}${by === "office" ? " · 사무실 PC 에서 울림" : manual ? " · 근무자가 울림" : ""} · 안에 있는 열쇠 ${n}개 · 남은 예약 ${rest}장 → 지금 열쇠와 앞으로 들어오는 손님 모두 무제한으로 바꿨어요${!manual && ANN.on && ANN.golden && !goldenAnnOk(now) ? ` · ${ANN.goldenUntil} 이후라 골든벨 방송은 안 해요` : ""}`;
     $("golden").hidden = false;
-    annGoldenAuto(); // 안내 방송 (사장님 11/07 · 12/11): 소리 파일이면 종소리 → 골든벨 멘트 → 종소리 · 기계음이면 배경음악과 함께
+    // 안내 방송 (사장님 11/07 · 12/11): 소리 파일이면 종소리 → 골든벨 멘트 → 종소리 · 기계음이면 배경음악과 함께 — 근무자가 누른 골든벨은 늘 방송 (안내 방송을 껐으면 안 함)
+    if (manual) { if (ANN.on && !OFFICE) announce("golden", ANN.goldenText); } else annGoldenAuto();
     renderAll();
   }
-  function renderAll() { manInject(TODAY); if (!OFFICE) { saveState(); evSync(); manPastSync(); hvSync(); cdbSync(); notesSync(); bcWatch(); } renderMaskChip(); $("now").textContent = hm(now); $("refresh-at").textContent = refreshText(); $("refresh-at").style.color = (naverErr || (bookings[TODAY] || []).some((b) => b.naverPending && b.naverWhy)) && !naverBusy ? "var(--red)" : ""; renderSlots(); renderRes(); renderKeys(); renderCars(); if (!OFFICE) goldenCheck(); renderMemoBoxes(); renderCapForce(); renderSyncChip(); renderRentBtn(); renderRevBtn(); fitTop(); }
+  /** [골든벨 · 모두 무제한] 단추: 울린 뒤엔 '골든벨 무제한 16:02~' · 시간 제한이 없는 날은 못 누름 · 사무실 PC 는 현장 POS 에 시킴(보내는 중) */
+  function renderGoldBtn() {
+    const el = $("gold-btn"); if (!el) return;
+    el.classList.toggle("on", !!golden);
+    if (golden) { el.disabled = true; el.textContent = `골든벨 무제한 ${hm(golden.at)}~`; el.title = `${golden.by === "office" ? "사무실 PC 에서 울린 골든벨" : golden.manual ? "근무자가 울린 골든벨" : "골든벨"} — 오늘은 모든 손님 무제한`; return; }
+    const wait = OFFICE && officeWaiting("golden");
+    el.textContent = wait ? "골든벨 보내는 중…" : "골든벨 · 모두 무제한";
+    el.disabled = wait || !timedDay(TODAY);
+    el.title = !timedDay(TODAY) ? "오늘은 시간 제한이 없는 날이에요 (이미 무제한)" : `누르면 지금 골든벨 — ${OFFICE ? "현장 POS 가 " : ""}골든벨 방송 + 지금 열쇠와 앞으로 들어오는 손님 모두 무제한 (주말 등 골든벨을 앞당길 때)`;
+  }
+  function renderAll() { manInject(TODAY); if (!OFFICE) { saveState(); evSync(); manPastSync(); hvSync(); cdbSync(); notesSync(); bcWatch(); } renderMaskChip(); $("now").textContent = hm(now); $("refresh-at").textContent = refreshText(); $("refresh-at").style.color = (naverErr || (bookings[TODAY] || []).some((b) => b.naverPending && b.naverWhy)) && !naverBusy ? "var(--red)" : ""; renderSlots(); renderRes(); renderKeys(); renderCars(); if (!OFFICE) goldenCheck(); renderGoldBtn(); renderMemoBoxes(); renderCapForce(); renderSyncChip(); renderRentBtn(); renderRevBtn(); fitTop(); }
   /** 맨 위 오른쪽 묶음(두 PC 연결 · 대관 · 근무자 메뉴얼 · 총 판매수 · 시계)이 가운데 커튼 손잡이에 가리면 조금씩 줄임 (사장님 11/10 — 겹치지 않게)
       손잡이는 1024×768 판 밖(창 가운데 · 크기 그대로)이라 창 크기마다 재서 맞춤 · 커튼이 내려와 손잡이가 숨어도 마지막 크기로 */
   var topTabW = 0; // var: 처음 그릴 때(이 줄보다 먼저)도 쓰임
@@ -6791,6 +6814,21 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (b.day === TODAY) capMoveSeat(from, to, party.reduce((a, x) => a + x.qty, 0), b.name); // 원래 시간 +장수 · 옮긴 시간 −장수 (사장님 10/31)
     },
     goldenOk() { $("golden").hidden = true; },
+    // 골든벨 바로 울리기 (사장님 12/19 — "주말에 임의로 골든벨을 빨리 울려야 할때 … 임의 버튼 누르면 골든벨 방송 나가면서 모든 열쇠가 무제한으로")
+    goldenNow() {
+      if (golden) { toast(`이미 골든벨이에요 — ${hm(golden.at)}부터 모든 손님 무제한`); return; }
+      if (!timedDay(TODAY)) { toast("오늘은 시간 제한이 없는 날이에요 (이미 무제한)"); return; }
+      if (OFFICE && officeWaiting("golden")) return;
+      const n = holders().reduce((a, h) => a + h.keys.length, 0), rest = restBooked();
+      if (!confirm(`지금 골든벨을 울릴까요?\n\n· ${OFFICE ? "현장 POS 스피커로 " : ""}골든벨 방송이 나가요\n· 지금 열쇠 ${n}개와 앞으로 들어오는 손님 모두 무제한 (시간 색 · 초과요금 · 반납 알림 없음)\n· 오늘은 되돌릴 수 없어요`)) return;
+      if (!OFFICE) { goldenRing(n, rest, "pos"); return; }
+      // 사무실 PC (사장님 12/19 — "사무실에서도 골든벨을 울릴수있어야해"): 현장 POS 에 시킴 → 현장 POS 가 알림창 · 방송 · 무제한 → 바뀐 화면이 사무실로
+      const sent = officeSend("golden", "golden", { day: TODAY }, (r) => {
+        toast(r.ok ? `현장 POS 가 골든벨을 울렸어요 — ${r.msg}` : `현장 POS 에서 못 울렸어요 — ${r.msg}`, 8000);
+        renderAll();
+      });
+      if (sent) { renderAll(); toast("현장 POS 로 보냈어요 — 골든벨이 울리면 알려 드려요 (보통 5~10초)", 6000); }
+    },
     // 맨 위 '통합 데스크 ver.n' 한 번 누르기 = 데스크만 작업표시줄로 (사장님 10/21 — [바탕화면]은 다른 창까지 내려서 뺌)
     async minimize() {
       if (!(window.desk && window.desk.win && window.desk.win.minimize)) { toast("체험판: 설치한 앱에서는 통합 데스크만 작업표시줄로 내려가요 (다른 창은 그대로)"); return; }
@@ -8218,7 +8256,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   const OFFICE_OK = new Set(["doneOnly", // 지난 예약 이용완료 처리 → 현장 POS 에 시킴 (12/05)
     "capEdit", "capProd", "capStep", "capSet", "capNow", "capTry", // 네이버 판매 수량 → 현장 POS 에 시킴 (12/08 — 수량 통제는 사무실에서도)
     "bcToggle", "bcDown", "skipAdd", "skipDel", "cfgSave", "stDry", "stNow", "hvBackfill", "hvStop", "hvSendNow", "evsSendNow", // 관리 페이지 (12/09 — 사무실에서 고치면 현장 POS 가 저장 · 적용)
-    "maskOpen", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
+    "maskOpen", "goldenNow", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
     "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntWho", "ntWhoPick", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04 · 직원소통 12/08) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
     "staffAdd", "staffDel", "liveToggle", "svKeySave", "svKeyDel", "stToggle", "printMode", "drawerPin", "findPorts", "pickPort", "findPrinters", "pickPrinter", "bcFilter",
@@ -8468,6 +8506,13 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (act === "hv") return adm(hvCmdRun(a));
     if (act === "evs") return adm(evsCmdRun());
     if (act === "printList") return adm(printFind(a.mode === "win" ? "win" : "com"));
+    if (act === "golden") { // 골든벨 바로 울리기 (사장님 12/19 — 사무실에서도)
+      if (golden) return { ok: true, msg: `이미 골든벨이에요 — ${hm(golden.at)}부터 모든 손님 무제한` };
+      if (!timedDay(TODAY)) return { ok: false, why: "오늘은 시간 제한이 없는 날이에요 (이미 무제한)" };
+      const n = holders().reduce((x, h) => x + h.keys.length, 0);
+      goldenRing(n, restBooked(), "office");
+      return { ok: true, msg: `${hm(now)} 골든벨 — ${ANN.on ? "골든벨 방송 · " : ""}지금 열쇠 ${n}개와 앞으로 들어오는 손님 모두 무제한` };
+    }
     if (act === "done") {
       const b = (bookings[TODAY] || []).find((x) => x.no && x.no === String(a.no || ""));
       if (!b) return { ok: false, why: "그 예약을 현장 POS 에서 못 찾았어요 (취소됐을 수 있어요)" };
