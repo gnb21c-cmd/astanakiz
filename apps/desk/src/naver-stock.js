@@ -303,6 +303,7 @@ class NaverStock {
     this.onLearn = opts.onLearn || (() => {});
     this.type = opts.type || null; // 실제 키보드로 글자 치기 (앱: 네이버 창 insertText · 시험: page.keyboard.type)
     this.slow = opts.slow || 1; // 시험에서 기다림을 줄일 때
+    this.retryMs = opts.retryMs == null ? 3000 : opts.retryMs; // 실패한 뒤 다시 하기 전 쉼 (12/22)
     this.navSeq = 0; // go() 가 지금 화면에 붙이는 표시 번호
   }
   call(expr) {
@@ -443,6 +444,15 @@ class NaverStock {
     }
     return slow || r;
   }
+  /** 실패하면 그 자리에서 한 번 더 (사장님 12/22 — 10:30 자동에 주간 1시간 50분만 실패 · [지금 한 번 열기]로는 바로 됨: 일시적인 문제 · 예전엔 12:00 까지 닫혀 있었음)
+      상품 화면을 새로 열어 처음부터 (setDay 가 날마다 새로 엶) · 로그인이 풀린 것은 다시 해도 같아 안 함 → setDayAny 결과 + retried(첫 번째 실패 까닭) */
+  async setDayTry(o) {
+    const r = await this.setDayAny(o);
+    if (r.ok || String(r.why || "") === LOGIN) return r;
+    this.step(`실패 — 한 번 더: ${r.why}`);
+    if (this.retryMs) await sleep(this.retryMs);
+    return Object.assign(await this.setDayAny(o), { retried: r.why });
+  }
   /** 그 날짜를 회차마다 재고 qty 개로 — 확인하지 않고 바로 진행 (이미 넣은 날도) → { ok, done | dry | why }
       dry = 바꾸지 않고 '모든 회차' 확인 창(그 날짜)까지 가 보고 [취소] */
   async setDay({ product, day, qty = 10, dry = false }) {
@@ -533,4 +543,4 @@ class NaverStock {
   }
 }
 
-module.exports = { NaverStock, NAVER_STOCK_SOURCE, installNaverStockDriver, stockDays, stockDue, shiftDay, DOW, STOCK_PRODUCTS, STOCK_ALIASES, STOCK_NOT_FOUND, stockCanon, stockNames, stockLastOpened };
+module.exports = { STOCK_LOGIN: LOGIN, NaverStock, NAVER_STOCK_SOURCE, installNaverStockDriver, stockDays, stockDue, shiftDay, DOW, STOCK_PRODUCTS, STOCK_ALIASES, STOCK_NOT_FOUND, stockCanon, stockNames, stockLastOpened };

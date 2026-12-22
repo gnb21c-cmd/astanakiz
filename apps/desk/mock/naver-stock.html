@@ -64,6 +64,8 @@
   if (P.get("stale") === "1") localStorage.setItem("mockStockStale", "1");
   // &reject=1: [저장]을 누르면 네이버가 거절하는 경고 창 (재고 안 바뀜)
   const REJECT = P.get("reject") === "1" || localStorage.getItem("mockStockReject") === "1";
+  // &rejectOnce=1: 처음 [저장] 한 번만 거절 (일시적인 실패 — 12/22 '실패하면 한 번 더' 시험)
+  if (P.get("rejectOnce") === "1") localStorage.setItem("mockStockRejectOnce", "1");
   if (P.get("reject") === "1") localStorage.setItem("mockStockReject", "1");
   // &rename=1: 사장님 12/01 — 네이버에서 낮 상품 이름을 '주간 1시간 50분 입장권'으로 바꾼 뒤 (재고 자동 오픈이 새 이름으로 찾는지)
   const RENAMED = P.get("rename") === "1" || localStorage.getItem("mockStockRename") === "1";
@@ -173,7 +175,9 @@
         if (a === "cancel") { pop = null; return draw(); }
         if (a === "next") { pop.kind = "scope"; return draw(); }
         if (a === "all") { pop.kind = "qty"; pop.val = ""; return draw(); }
-        if (a === "save" && REJECT) {
+        const once = localStorage.getItem("mockStockRejectOnce") === "1";
+        if (a === "save" && (REJECT || once)) {
+          if (once) localStorage.removeItem("mockStockRejectOnce");
           pop = null; draw();
           const w = document.createElement("div"); w.setAttribute("role", "dialog"); w.innerHTML = `<p>재고 수량은 예약된 수량보다 적게 설정할 수 없습니다.</p><button onclick="this.parentNode.remove()">확인</button>`; document.body.appendChild(w);
           return;

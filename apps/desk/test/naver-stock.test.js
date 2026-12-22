@@ -9,7 +9,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const path = require("path");
-const { NaverStock, stockDays, stockDue, STOCK_PRODUCTS, stockCanon, stockNames, stockLastOpened } = require("../src/naver-stock");
+const { NaverStock, stockDays, stockDue, STOCK_PRODUCTS, stockCanon, stockNames, stockLastOpened, STOCK_LOGIN } = require("../src/naver-stock");
 
 let chromium;
 try {
@@ -382,3 +382,53 @@ test("이름을 차례로 찾다 모두 안 되면: 목록에는 있었는데 �
   ({ r } = await run({}, []));
   assert.deepStrictEqual([r.ok, r.why], [false, "상품 이름이 없음"]);
 });
+
+test("실패하면 그 자리에서 한 번 더 (사장님 12/22 — 10:30 자동에 주간만 실패 · [지금 한 번 열기]로는 됨): 두 번째에 되면 성공 · 두 번 다 안 되면 실패(두 까닭) · 로그인이 풀렸으면 다시 안 함 · 처음에 되면 한 번만", async () => {
+  const mk = (answers) => {
+    const st = new NaverStock(() => null, { retryMs: 0 });
+    const calls = [], steps = [];
+    st.onStep = (m) => steps.push(m);
+    st.setDayAny = async (o) => { calls.push(o.day); return Object.assign({}, answers[Math.min(calls.length, answers.length) - 1]); };
+    return { st, calls, steps };
+  };
+  const o = { names: ["주간 1시간 50분 입장권"], day: "2027-01-21", qty: 10 };
+  let m = mk([{ ok: false, why: "[재고수정] 버튼이 안 나옴 (네이버가 너무 느림)" }, { ok: true, done: true, used: "주간 1시간 50분 입장권" }]);
+  let r = await m.st.setDayTry(o);
+  assert.deepStrictEqual([r.ok, r.retried, m.calls.length], [true, "[재고수정] 버튼이 안 나옴 (네이버가 너무 느림)", 2], "두 번째에 됨 — 첫 번째 까닭은 남김");
+  assert.match(m.steps.join(" | "), /실패 — 한 번 더: \[재고수정\] 버튼이 안 나옴/);
+  m = mk([{ ok: false, why: "첫째" }, { ok: false, why: "둘째" }]);
+  r = await m.st.setDayTry(o);
+  assert.deepStrictEqual([r.ok, r.why, r.retried, m.calls.length], [false, "둘째", "첫째", 2], "두 번 다 안 되면 실패 (다음 때 12:00 에 또)");
+  m = mk([{ ok: false, why: STOCK_LOGIN }]);
+  r = await m.st.setDayTry(o);
+  assert.deepStrictEqual([r.ok, r.retried, m.calls.length], [false, undefined, 1], "로그인이 풀린 것은 다시 해도 같음");
+  m = mk([{ ok: true, done: true }]);
+  r = await m.st.setDayTry(o);
+  assert.deepStrictEqual([r.ok, r.retried, m.calls.length], [true, undefined, 1], "처음에 되면 한 번만");
+});
+
+test("실패하면 한 번 더 — 가짜 네이버 화면: 처음 [저장]을 네이버가 거절(일시적) → 상품 화면을 새로 열어 다시 → 회차마다 10개로 저장 · 계속 거절하면 두 번 해 보고 실패", async () => {
+  const browser = await launch();
+  try {
+    let { st, saves, caps } = await setup(browser, "&rejectOnce=1", { retryMs: 0 });
+    const r = await st.setDayTry({ names: [P0], day: "2026-11-19", qty: 10 });
+    assert.ok(r.ok && r.done, JSON.stringify(r));
+    assert.match(String(r.retried), /저장 뒤 네이버 알림: 재고 수량은 예약된 수량보다/, "첫 번째는 거절");
+    const sv = await saves();
+    assert.strictEqual(sv.length, 1, "다시 해서 한 번 저장");
+    assert.ok((await caps(sv[0].id, "2026-11-19")).every((c) => c >= 10), "회차마다 10개");
+    await browser.close();
+    const b2 = await launch();
+    try {
+      ({ st, saves } = await setup(b2, "&reject=1", { retryMs: 0 }));
+      const r2 = await st.setDayTry({ names: [P0], day: "2026-11-19", qty: 10 });
+      assert.ok(!r2.ok && /저장 뒤 네이버 알림/.test(r2.why) && /저장 뒤 네이버 알림/.test(String(r2.retried)), JSON.stringify(r2));
+      assert.deepStrictEqual(await saves(), []);
+    } finally {
+      await b2.close();
+    }
+  } finally {
+    await browser.close().catch(() => {});
+  }
+});
+

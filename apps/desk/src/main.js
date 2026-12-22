@@ -1495,7 +1495,7 @@ function stockRun(opts) {
   if (!naverWin || naverWin.isDestroyed() || !naver) return { ok: false, why: "네이버 창이 아직 열리지 않음" };
   const c = stockCfg(), dry = !!(opts && opts.dry), today = localToday();
   const me = (stockJob = { running: true, dry, auto: !!(opts && opts.auto), today, target: stockShift(today, c.ahead), qty: c.qty, at: localNow(), step: "", why: "", ok: false,
-    products: c.products.map((name) => ({ name, plan: [], done: [], checked: [], failed: [], skipped: [], missed: [], why: "" })) });
+    products: c.products.map((name) => ({ name, plan: [], done: [], checked: [], failed: [], skipped: [], missed: [], why: "", retried: null })) });
   const st = new NaverStock((code) => timed(naverWin.webContents.executeJavaScript(code, true), 8000, "네이버 화면이 응답하지 않음"), {
     urls: naverUrls(settings.naverUrl),
     ids: settings.stockItems || {}, // 상품 이름 → 번호 (처음엔 예약상품 목록에서 이름으로 찾아 이 PC 에만 남김)
@@ -1514,7 +1514,8 @@ function stockRun(opts) {
           Object.assign(p, { plan: pl.plan, missed: pl.missed, skipped: pl.skipped });
           for (const day of pl.plan) {
             const names = stockNames(p.name, settings.stockUse || {});
-            const r = await st.setDayAny({ names, day, qty: c.qty, dry });
+            const r = await st.setDayTry({ names, day, qty: c.qty, dry }); // 실패하면 그 자리에서 한 번 더 (12/22)
+            if (r.retried) p.retried = (p.retried || []).concat([{ day, why: r.retried, ok: !!r.ok }]); // 다시 해서 된 것도 남김 (stockLast — 진단)
             if (r.ok && r.used) { p.used = r.used; if ((settings.stockUse || {})[p.name] !== r.used) { settings.stockUse = { ...(settings.stockUse || {}), [p.name]: r.used }; saveSettings(); } }
             if (!r.ok) { p.failed.push(day); p.why = r.why || "알 수 없음"; if (names.length > 1 && STOCK_NOT_FOUND.test(p.why)) p.why += ` (찾아본 이름: ${names.join(" · ")})`; break; }
             if (dry) { p.checked.push(day); continue; }
@@ -1535,7 +1536,7 @@ function stockRun(opts) {
     me.running = false;
     me.end = localNow();
     if (!dry) {
-      settings.stockLast = { at: me.at, end: me.end, auto: me.auto, ok: me.ok, target: me.target, why: me.why, products: me.products.map((p) => ({ name: p.name, done: p.done, failed: p.failed, missed: p.missed, why: p.why })) };
+      settings.stockLast = { at: me.at, end: me.end, auto: me.auto, ok: me.ok, target: me.target, why: me.why, products: me.products.map((p) => Object.assign({ name: p.name, done: p.done, failed: p.failed, missed: p.missed, why: p.why }, p.retried ? { retried: p.retried } : {})) };
       if (me.ok) settings.stockDoneDay = today;
       saveSettings();
     }
