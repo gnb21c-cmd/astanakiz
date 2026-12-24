@@ -3,7 +3,7 @@
    - 아마노 창은 이 프로그램이 열어 두고, 가려진 채로 칸에 입력하고 버튼을 누른다 (화면 좌표가 아니라 페이지 안의 글자로 찾으므로 가려져도 됨)
    - 로그인이 풀렸을 때만 "아마노 화면 보기"로 앞으로 꺼내 근무자가 로그인한다
    - POS "결제하기"는 이미 켜진 POS 창을 앞으로 띄우기만 한다 */
-const { app, BrowserWindow, ipcMain, safeStorage, shell, clipboard, dialog } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, shell, clipboard, dialog, powerMonitor } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { execFile, spawn } = require("child_process");
@@ -1656,6 +1656,19 @@ async function syncGetDoc(doc) {
     return { ok: false, code: 0, why: `인터넷 오류: ${err && err.name === "AbortError" ? "응답 없음" : err && err.message ? err.message : err}` };
   }
 }
+/** 사무실 PC: 사람이 데스크를 보는 중인가 (12/24 — 우편함 읽기 줄이기 · desk-sync.js pullGap)
+    보는 중 = 데스크 창이 내려가 있지 않고 · 이 앱 창이 앞에 있고 · 5분 안에 PC 를 만짐(마우스 · 키보드 · 터치) → 4초마다 읽음
+    아니면 30초 · 창을 내리면 2분 · 새벽 5분 (사람이 다시 만지면 바로 4초) */
+const LOOK_IDLE = 300; // 초
+function officeLook() {
+  const w = deskWin && !deskWin.isDestroyed() ? deskWin : null;
+  const hidden = !w || w.isMinimized() || !w.isVisible();
+  let idle = 0;
+  try { idle = powerMonitor.getSystemIdleTime(); } catch (e) { idle = 0; }
+  let front = true;
+  try { front = !!BrowserWindow.getFocusedWindow(); } catch (e) { front = true; }
+  return { watch: !hidden && front && idle < LOOK_IDLE, hidden };
+}
 function syncStart() {
   if (!RUN_ROLE || syncEngine) return;
   syncLoad();
@@ -1694,7 +1707,7 @@ function syncStart() {
     status: (st) => toDesk("sync:status", st),
   };
   syncEngine = new deskSync.DeskSync({ role: RUN_ROLE, build: BUILD, board: surveyKey, code: syncCode }, io, local, on);
-  setInterval(() => { syncEngine.tick().catch(() => {}); }, 1000);
+  setInterval(() => { if (RUN_ROLE === "office") syncEngine.view(officeLook()); syncEngine.tick().catch(() => {}); }, 1000);
   if (RUN_ROLE === "office") { officeLedgerLoad(); officeCdbLoad(); } // 지난번에 받은 장부 · 고객 데이터베이스 (켜자마자)
   if (RUN_ROLE === "pos") cdbShareLoad(); // 고객 데이터베이스 → 사무실 (11/27)
   if (RUN_ROLE === "pos") { ledgerShareNow(); setInterval(ledgerShareNow, 3 * 60 * 1000); } // 재방문 장부 → 사무실 (3분마다 · 적은 뒤 15초)

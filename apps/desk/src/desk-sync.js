@@ -15,6 +15,11 @@
      (사무실은 보기만 · 문서가 너무 길면 오래전에 온 손님부터 덜어냄)
    - 사무실 → 현장 POS: 명령(cmds — 수량 조절 등, 현장 POS 가 네이버에 넣음) · 10분 넘게 늦은 명령은 안 함 · 같은 명령은 한 번만
      (12/05 — 사무실 PC 의 지난 예약 [이용완료 처리]: 명령마다 기한(ttl, 예: 2분)을 두고 · 기다리는 명령이 있으면 사무실은 1.5초마다 읽고 · 현장은 결과를 1초 안에 씀)
+   읽기 줄이기 (사장님 2026-12-24 — 보고 클라우드 하루 무료 읽기 5만 번이 차 보고 앱 b 가 멈춤 · docs/SYNC.md '우편함 쓰기 · 읽기 수')
+   - 예전: 사무실이 켜져 있으면 두 PC 모두 4초마다 읽음 (둘이 합쳐 시간당 1,800번 — 밤새 켜 두면 하루 4만 번 넘음)
+   - 이제: 사람이 사무실 데스크를 보는 중(창이 앞에 있고 5분 안에 PC 를 만짐 — main.js officeLook)일 때만 4초 ·
+     사무실이 가만히 있으면 사무실 30초 · 현장 15초 · 사무실 창을 내리면 2분 · 사무실이 꺼져 있으면 현장 1분 · 새벽(0 ~ 8시)에는 더 길게 (pullGap)
+     사무실은 '보는 중'(watch)을 자기 문서에 실어 현장이 알게 함 · 현장 화면(snap)도 사무실이 보는 중일 때만 3초 간격, 아니면 30초 간격으로 씀
    이 파일은 Electron 없이 시험할 수 있게 우편함 읽기 · 쓰기(io)를 밖에서 받음 */
 const crypto = require("crypto");
 const zlib = require("zlib");
@@ -28,7 +33,11 @@ const ALPHA = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 헷갈리는 0 · 1 · I ·
 const CODE_LEN = 16;
 const CMD_TTL = 10 * 60 * 1000; // 명령은 10분 안에 닿아야 함
 const PEER_IDLE = 150 * 1000; // 반대편 소식이 2분 30초 넘게 없으면 꺼진 것으로
-const T = { activePull: 4000, idlePull: 15000, beat: 60000, minPush: 3000, officePush: 1000, ledgerGap: 60000, cmdPull: 1500, cmdGrace: 30000 };
+const T = { activePull: 4000, idlePull: 15000, beat: 60000, minPush: 3000, officePush: 1000, ledgerGap: 60000, cmdPull: 1500, cmdGrace: 30000,
+  officeIdlePull: 30000, hiddenPull: 120000, alonePull: 60000, nightOpenPull: 60000, nightPull: 300000, lookSnap: 30000, startGrace: 120000 }; // 읽기 줄이기 (12/24 — pullGap)
+/** 새벽(한국 시각 0 ~ 8시) — 사람이 보지 않는 연결은 더 길게 읽음 (현장 PC 시계 · 한국은 서머타임 없음) */
+const QUIET_TO = 8;
+const quietAt = (ms) => new Date(ms + 9 * 3600000).getUTCHours() < QUIET_TO;
 /** 명령의 기한 (ms) — 따로 정하지 않으면 10분 · 10분보다 길게는 안 됨 */
 const ttlOf = (c) => { const v = Number(c && c.ttl); return v > 0 && v < CMD_TTL ? v : CMD_TTL; };
 const ttlText = (ms) => (ms >= 60000 ? `${Math.round(ms / 60000)}분` : `${Math.round(ms / 1000)}초`);
@@ -183,6 +192,7 @@ class DeskSync {
   constructor(cfg, io, local, on, clock) {
     this.cfg = cfg; this.io = io; this.local = local; this.on = on || {};
     this.now = (clock && clock.now) || (() => Date.now());
+    this.t0 = this.now(); // 켠 때 — 현장은 켠 뒤 2분 동안 사무실이 꺼져 보여도 15초마다 (두 PC 를 같이 켠 아침 · 12/24)
     this.key = null; this.keyFor = "";
     this.n = 0; // 내 문서 번호 (쓸 때마다 +1)
     this.dirty = true; this.lastPut = 0; this.lastPutTry = 0; this.lastGet = 0;
@@ -192,7 +202,8 @@ class DeskSync {
     this.cdbAt = 0; // 현장: 고객 데이터베이스를 마지막으로 실어 보낸 때 · peer.ch = 사무실이 가진 지문 (11/27)
     this.acks = []; // 현장: 명령 결과 (15분)
     this.ackNew = false; // 현장: 아직 안 쓴 결과가 있음 → 1초 안에 씀 (사무실이 기다림 · 12/05)
-    this.peer = { n: -1, build: "", at: "", seen: 0, changed: 0, gotN: -1, lh: "", ch: "" };
+    this.peer = { n: -1, build: "", at: "", seen: 0, changed: 0, gotN: -1, lh: "", ch: "", watch: true }; // watch = 현장: 사무실에서 사람이 보는 중 (12/24)
+    this.look = { watch: true, hidden: false }; // 사무실: 사람이 이 화면을 보는 중 · 창을 내림 (main.js 가 1초마다 view)
     this.st = { ok: null, why: "", putWhy: "", getWhy: "", same: null, codeOk: null, ledger: "", cdb: "" };
   }
   get role() { return this.cfg.role; }
@@ -207,6 +218,15 @@ class DeskSync {
   /** 반대편이 지금 켜져 있나 (마지막으로 문서가 바뀐 때부터 2분 30초) */
   peerActive() { return !!this.peer.changed && this.now() - this.peer.changed < PEER_IDLE; }
   touch() { this.dirty = true; }
+  /** 사무실: 사람이 보는 중인지 (main.js officeLook — 창이 앞에 있고 5분 안에 PC 를 만짐) · 바뀌면 현장이 알게 내 문서를 다시 씀 */
+  view(v) {
+    if (this.role !== "office") return;
+    const look = { watch: !!(v && v.watch), hidden: !!(v && v.hidden) };
+    if (look.watch !== this.look.watch) this.dirty = true;
+    this.look = look;
+  }
+  /** 새벽인가 (0 ~ 8시) */
+  quiet() { return quietAt(this.now()); }
   setSnap(s) { if (this.role !== "pos" || same(s, this.snap)) return; this.snap = s; this.snapDirty = true; }
   /** 사무실: 명령 보내기 → id · ttl = 이 명령의 기한 (ms · 없으면 10분 — 이용완료 처리는 2분: 늦게 닿으면 안 함) */
   cmd(act, args, ttl) {
@@ -229,6 +249,7 @@ class DeskSync {
       role: this.role, build: this.cfg.build, ready: this.ready(),
       peer: { build: this.peer.build, at: this.peer.at, seen: this.peer.seen, active: this.peerActive() },
       lastPut: this.lastPut, lastGet: this.lastGet, waiting: this.cmds.length,
+      gap: this.pullGap(), watch: this.role === "office" ? this.look.watch : this.peerActive() && this.peer.watch, // 지금 읽는 간격 · 사람이 보는 중 (12/24)
     });
   }
   emitStatus() { if (this.on.status) this.on.status(this.status()); }
@@ -258,17 +279,19 @@ class DeskSync {
       if (C && C.h) { p.ch = C.h; if (this.cdbDue()) p.cdb = C.c; }
     } else {
       p.cmds = this.cmds.filter((c) => this.now() - c.t < this.cmdLimit(c)); p.open = true;
+      p.watch = this.look.watch; // 사람이 보는 중 → 현장이 4초마다 읽고 화면을 3초 간격으로 (아니면 15초 · 30초 — 12/24)
       p.lh = this.local.ledgerHave ? String(this.local.ledgerHave() || "") : ""; // 내가 가진 장부 지문 → 현장이 다르면 실어 보냄
       p.ch = this.local.cdbHave ? String(this.local.cdbHave() || "") : ""; // 내가 가진 고객 데이터베이스 지문
     }
     return p;
   }
-  /** 쓸 때인가: 바뀐 것이 있으면 (현장은 3초 · 사무실은 1초 간격) · 사무실은 1분마다 '열려 있음' · 현장은 사무실이 열려 있으면 1분마다 */
+  /** 쓸 때인가: 바뀐 것이 있으면 (현장은 3초 · 사무실은 1초 간격) · 사무실은 1분마다 '열려 있음' · 현장은 사무실이 열려 있으면 1분마다
+      현장 화면(snap)은 사무실에서 사람이 보는 중일 때만 3초 간격 · 아니면 30초 간격 (12/24 — 쓰기 한도 2만 번) */
   wantPut() {
     const t = this.now(), gap = this.role === "pos" && !this.ackNew ? T.minPush : T.officePush; // 현장도 명령 결과는 1초 간격 (사무실이 기다림)
     if (t - this.lastPutTry < gap) return false;
     if (this.dirty) return true;
-    if (this.role === "pos" && this.snapDirty && this.peerActive()) return true;
+    if (this.role === "pos" && this.snapDirty && this.peerActive() && (this.peer.watch || t - this.lastPut >= T.lookSnap)) return true;
     if (this.role === "pos" && this.ledgerDue()) return true;
     if (this.role === "pos" && this.cdbDue()) return true;
     if (this.role === "office" || this.peerActive()) return t - this.lastPut >= T.beat;
@@ -350,6 +373,7 @@ class DeskSync {
     if (pos) {
       this.peer.lh = typeof p.lh === "string" ? p.lh : ""; // 사무실이 가진 장부 지문
       this.peer.ch = typeof p.ch === "string" ? p.ch : ""; // 사무실이 가진 고객 데이터베이스 지문
+      this.peer.watch = p.watch !== false; // 사무실에서 사람이 보는 중 (12/24 — 없으면 보는 것으로)
       const done = new Set(this.local.done());
       for (const c of Array.isArray(p.cmds) ? p.cmds : []) {
         if (!c || !/^[0-9a-f]{12}$/.test(c.id) || done.has(c.id)) continue;
@@ -391,8 +415,20 @@ class DeskSync {
     this.cmds = this.cmds.filter((c) => this.now() - c.t < this.cmdLimit(c));
     for (const c of old) if (this.on.ack) this.on.ack({ id: c.id, act: c.act, ok: false, msg: `현장 POS 가 ${ttlText(c.ttl || CMD_TTL)} 동안 답이 없어요 (꺼짐 · 인터넷 확인)` });
   }
-  /** 다음 읽기까지: 사무실 4초 (결과를 기다리는 명령이 있으면 1.5초) · 현장은 사무실이 열려 있으면 4초 · 아니면 15초 */
-  pullGap() { return this.role === "office" && this.cmds.length ? T.cmdPull : this.role === "office" || this.peerActive() ? T.activePull : T.idlePull; }
+  /** 다음 읽기까지 (12/24 — 하루 무료 읽기 5만 번 안에)
+      사무실: 결과를 기다리는 명령이 있으면 1.5초 · 사람이 보는 중 4초 · 가만히 30초 · 창을 내림 2분 · 새벽(보지 않을 때) 5분
+      현장: 사무실이 보는 중 4초 · 사무실이 켜져 있지만 가만히 15초(새벽 1분) · 사무실이 꺼져 있으면 1분(새벽 5분 · 켠 뒤 2분 동안은 15초) */
+  pullGap() {
+    const q = this.quiet();
+    if (this.role === "office") {
+      if (this.cmds.length) return T.cmdPull;
+      if (this.look.watch && !this.look.hidden) return T.activePull;
+      return q ? T.nightPull : this.look.hidden ? T.hiddenPull : T.officeIdlePull;
+    }
+    if (this.peerActive()) return this.peer.watch ? T.activePull : q ? T.nightOpenPull : T.idlePull;
+    if (this.now() - this.t0 < T.startGrace) return T.idlePull; // 두 PC 를 같이 켰을 때 사무실 글이 아직 없었음
+    return q ? T.nightPull : T.alonePull;
+  }
   /** 1초마다 부름 — 읽기 · 쓰기 중 하나라도 하는 중이면 기다림 */
   async tick() {
     if (this.busy || !this.ready()) return;
@@ -404,4 +440,4 @@ class DeskSync {
   }
 }
 
-module.exports = { SHARED, ROLES, T, CMD_TTL, PEER_IDLE, MAX_DOC, trimLedger, trimCdb, newCode, normCode, fmtCode, deriveKey, seal, unseal, stampSettings, pickSettings, settingsAhead, packSettings, stampMemo, mergeMemo, DeskSync, stamp, atMs };
+module.exports = { SHARED, ROLES, T, CMD_TTL, PEER_IDLE, MAX_DOC, quietAt, trimLedger, trimCdb, newCode, normCode, fmtCode, deriveKey, seal, unseal, stampSettings, pickSettings, settingsAhead, packSettings, stampMemo, mergeMemo, DeskSync, stamp, atMs };

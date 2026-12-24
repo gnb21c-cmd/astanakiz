@@ -153,9 +153,9 @@ test("명령: 사무실 → 현장 한 번만 · 결과가 사무실로 · 화�
   const first = mb.docs.pos ? S.unseal(S.deriveKey("ABCD-EFGH-JKLM-NPQR", BOARD), JSON.parse(mb.docs.pos.json).box, "pos|2.20") : null;
   assert.ok(!first || first.snap == null, "사무실이 없으면 화면은 안 올림");
   const off = pc("office", mb, clock);
-  await run(clock, [pos, off], 25);
+  await run(clock, [pos, off], 65); // 사무실이 꺼져 있으면 현장은 1분마다 읽음 (12/24 — 예전 15초)
   const snaps = off.evs("snap");
-  assert.ok(snaps.length >= 1, "사무실이 켜지면 현장 화면이 옴");
+  assert.ok(snaps.length >= 1, "사무실이 켜지면 1분 안에 현장 화면이 옴");
   assert.deepStrictEqual(snaps[snaps.length - 1][1], { day: "2026-11-06", keys: { used: 3 } });
   pos.sync.setSnap({ day: "2026-11-06", keys: { used: 4 } });
   await run(clock, [pos, off], 10);
@@ -379,4 +379,94 @@ test("고객 데이터베이스: 버전이 다르면 싣지 않음 · 사무실�
   const envO = JSON.parse(mb.docs.office.json);
   assert.strictEqual(S.unseal(S.deriveKey("ABCD-EFGH-JKLM-NPQR", BOARD), envO.box, `office|${envO.build}`).cdb, undefined);
   assert.deepStrictEqual(got, []);
+});
+
+/* 읽기 줄이기 (사장님 2026-12-24 — 보고 클라우드 하루 무료 읽기 5만 번이 차 보고 앱 b 가 멈춤)
+   예전: 사무실이 켜져 있으면 두 PC 모두 4초마다 (둘이 합쳐 시간당 1,800번 · 밤새 켜 두면 하루 4만 3천 번)
+   이제: 사무실에서 사람이 보는 중일 때만 4초 · 가만히 사무실 30초 · 현장 15초 · 창 내림 2분 · 사무실 꺼짐 현장 1분 · 새벽(0 ~ 8시) 더 길게 */
+const kst = (s) => Date.parse(`${s}+09:00`);
+test("읽기 줄이기 (12/24): 사무실에서 보는 중일 때만 4초 · 가만히 30초 / 15초 · 창 내림 2분 · 사무실 꺼짐 1분 · 새벽 5분 · 만지면 바로 · 명령은 그대로", async () => {
+  const clock = mkClock(kst("2026-12-24T10:00:00")), mb = mailbox();
+  const pos = pc("pos", mb, clock);
+  pos.sync.setSnap({ day: "2026-12-24", keys: { used: 1 } });
+  // 켠 뒤 2분 동안은 15초 (두 PC 를 같이 켠 아침) → 사무실이 꺼져 있으면 현장 1분마다
+  assert.strictEqual(pos.sync.pullGap(), S.T.idlePull);
+  await run(clock, [pos], 125);
+  assert.strictEqual(pos.sync.pullGap(), S.T.alonePull);
+  let g0 = mb.n.get;
+  await run(clock, [pos], 600);
+  assert.ok(mb.n.get - g0 <= 11, `사무실이 꺼져 있을 때 10분 읽기 ${mb.n.get - g0}번 (예전 40번)`);
+  // 사무실을 켬 (켜자마자는 보는 중) → 1분 안에 이어지고 둘 다 4초
+  const off = pc("office", mb, clock);
+  await run(clock, [pos, off], 65);
+  assert.ok(pos.sync.peerActive() && off.sync.peerActive(), "이어짐");
+  assert.strictEqual(off.sync.pullGap(), S.T.activePull);
+  assert.strictEqual(pos.sync.pullGap(), S.T.activePull, "사무실에서 보는 중 → 현장도 4초");
+  assert.strictEqual(pos.sync.status().watch, true);
+  // 사무실에서 아무도 안 만짐 → 사무실 30초 · 현장은 4초 안에 알고 15초
+  off.sync.view({ watch: false, hidden: false });
+  await run(clock, [pos, off], 10);
+  assert.strictEqual(off.sync.pullGap(), S.T.officeIdlePull);
+  assert.strictEqual(pos.sync.pullGap(), S.T.idlePull, "현장도 알게 됨");
+  assert.strictEqual(off.sync.status().gap, 30000);
+  g0 = mb.n.get;
+  let p0 = mb.n.put;
+  for (let i = 0; i < 600; i++) { pos.sync.setSnap({ day: "2026-12-24", keys: { used: 1 }, sec: i }); await run(clock, [pos, off], 1); } // 현장 화면이 1초마다 바뀌어도
+  const gets = mb.n.get - g0, puts = mb.n.put - p0;
+  assert.ok(gets <= 62, `가만히 10분 읽기 ${gets}번 (예전 300번)`);
+  assert.ok(puts <= 32, `가만히 10분 쓰기 ${puts}번 — 현장 화면은 30초 간격 (예전 200번)`);
+  const lastSec = off.evs("snap").pop()[1].sec;
+  assert.ok(lastSec >= 600 - 70, `사무실 화면은 1분 남짓 안의 것 (${600 - lastSec}초 전)`);
+  // 사람이 다시 만짐 → 사무실은 바로 읽고 · 현장은 15초 안에 알고 화면을 3초 간격으로
+  const gBefore = mb.n.get;
+  off.sync.view({ watch: true, hidden: false });
+  await run(clock, [off], 1);
+  assert.strictEqual(mb.n.get - gBefore, 1, "만지자마자 한 번 읽음");
+  await run(clock, [pos, off], 16);
+  assert.strictEqual(pos.sync.pullGap(), S.T.activePull, "현장도 15초 안에 4초로");
+  pos.sync.setSnap({ day: "2026-12-24", keys: { used: 9 } });
+  await run(clock, [pos, off], 8);
+  assert.strictEqual(off.evs("snap").pop()[1].keys.used, 9, "보는 중이면 바뀐 화면이 8초 안에");
+  // 가만히 있을 때 보낸 명령도 그대로 닿음 (사무실 1.5초 · 현장 15초 → 20초 안에 왕복)
+  off.sync.view({ watch: false, hidden: false });
+  await run(clock, [pos, off], 10);
+  const id = off.sync.cmd("capNow", {});
+  assert.strictEqual(off.sync.pullGap(), S.T.cmdPull);
+  let t = 0;
+  for (let i = 0; i < 40 && !off.evs("ack").some((e) => e[1].id === id); i++) {
+    await run(clock, [pos, off], 1); t++;
+    if (pos.evs("cmd").some((e) => e[1].id === id) && !pos.sync.acks.some((a) => a.id === id)) pos.sync.ack(id, true, "지금 한 번 조절");
+  }
+  assert.ok(off.evs("ack").some((e) => e[1].id === id), `명령 왕복 ${t}초`);
+  assert.ok(t <= 20, `명령 왕복 ${t}초`);
+  // 사무실 창을 내림 → 2분
+  off.sync.view({ watch: false, hidden: true });
+  assert.strictEqual(off.sync.pullGap(), S.T.hiddenPull);
+  // 새벽 2시: 아무도 안 보면 사무실 5분 · 현장 1분 · 사무실이 꺼져 있으면 현장 5분 · 보는 중이면 그대로 4초
+  clock.t = kst("2026-12-25T02:00:00");
+  off.sync.view({ watch: false, hidden: false });
+  await run(clock, [pos, off], 310); // 오래 멈췄다 깨면 현장은 다음 읽기(새벽 5분) 때 사무실이 켜진 줄 앎
+  assert.strictEqual(off.sync.pullGap(), S.T.nightPull);
+  assert.strictEqual(pos.sync.pullGap(), S.T.nightOpenPull);
+  off.sync.view({ watch: true, hidden: false });
+  assert.strictEqual(off.sync.pullGap(), S.T.activePull, "새벽에도 사람이 보면 4초");
+  clock.go(10 * 60 * 1000);
+  assert.ok(!pos.sync.peerActive());
+  assert.strictEqual(pos.sync.pullGap(), S.T.nightPull);
+  assert.ok(S.quietAt(kst("2026-12-25T07:59:00")) && !S.quietAt(kst("2026-12-25T08:00:00")) && !S.quietAt(kst("2026-12-24T23:59:00")), "새벽 = 0 ~ 8시");
+});
+
+test("읽기 줄이기 (12/24): 사무실 데스크를 밤새 켜 둔 하루 (사람이 보는 때 2시간) — 읽기 1만 번 안 (예전 4만 3천) · 쓰기도 한도 안", async () => {
+  const clock = mkClock(kst("2026-12-24T00:00:00")), mb = mailbox();
+  const pos = pc("pos", mb, clock), off = pc("office", mb, clock);
+  const watchAt = (h) => (h >= 10 && h < 11) || (h >= 15 && h < 16);
+  for (let s = 0; s < 24 * 3600; s++) {
+    const h = Math.floor(s / 3600);
+    off.sync.view({ watch: watchAt(h), hidden: false });
+    if (s % 20 === 0 && h >= 10 && h < 22) pos.sync.setSnap({ day: "2026-12-24", keys: { used: s % 45 }, at: s }); // 영업 중 현장 화면이 20초마다 바뀜
+    await pos.sync.tick(); await off.sync.tick();
+    clock.go(1000);
+  }
+  assert.ok(mb.n.get < 10000, `하루 읽기 ${mb.n.get}번`);
+  assert.ok(mb.n.put < 6000, `하루 쓰기 ${mb.n.put}번`);
 });

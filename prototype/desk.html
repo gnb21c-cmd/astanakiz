@@ -8334,9 +8334,10 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (SYNCV.dayOff) return { a: "현장 POS", b: "날짜가 달라요", cls: "bad", title: `현장 POS 날짜 ${SYNCV.dayOff} — 두 PC 의 날짜 · 시계를 확인해 주세요` };
     // 사무실 PC 는 우편함을 읽고 있는데 현장 POS 글이 한 번도 없음 → 현장 POS 쪽 (역할 · 다시 켜기 · 보고 열쇠 · 버전)
     if (!SYNCV.snapAt && st && st.lastGet && !(st.peer && st.peer.seen) && Date.now() - SYNCV.t0 > 30000) return { a: "현장 POS", b: "소식 없음", cls: "warn", title: "사무실 PC 는 준비됐어요 — 현장 POS 에서 운영 설정 → 두 PC 연결: 역할 '현장 POS (본 PC)' · [지금 다시 켜기] · 사무실과 같은 보고 열쇠 · 같은 버전인지 확인" };
-    if (!SYNCV.snapAt) return { a: "사무실 PC", b: "현장 화면 기다림", cls: "warn", title: "현장 POS 가 켜져 있으면 15초 안에 와요 (사무실 PC 는 네이버를 읽지 않고 현장 POS 화면을 받아 보여요)" };
+    if (!SYNCV.snapAt) return { a: "사무실 PC", b: "현장 화면 기다림", cls: "warn", title: "현장 POS 가 켜져 있으면 1분 안에 와요 (사무실 PC 는 네이버를 읽지 않고 현장 POS 화면을 받아 보여요)" };
     const ago = Math.floor((Date.now() - SYNCV.snapAt) / 60000), t = SYNCV.snapText.slice(11, 16);
-    return ago >= 3 ? { a: "현장 소식", b: `${ago}분째 없음`, cls: "warn", title: `마지막으로 받은 현장 POS 화면 ${SYNCV.snapText} (현장 POS 꺼짐 · 인터넷 확인)` } : { a: "사무실 PC", b: `현장 ${t}`, cls: "ok", title: `현장 POS 화면 ${SYNCV.snapText} 기준 그대로 (예약 · 시간 칸 · 열쇠 — 사무실 PC 는 네이버를 읽지 않음)` };
+    // 아무도 안 볼 때는 우편함을 30초 · 새벽 5분마다 읽음 (12/24) → '소식 없음'은 3분 + 지금 읽는 간격이 지나서
+    return Date.now() - SYNCV.snapAt >= 180000 + Math.max(0, Number(st && st.gap) || 0) ? { a: "현장 소식", b: `${ago}분째 없음`, cls: "warn", title: `마지막으로 받은 현장 POS 화면 ${SYNCV.snapText} (현장 POS 꺼짐 · 인터넷 확인)` } : { a: "사무실 PC", b: `현장 ${t}`, cls: "ok", title: `현장 POS 화면 ${SYNCV.snapText} 기준 그대로 (예약 · 시간 칸 · 열쇠 — 사무실 PC 는 네이버를 읽지 않음)` };
   }
   var topChip = ""; // 맨 위 표시가 바뀌면 오른쪽 묶음 다시 맞춤 (fitTop)
   function renderSyncChip() {
@@ -8352,6 +8353,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (topChip !== html) { topChip = html; fitTop(); }
   }
   const syncAgo = (ms) => { if (!ms) return ""; const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}초 전` : `${Math.floor(s / 60)}분 전`; };
+  /** 우편함 읽는 간격 (12/24 — 하루 무료 읽기 5만 번 안에: 사무실에서 사람이 보는 중일 때만 4초) */
+  function syncGapText(st) {
+    const g = Number(st && st.gap) || 0;
+    if (!g) return "";
+    const t = g >= 60000 ? `${Math.round(g / 60000)}분` : `${Math.round(g / 100) / 10}초`;
+    const why = st.watch ? "사무실에서 보는 중" : SYNC_ROLE === "office" ? "가만히 있을 때 — 만지면 4초" : "사무실이 안 볼 때";
+    return ` · 우편함 ${t}마다 읽음 (${why})`;
+  }
   /** 운영 설정 → 두 PC 연결: 지금 상태 한 줄 */
   function syncStatusHtml() {
     if (!SYNC) return SYNCV.demo ? `<b class="on">미리 보기 중</b> — 맨 위 '사무실 PC 미리 보기'를 누르면 끝` : "체험판 — 설치한 앱에서 이어져요";
@@ -8363,8 +8372,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (st.why) return `<b class="bad">${esc(st.why)}</b>`;
     if (st.getWhy || st.putWhy) return `<b class="bad">우편함: ${esc(st.getWhy || st.putWhy)}</b>`;
     const who = I.runRole === "pos" ? "사무실 PC" : "현장 POS", p = st.peer || {};
-    if (p.active) return `<b class="on">연결됨</b> — ${who} ver.${esc(p.build)} · 마지막 소식 ${esc(String(p.at).slice(11))} (${syncAgo(p.seen)} 확인)`;
-    return `<b>${who} 꺼짐</b>${p.at ? ` — 마지막 소식 ${esc(p.at)}` : " — 아직 소식 없음"}${I.runRole === "pos" ? " (사무실 PC 를 켜면 15초 안에 이어져요)" : " (현장 POS 가 켜져 있는지 · 인터넷 확인)"}`;
+    if (p.active) return `<b class="on">연결됨</b> — ${who} ver.${esc(p.build)} · 마지막 소식 ${esc(String(p.at).slice(11))} (${syncAgo(p.seen)} 확인)${syncGapText(st)}`;
+    return `<b>${who} 꺼짐</b>${p.at ? ` — 마지막 소식 ${esc(p.at)}` : " — 아직 소식 없음"}${I.runRole === "pos" ? " (사무실 PC 를 켜면 1분 안에 이어져요)" : " (현장 POS 가 켜져 있는지 · 인터넷 확인)"}${syncGapText(st)}`;
   }
   function syncPage() {
     const I = SYNCV.info || {}, role = SYNC ? I.role || "" : "", dis = SYNC ? "" : "disabled";
@@ -8565,7 +8574,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (!c) { toast("연결 코드를 넣어 주세요"); return; }
       const v = await SYNC.set({ code: c }).catch((e) => ({ ok: false, why: String(e) }));
       if (!v || !v.ok) { toast((v && v.why) || "못 넣었어요"); return; }
-      SYNCV.info = null; syncInfo(); toast("연결 코드를 넣었어요 — 15초 안에 현장 POS 와 이어져요");
+      SYNCV.info = null; syncInfo(); toast("연결 코드를 넣었어요 — 1분 안에 현장 POS 와 이어져요");
     },
     syncRelaunch() { if (SYNC) SYNC.relaunch(); },
     syncOpen() { if (SYNCV.demo) { syncDemo(false); return; } acts.settings(); sheet.tab = "sync"; renderSheet(); },

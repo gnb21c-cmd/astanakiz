@@ -19,6 +19,7 @@
 - 직원 메뉴얼: `docs/manual/manual.html` → `staff-manual.pdf` (화면이 바뀌면 사진 · PDF 다시 — `apps/desk/tools/pdf-shots.js`). 설치본과 같이 Releases 에 올라감
 
 - 다른 프로젝트와 공유하는 정리: `docs/SHARE.md` — 기능 · 저장 데이터 모양 · 연동 · 규칙이 바뀌면 같이 고친다 (사용자 지시 10/7)
+- **서버 우선 (사장님 2026-12-24 — 그룹웨어 `docs/SERVER_FIRST.md`)**: 사무실 그룹웨어 서버가 주인 · 보고 클라우드(Firebase)는 하루 한 번 올리는 비상용 사본(하루 무료 읽기 5만 · 쓰기 2만 번을 다른 앱과 함께 씀). 데스크는 클라우드를 자주 읽지 않는다(두 PC 우편함 간격 — `docs/SYNC.md`). 데스크 → 서버 보내기는 `docs/SERVER_SEND.md` — '알파비젼 통합' 세션이 서버 받는 곳 · 주소를 알려 주기 전에는 붙이지 않고, 단계 진행은 '보고시스템/제방관리' 세션이 주관한다. 이 일로 다른 세션과 send_message 로 소통해도 된다 (사용자 허락 12/24)
 
 ## 명령
 - 데스크 앱 시험: `cd apps/desk && npm test` (가짜 아마노 화면으로 동기화 시험)
@@ -28,5 +29,6 @@
 - 다른 프로젝트 공유용 정리: `docs/SHARE.md`
 - 최종 설치본 직전 할 일(직원용 메뉴얼 PDF 포함): `docs/RELEASE.md`
 - 운영 방식: `docs/OPERATION.md`
+- 두 PC 연결 · 우편함 읽기 간격: `docs/SYNC.md` · 데스크 → 서버 보내기 설계: `docs/SERVER_SEND.md`
 - 화면·연동 계획: `docs/INTEGRATION.md`
 - 체험판: `prototype/desk.html` → https://claude.ai/artifact/XkfdV6BDaG7AEMzRqNzSZH (같은 파일을 다시 게시하면 같은 주소로 갱신)
