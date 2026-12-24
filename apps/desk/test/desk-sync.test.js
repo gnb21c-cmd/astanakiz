@@ -414,9 +414,9 @@ test("읽기 줄이기 (12/24): 사무실에서 보는 중일 때만 4초 · 가
   for (let i = 0; i < 600; i++) { pos.sync.setSnap({ day: "2026-12-24", keys: { used: 1 }, sec: i }); await run(clock, [pos, off], 1); } // 현장 화면이 1초마다 바뀌어도
   const gets = mb.n.get - g0, puts = mb.n.put - p0;
   assert.ok(gets <= 62, `가만히 10분 읽기 ${gets}번 (예전 300번)`);
-  assert.ok(puts <= 32, `가만히 10분 쓰기 ${puts}번 — 현장 화면은 30초 간격 (예전 200번)`);
+  assert.ok(puts <= 22, `가만히 10분 쓰기 ${puts}번 — 현장 화면은 1분 소식과 같이 (예전 200번)`);
   const lastSec = off.evs("snap").pop()[1].sec;
-  assert.ok(lastSec >= 600 - 70, `사무실 화면은 1분 남짓 안의 것 (${600 - lastSec}초 전)`);
+  assert.ok(lastSec >= 600 - 100, `사무실 화면은 1분 반 안의 것 (${600 - lastSec}초 전)`);
   // 사람이 다시 만짐 → 사무실은 바로 읽고 · 현장은 15초 안에 알고 화면을 3초 간격으로
   const gBefore = mb.n.get;
   off.sync.view({ watch: true, hidden: false });
@@ -469,4 +469,29 @@ test("읽기 줄이기 (12/24): 사무실 데스크를 밤새 켜 둔 하루 (�
   }
   assert.ok(mb.n.get < 10000, `하루 읽기 ${mb.n.get}번`);
   assert.ok(mb.n.put < 6000, `하루 쓰기 ${mb.n.put}번`);
+});
+
+test("쓰기 줄이기 (12/24 — 쓰기마다 보고 클라우드 규칙이 settings/main 을 한 번 읽음): 아무도 안 보면 현장 쓰기는 1분에 한 번까지 · 사무실이 보기 시작하거나 다시 켜지면 바로 화면", async () => {
+  const clock = mkClock(kst("2026-12-24T11:00:00")), mb = mailbox();
+  const pos = pc("pos", mb, clock), off = pc("office", mb, clock);
+  pos.sync.setSnap({ day: "2026-12-24", keys: { used: 2 } });
+  await run(clock, [pos, off], 30);
+  assert.ok(off.evs("snap").length >= 1, "처음엔 바로");
+  off.sync.view({ watch: false, hidden: false });
+  await run(clock, [pos, off], 30);
+  // 화면이 그대로면 현장 쓰기는 1분 소식뿐 (사무실 소식마다 다시 쓰지 않음)
+  const putsOf = (role) => { let n = 0; const orig = mb.io.put; mb.io.put = async (doc, json, at) => { if (doc === role) n++; return orig(doc, json, at); }; return { n: () => n, done: () => { mb.io.put = orig; } }; };
+  const c = putsOf("pos");
+  await run(clock, [pos, off], 600);
+  c.done();
+  assert.ok(c.n() <= 11, `화면이 그대로일 때 현장 10분 쓰기 ${c.n()}번 (1분 소식만)`);
+  // 사람이 보기 시작 → 현장이 알자마자 화면을 다시 씀
+  off.sync.view({ watch: true, hidden: false });
+  const before = off.evs("snap").length;
+  await run(clock, [pos, off], 20);
+  assert.ok(off.evs("snap").length > before, "보기 시작하면 20초 안에 화면이 옴");
+  // 사무실을 다시 켬 (번호가 1부터) → 현장이 바로 화면을 다시 씀
+  const off2 = pc("office", mb, clock);
+  await run(clock, [pos, off2], 20);
+  assert.ok(off2.evs("snap").length >= 1, "다시 켠 사무실에도 20초 안에 화면");
 });
