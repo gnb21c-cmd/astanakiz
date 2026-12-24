@@ -1156,8 +1156,8 @@ const INBOX_BASE = process.env.ASTANA_INBOX_BASE || "https://firestore.googleapi
 // 서버 우선 (사장님 2026-12-24 — 그룹웨어 docs/SERVER_FIRST.md 7장 · docs/SERVER_SEND.md): 사무실 서버의 같은 모양 길 먼저 · 안 되면 Firebase (cloud-route.js)
 //   비어 있으면 Firebase 만. 12/24 '보고시스템/제방관리' 세션이 데스크 차례를 알림 → 사무실 서버 (두 PC 가 같은 새 판으로 함께 · 2027-02-25 부터 alphavision.co.kr)
 //   서버는 지금 받은 쓰기를 Firebase 에 먼저 쓰고 그 답을 서버 사본에 둠 → 데스크가 두 곳에 따로 쓰지 않음 · 읽기(두 PC 우편함)는 서버 사본에서
-const CLOUD_SERVER = process.env.ASTANA_CLOUD_SERVER != null ? process.env.ASTANA_CLOUD_SERVER : process.env.ASTANA_INBOX_BASE ? "" : ""; // ASTANA_CLOUD_SERVER 는 시험용 ("" = Firebase 만 · 가짜 우편함 시험은 서버로 안 감)
-// ↑ 보고/제빵 세션과 정함(12/24): 성탄 · 주말(12-24 ~ 27)은 피하고 12-28(월) 영업 시작 때 두 PC 가 함께 바뀌게 → 12-27 영업 끝난 뒤 배포 때 마지막 "" 를 "https://gw.astana.co.kr" 로 (그 전 다른 배포에 섞여 나가지 않게 비워 둠)
+const CLOUD_SERVER = process.env.ASTANA_CLOUD_SERVER != null ? process.env.ASTANA_CLOUD_SERVER : process.env.ASTANA_INBOX_BASE ? "" : "https://gw.astana.co.kr"; // ASTANA_CLOUD_SERVER 는 시험용 ("" = Firebase 만 · 가짜 우편함 시험은 서버로 안 감)
+// ↑ 사장님 12/24 "오늘 밤 23:40 으로 당겨" (12-27 예약을 바꿈) — 서버 길에 '바로 읽는 모음'(데스크 모음은 서버가 Firebase 에 그대로 물어 답함)이 들어가 두 PC 가 바뀌는 사이에도 우편함이 늦지 않음
 const cloud = require("./cloud-route").cloudRouter({ server: CLOUD_SERVER, firebaseBase: INBOX_BASE, fetch: (url, init) => safeFetch(url, init) });
 /** 마지막 요청이 간 곳: "server" 서버 · "fallback" 서버가 안 돼 Firebase · "firebase" 서버 주소 없음 (운영 설정 → 기타 '폰 실시간 현황' 줄에 보임) */
 const cloudVia = () => (cloud.way() === "server" ? "server" : cloud.serverBase() ? "fallback" : "firebase");
