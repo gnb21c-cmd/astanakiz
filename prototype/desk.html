@@ -5356,14 +5356,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (!(sig !== liveSig ? t - liveSentAt >= 5000 : t - liveSentAt >= liveBeat())) return;
     liveBusy = true;
     const done = (r) => {
-      LIVE.last = { at: `${hm(now)}:${String(sec).padStart(2, "0")}`, ok: !!(r && r.ok), why: (r && r.why) || "" };
+      LIVE.last = { at: `${hm(now)}:${String(sec).padStart(2, "0")}`, ok: !!(r && r.ok), why: (r && r.why) || "", via: (r && r.via) || "" }; // via = 서버 · 서버가 안 돼 Firebase (12/24 서버 우선)
       if (LIVE.last.ok) { liveSig = sig; liveSentAt = Date.now(); } else liveWait = Date.now() + 30000;
       liveBusy = false;
       const el = $("live-last"); if (el) { el.textContent = liveText(); el.classList.toggle("evwarn", !LIVE.last.ok); }
     };
     window.desk.live.send({ json: JSON.stringify(snap), at: snap.at }).then(done, (e) => done({ ok: false, why: String(e) }));
   }
-  const liveText = () => { const last = admLive(); return !svKey.has ? "보고 열쇠를 넣으면 보내요" : !LIVE.on ? "꺼짐" : !APP ? "체험판: 보내지 않아요 (설치한 앱에서 1분마다)" : last ? `${OFFICE ? "현장 POS " : ""}마지막: ${last.at} ${last.ok ? "보냄" : `실패 ${last.why} — 30초 뒤 다시`}` : OFFICE ? "현장 POS 가 1분마다 보내요" : "곧 보내요"; }; // 사무실 PC 는 현장 POS 상태 (12/09)
+  const liveText = () => { const last = admLive(); return !svKey.has ? "보고 열쇠를 넣으면 보내요" : !LIVE.on ? "꺼짐" : !APP ? "체험판: 보내지 않아요 (설치한 앱에서 1분마다)" : last ? `${OFFICE ? "현장 POS " : ""}마지막: ${last.at} ${last.ok ? "보냄" : `실패 ${last.why} — 30초 뒤 다시`}${last.via === "server" ? " (사무실 서버로)" : last.via === "fallback" ? " (서버가 안 돼 보고 클라우드로)" : ""}` : OFFICE ? "현장 POS 가 1분마다 보내요" : "곧 보내요"; }; // 사무실 PC 는 현장 POS 상태 (12/09)
 
   // ── 이벤트 입장 수 → 보고 앱 (사장님 10/21) ─────────────────────
   /* 예전: 보고 자료가 POS 의 0원 이벤트 상품(예: '[평일] 한가위 무제한 쿠폰') 판매 수량으로 '이벤트 무료입장'을 셈

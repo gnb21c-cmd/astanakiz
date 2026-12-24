@@ -1153,6 +1153,12 @@ ipcMain.handle("ledger:open", async () => {
 // 보고 시스템 클라우드 (보고 열쇠 = boards/{열쇠}) — 폰 실시간 현황 · 재방문 간격 · 이벤트 입장 수 · 방문 기록 · 두 PC 연결
 // 설문조사 누적 보고(surveyInbox · report-outbox\survey-날짜.json)는 11/20 뺌 (사장님 — 설문을 더 하지 않음 · 다시 할 때 다시 넣음)
 const INBOX_BASE = process.env.ASTANA_INBOX_BASE || "https://firestore.googleapis.com/v1/projects/astana-report/databases/(default)/documents"; // ASTANA_INBOX_BASE 는 시험용
+// 서버 우선 (사장님 2026-12-24 — 그룹웨어 docs/SERVER_FIRST.md 7장 · docs/SERVER_SEND.md): 사무실 서버의 같은 모양 길 먼저 · 안 되면 Firebase (cloud-route.js)
+//   비어 있으면 지금처럼 Firebase 만. '보고시스템/제방관리' 세션이 데스크 차례를 알려 주면 "https://gw.astana.co.kr" 로 새 판 (두 PC 함께 · 2027-02-25 부터 alphavision.co.kr)
+const CLOUD_SERVER = process.env.ASTANA_CLOUD_SERVER != null ? process.env.ASTANA_CLOUD_SERVER : ""; // ASTANA_CLOUD_SERVER 는 시험용
+const cloud = require("./cloud-route").cloudRouter({ server: CLOUD_SERVER, firebaseBase: INBOX_BASE, fetch: (url, init) => safeFetch(url, init) });
+/** 마지막 요청이 간 곳: "server" 서버 · "fallback" 서버가 안 돼 Firebase · "firebase" 서버 주소 없음 (운영 설정 → 기타 '폰 실시간 현황' 줄에 보임) */
+const cloudVia = () => (cloud.way() === "server" ? "server" : cloud.serverBase() ? "fallback" : "firebase");
 // 폰 실시간 현황 (사장님 10/16): 총괄 관리자가 출근 전에도 보고 앱(입장권 판매 총 수량 → 세부 화면)에서 지금 키즈를 봄
 //   데스크가 1분마다 · 바뀌면 5초 안에 현황 글(astanakiz-live)을 넘겨줌 → 같은 보고 열쇠로 클라우드 boards/{열쇠}/deskLive/now 에 덮어씀 (docs/LIVE.md)
 //   손님 이름 · 전화번호가 들어감(열쇠 미반납 때 관리자가 전화) → 문서 하나(now)만 계속 고쳐 써서 지난 기록은 클라우드에 쌓이지 않음 · 파일로도 안 남김
@@ -1166,10 +1172,11 @@ async function liveSend(json, at) {
   try {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 15000);
-    const r = await safeFetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/deskLive/now`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
+    const r = await cloud(`/boards/${encodeURIComponent(key)}/deskLive/now`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
     clearTimeout(t);
-    if (r.status === 200) return { ok: true, code: 200 };
-    return { ok: false, code: r.status, why: r.status === 403 ? "열쇠나 모양이 틀림 (403) — 보고 시스템 규칙에 deskLive 가 있는지" : `응답 ${r.status}` };
+    const via = cloudVia();
+    if (r.status === 200) return { ok: true, code: 200, via };
+    return { ok: false, code: r.status, via, why: r.status === 403 ? "열쇠나 모양이 틀림 (403) — 보고 시스템 규칙에 deskLive 가 있는지" : `응답 ${r.status}` };
   } catch (err) {
     return { ok: false, code: 0, why: `인터넷 오류: ${err && err.name === "AbortError" ? "응답 없음" : err && err.message ? err.message : err}` };
   }
@@ -1582,9 +1589,9 @@ async function boardPatch(doc, json, at, rule) {
   try {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 15000);
-    const r = await safeFetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/${doc}`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
+    const r = await cloud(`/boards/${encodeURIComponent(key)}/${doc}`, { method: "PATCH", headers: { "content-type": "application/json; charset=utf-8" }, body, signal: ac.signal });
     clearTimeout(t);
-    if (r.status === 200) return { ok: true, code: 200 };
+    if (r.status === 200) return { ok: true, code: 200, via: cloudVia() };
     return { ok: false, code: r.status, why: r.status === 403 ? `열쇠나 모양이 틀림 (403) — 보고 시스템 규칙에 ${rule} 가 있는지` : `응답 ${r.status}` };
   } catch (err) {
     return { ok: false, code: 0, why: `인터넷 오류: ${err && err.name === "AbortError" ? "응답 없음" : err && err.message ? err.message : err}` };
@@ -1646,7 +1653,7 @@ async function syncGetDoc(doc) {
   try {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 15000);
-    const r = await safeFetch(`${INBOX_BASE}/boards/${encodeURIComponent(key)}/deskSync/${doc}`, { signal: ac.signal });
+    const r = await cloud(`/boards/${encodeURIComponent(key)}/deskSync/${doc}`, { signal: ac.signal });
     clearTimeout(t);
     if (r.status === 404) return { ok: true, code: 404, json: null }; // 반대편이 아직 한 번도 안 씀
     if (r.status !== 200) return { ok: false, code: r.status, why: r.status === 403 ? "열쇠나 모양이 틀림 (403) — 보고 시스템 규칙에 deskSync 가 있는지" : `응답 ${r.status}` };

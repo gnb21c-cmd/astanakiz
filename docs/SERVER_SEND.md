@@ -20,7 +20,18 @@
 
 - 손님 메모 · BC · SKIP 메모는 어디로도 보내지 않는다 (두 PC 우편함에는 연결 코드로 잠가 사무실 PC 에만)
 
-## 1. 서버 받는 곳 — 정해지는 중
+## 1. 서버 받는 곳 — 정해짐 (알파비젼 통합 세션 12/24 · 그룹웨어 docs/SERVER_FIRST.md 7장 · main f6a97b7)
+
+- **`https://gw.astana.co.kr/cloud/v1/projects/astana-report/databases/(default)/documents/boards/{보고 열쇠}/…`** = 지금 주소의 `https://firestore.googleapis.com/v1/` 만 `https://gw.astana.co.kr/cloud/v1/` 로 바꾼 것 · 같은 몸통 · 같은 답 · 같은 규칙(로그인 없이 쓰는 칸은 그대로) · PATCH · GET · batchGet · runQuery · commit 됨 · 안 되는 요청은 501
+- 서버 안: 쓰기는 지금은 Firebase 먼저 보내고 그 답을 서버 사본에(같은 updateTime) · Firebase 가 안 되면 서버 사본에만 받아 두고 5분마다 올림 · 읽기는 서버 사본에서 → 데스크가 서버로 가면 **두 곳에 따로 쓸 필요 없음**(서버가 Firebase 에도 씀)
+- 두 PC 우편함: 한 PC 만 서버로 가면 다른 PC 가 Firebase 에 쓴 것을 서버가 낮 10분마다 따라 받아 늦을 수 있음 → **두 PC 를 같은 판으로 함께** (서버 주소를 코드에 둠 — 새 판이 두 PC 에 같이 들어감)
+- 처음엔 서버 길이 꺼진 채(503) 올라감 → 사장님 서버 업데이트 → 그룹웨어 [사본 맞추기] · 견주기 → 보고 앱이 먼저 서버로 → 그 뒤 데스크 차례 (보고/제빵 세션이 단계마다 알려 줌)
+
+**데스크에 붙인 것 (12/24 · feature/next — 서버 주소는 비워 둠 = 지금처럼 Firebase 만)**
+- `apps/desk/src/cloud-route.js` — 서버 먼저 · 안 되면 Firebase (보고 시스템 `cloudRoute.ts` 와 같은 규칙: 서버 5초 · 끊김 · 5xx(503 포함) · 이상한 번호 → Firebase · 그 뒤 2분은 바로 Firebase · 404 · 403 은 서버 답 · 부른 쪽 시간(15초)이 다 되면 오류) · 시험 `test/cloud-route.test.js`
+- `main.js` `CLOUD_SERVER` (지금 "") → 데스크 차례가 오면 `"https://gw.astana.co.kr"` 로 새 판 (2027-02-25 부터 alphavision.co.kr) · 폰 실시간 현황 · 이벤트 입장 수 · 대관 · 재방문 · 방문 기록 · 두 PC 우편함(읽기 · 쓰기) 모두 이 길로
+- 운영 설정 → 기타 → 폰 실시간 현황 줄에 '(사무실 서버로)' · '(서버가 안 돼 보고 클라우드로)'
+- 실제 앱 두 대 점검(가짜 서버 · 가짜 Firebase): 서버로만 이어짐(Firebase 요청 0) · 서버가 503 이면 Firebase 로 넘어가 계속 이어짐
 
 **12/24 보고/제빵 세션 제안 (권장 — 아래 처음 제안 대신)**: '알파비젼 통합' 세션이 서버에 **Firestore REST v1 과 같은 모양의 길** `<그룹웨어>/cloud/v1/projects/<프로젝트>/databases/(default)/documents/…` 를 만들고 있다 (보고 앱 b · a · 매니저 앱 · 태블릿이 쓸 길 — 문서 경로 · 칸 모양 · updateTime 그대로, 규칙도 보고 시스템 `firebase/firestore.rules` 그대로 옮김).
 - 데스크는 따로 길을 만들지 않고 **지금 요청 주소의 앞부분만 서버로** — `INBOX_BASE`(`https://firestore.googleapis.com/v1/projects/astana-report/databases/(default)/documents`) → `<서버>/cloud/v1/projects/astana-report/databases/(default)/documents`. 문서 경로(`deskLive/now` · `deskStats/…` · `deskVisits/latest` · `deskSync/pos|office`) · `{ json, at }` 칸 · 보고 열쇠 그대로 → 밤에 서버가 Firebase 로 올리는 것도 같은 경로
@@ -56,8 +67,8 @@
 | 단계 | 할 일 | 맡는 세션 | 상태 |
 |---|---|---|---|
 | 1 | 데스크 클라우드 읽기 점검 · 줄이기 | 키즈 통합데스크 | 2026-12-24 끝 (ver.2.61 — 두 PC 우편함 읽기 간격) |
-| 2 | 서버 길(`/cloud/v1/…`)을 꺼 둔 채 올리고 견줌 → 보고/제빵 세션이 주소 · 시험 결과를 데스크 세션에 보냄 | 알파비젼 통합 → 보고/제빵 | 기다림 |
-| 3 | 데스크에 '서버 먼저 · 안 되면 Firebase' 붙여 배포 (옮기는 동안 두 곳 · 실패하면 쌓았다 다시 · 우편함 포함) | 키즈 통합데스크 | 2 가 오면 |
+| 2 | 서버 길(`/cloud/v1/…`)을 꺼 둔 채 올리고 견줌 → 보고 앱이 먼저 서버로 → 보고/제빵 세션이 데스크 차례를 알림 | 알파비젼 통합 → 보고/제빵 | 받는 곳 주소 받음 (12/24) · 데스크 차례 기다림 |
+| 3 | 데스크 `CLOUD_SERVER` 에 서버 주소를 넣어 배포 (두 PC 함께 · 서버가 Firebase 에도 씀 · 우편함 포함) | 키즈 통합데스크 | 길은 붙여 둠 (주소 비움) — 차례가 오면 주소만 넣어 새 판 |
 | 4 | 두 곳 견주기 → 같으면 보고 클라우드 쪽 끄기는 사장님께 여쭘 | 보고/제빵 주관 · 알파비젼 통합 | |
 | 5 | 끝나면 알파비젼 통합 · 보고/제빵 세션에 알림 | 키즈 통합데스크 | |
 
