@@ -3649,7 +3649,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <div class="field"><div class="btns" style="align-items:center"><label class="help" for="sv-key">보고 열쇠</label><input id="sv-key" class="cfg svkey" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="${svKey.has ? `저장됨 (끝 ••${esc(svKey.tail)}) — 바꾸려면 새로 넣기` : "보고 앱 주소 …/b/{열쇠}/ 의 열쇠 (16~64자)"}" aria-label="보고 열쇠"><button class="btn btn-sm" data-act="svKeySave">열쇠 저장</button>${svKey.has ? `<button class="btn btn-sm" data-act="svKeyDel">지우기</button>` : ""}</div>
             <span class="help">${svKey.has ? "보고 열쇠 있음 — 이 PC 에만 암호화해 저장 (화면에는 끝 4자리만)" : "보고 열쇠를 넣으면 폰 실시간 현황 · 재방문 간격 · 이벤트 입장 수를 보고 앱에 보내요"}</span></div>
           <div class="field"><div class="btns" style="align-items:center"><button type="button" class="svswitch ${LIVE.on ? "on" : ""}" role="switch" aria-checked="${LIVE.on}" data-act="liveToggle" title="같은 보고 열쇠로 1분마다 · 바뀌면 바로"><span class="knob"></span><b>폰 실시간 현황 ${LIVE.on ? "켜짐" : "꺼짐"}</b></button>
-            <span class="help">보고 앱 '입장권 판매' → 네이버 · 열쇠 · 입장료 (1분마다)</span> <span class="help ${admLive() && !admLive().ok ? "evwarn" : ""}" id="live-last">${esc(liveText())}</span></div></div>
+            <span class="help">보고 앱 '입장권 판매' → 네이버 · 열쇠 · 입장료 (1분마다 · 새벽 0 ~ 8시는 바뀐 것이 없으면 10분마다)</span> <span class="help ${admLive() && !admLive().ok ? "evwarn" : ""}" id="live-last">${esc(liveText())}</span></div></div>
           <div class="field" id="hv-row">${hvRow()}</div>
           <div class="field" id="evs-row">${evsRow()}</div>
           </div>`;
@@ -5343,14 +5343,17 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     };
   }
   let liveSig = "", liveSentAt = 0, liveBusy = false, liveWait = 0;
-  /** 1초마다: 바뀌었으면 5초 간격으로, 그대로면 1분마다 (폰이 '몇 초 전 기준'인지 알게) · 실패하면 30초 뒤 다시 */
+  /** 1초마다: 바뀌었으면 5초 간격으로, 그대로면 1분마다 (폰이 '몇 초 전 기준'인지 알게) · 실패하면 30초 뒤 다시
+      새벽(0 ~ 8시)에 그대로면 10분마다 (사장님 12/24 — 보고 클라우드 하루 읽기 · 쓰기 한도: 쓰기마다 규칙이 한 번 읽음 · 보고 앱 b 는 새벽엔 15분이 넘어야 '소식 없음' — 보고 시스템 deskLiveStaleMin) */
+  const LIVE_NIGHT_TO = 8 * 60, LIVE_BEAT = 60000, LIVE_NIGHT_BEAT = 600000;
+  const liveBeat = () => (now < LIVE_NIGHT_TO ? LIVE_NIGHT_BEAT : LIVE_BEAT);
   function liveTick() {
     if (!APP || !window.desk.live || !LIVE.on || !svKey.has || !stateReady || liveBusy) return;
     const t = Date.now();
     if (t < liveWait) return;
     const snap = liveSnap();
     const sig = JSON.stringify({ ...snap, at: "" });
-    if (!(sig !== liveSig ? t - liveSentAt >= 5000 : t - liveSentAt >= 60000)) return;
+    if (!(sig !== liveSig ? t - liveSentAt >= 5000 : t - liveSentAt >= liveBeat())) return;
     liveBusy = true;
     const done = (r) => {
       LIVE.last = { at: `${hm(now)}:${String(sec).padStart(2, "0")}`, ok: !!(r && r.ok), why: (r && r.why) || "" };

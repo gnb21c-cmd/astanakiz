@@ -184,3 +184,46 @@ test("키즈 실시간(앱): 보고 열쇠가 없으면 보내지 않음", async
     await browser.close();
   }
 });
+
+test("키즈 실시간(앱 · 12/24): 새벽 0 ~ 8시에 그대로면 10분마다 · 바뀌면 새벽에도 5초 안에 · 8시부터 다시 1분마다 (보고 클라우드 한도 · 보고 앱 b 새벽 15분)", async () => {
+  const browser = await launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+    const page = await ctx.newPage();
+    await page.clock.install({ time: new Date("2026-10-16T07:40:00") });
+    await page.addInitScript(() => {
+      window.__live = [];
+      const cfg = { build: "2.62", hasSurveyKey: true, surveyKeyTail: "ab12" };
+      window.desk = {
+        naver: { load: async (day) => ({ ok: true, day, slots: day === "2026-10-16" ? [{ time: "14:00", product: "1시간 50분", cap: 10, conf: 2, done: 0 }] : [], bookings: [] }) },
+        state: { load: () => null, save: () => {} },
+        config: { get: async () => cfg, set: async (patch) => { Object.assign(cfg, patch); return { ok: true }; } },
+        live: { send: async (job) => { window.__live.push({ t: Date.now(), at: job.at }); return { ok: true, code: 200 }; } },
+      };
+    });
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.goto(DESK);
+    await page.waitForFunction(() => /불러옴/.test(document.getElementById("refresh-at").textContent), null, { timeout: 15000 });
+    await page.clock.runFor(2000);
+    const n = () => page.evaluate(() => window.__live.length);
+    assert.ok((await n()) >= 1, "켜자마자 한 번");
+    const n0 = await n();
+    await page.clock.runFor(5 * 60000);
+    assert.strictEqual(await n(), n0, "새벽에 그대로면 5분 동안 안 보냄 (낮이면 5번)");
+    await page.evaluate(() => { window.__deskTest.RULES.overFee += 100; });
+    await page.clock.runFor(6000);
+    assert.strictEqual(await n(), n0 + 1, "바뀌면 새벽에도 5초 안에");
+    await page.clock.runFor(4 * 60000 + 40000); // 07:49:50 쯤 — 바뀌어 보낸 뒤(07:45:05 쯤) 5분이 안 됨
+    assert.strictEqual(await n(), n0 + 1);
+    await page.clock.runFor(5 * 60000 + 30000); // 07:55:20 쯤 — 보낸 뒤 10분이 지남
+    assert.strictEqual(await n(), n0 + 2, "새벽에 그대로면 10분마다");
+    await page.clock.runFor(5 * 60000); // 08:00:20 쯤
+    assert.strictEqual(await n(), n0 + 3, "8시가 되면 다시 1분 간격 (마지막에 보낸 지 1분이 지났으니 바로)");
+    await page.clock.runFor(61000);
+    assert.strictEqual(await n(), n0 + 4, "8시부터 1분마다");
+    assert.deepStrictEqual(errs, []);
+  } finally {
+    await browser.close();
+  }
+});
