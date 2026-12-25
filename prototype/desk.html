@@ -5301,8 +5301,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
      - 오늘 인원 = 총 판매수 (네이버 이용완료 + 현장 · +1타임) · 서비스 키는 따로(판매 아님)
      - 입장료: 장수 · 초과요금 결제 합 — 금액(장수 × 단가)은 보고 앱이 자기 단가표로 셈 (단가표를 한 곳에)
      - 열쇠: 번호마다 색(반납 조건) · 반납 시각 + 손님 이름 · 전화번호 (열쇠 미반납 때 관리자가 전화) — 문서 하나(now)만 덮어써서 지난 기록은 안 쌓임 */
-  const LIVE = { on: true, last: null }; // last = { at, ok, why } 마지막으로 보낸 결과
-  if (APP && window.desk.config) window.desk.config.get().then((c) => { if (c) LIVE.on = c.liveOn !== false; }).catch(() => {});
+  const LIVE = { on: true, last: null, build: "" }; // last = { at, ok, why } 마지막으로 보낸 결과 · build = 이 앱 판 (켤 때 — 12/25)
+  if (APP && window.desk.config) window.desk.config.get().then((c) => { if (c) { LIVE.on = c.liveOn !== false; LIVE.build = String(c.build || ""); } }).catch(() => {});
   /** 오늘 네이버를 처음 제대로 불러왔나 (사장님 10/31) — 그 전(켜자마자 · 계속 실패)에는 폰 실시간 현황에 네이버 숫자를 보내지 않음 (저장본의 입장 손님만으로 센 숫자가 나가지 않게) */
   const liveNaverReady = () => !APP || todayAt != null;
   const livePeople = () => { const naver = liveNaverReady() ? Math.max(0, slotStats(TODAY).reduce((a, x) => a + x.done, 0) - testQty(TODAY)) : 0, walk = walkTickets(TODAY); return { naver, walk, total: naver + walk }; };
@@ -5330,7 +5330,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     });
     const pj = projection();
     return {
-      type: "astanakiz-live", v: 1, day: TODAY, at: `${TODAY} ${hm(now)}:${String(sec).padStart(2, "0")}`, build: (CFG && CFG.build) || "",
+      type: "astanakiz-live", v: 1, day: TODAY, at: `${TODAY} ${hm(now)}:${String(sec).padStart(2, "0")}`, build: (CFG && CFG.build) || LIVE.build || "", // 판 (12/25 — 설정(CFG)은 운영 설정을 열어야 읽혀, 새 판으로 다시 켠 뒤엔 판이 빈 글로 갔음 → 켤 때 읽어 둔 판)
       dayKind: dayKind(TODAY), golden: golden ? hm(golden.at) : null,
       rules: { keys: RULES.keys, useMinutes: RULES.useMinutes, pinkUntil: RULES.pinkUntil, overFee: RULES.overFee, overUnitMin: RULES.overUnitMin },
       naver: liveNaverReady() ? { ready: true, done: sum("done"), conf: sum("conf"), left: sum("left"), test: testQty(TODAY), slots: st.map((x) => ({ t: hm(x.s), done: x.done, conf: x.conf, left: x.left, cap: x.cap })), products: [...prod].filter(([, n]) => n > 0).map(([name, done]) => ({ name, done })) }

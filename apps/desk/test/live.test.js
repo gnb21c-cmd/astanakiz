@@ -111,6 +111,7 @@ test("키즈 실시간(앱): 열쇠가 있으면 바로 · 바뀌면 5초 안에
     assert.ok((await n()) >= 1, "켜자마자 한 번");
     const first = JSON.parse(await page.evaluate(() => window.__live[window.__live.length - 1].json));
     assert.strictEqual(first.type, "astanakiz-live");
+    assert.strictEqual(first.build, "1.44", "판 — 운영 설정을 열지 않아도 (12/25: 새 판으로 다시 켠 뒤 빈 글로 갔음)");
     assert.deepStrictEqual([first.naver.conf, first.people.total, first.keys.used], [2, 0, 0]);
     const n0 = await n();
     await page.clock.runFor(30000);
