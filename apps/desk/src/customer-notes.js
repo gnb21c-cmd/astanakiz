@@ -11,7 +11,10 @@
    BC 투아웃 양식 (사장님 10/27): p2 = 투아웃이 된 뒤 입장권 대신 'BC 투아웃 양식 1번'을 낸 때 → 그다음 방문부터 2번 (투아웃 · 쓰리아웃 동안만)
    마일리지 SKIP (사장님 10/26): sk = [n, …] — 그 손님의 n번째 예약완료에는 사은권을 안 띄움 (이미 드린 손님 · 목록에 보이려고 이름 · 뒷 4자리도)
    네이버 블랙리스트 (사장님 11/16): nb = 데스크가 네이버 '블랙리스트' 손님을 BC 원아웃으로 처리한 날 · nn = 예약 상세 '특이사항'을 메모로 옮긴 날
-     → 한 번만 (그 뒤 근무자가 BC · 메모를 바꾸면 그대로 둠) · 날짜만 남김 (BC · 메모를 다 풀어도 이 줄은 남아 다시 안 올림) */
+     → 한 번만 (그 뒤 근무자가 BC · 메모를 바꾸면 그대로 둠) · 날짜만 남김 (BC · 메모를 다 풀어도 이 줄은 남아 다시 안 올림)
+   미납 기록 (사장님 2027-01-02 — 현장결제자는 전화번호만 받음 → 그 번호를 BC 로 · 패널티(초과요금 · 열쇠 미반납 …)를 내지 않고 간 것을 적어 두고 다시 오면 청구):
+     du = [{ d: 적은 날, a: 금액(원 · 0 = 안 적음), w: 내용(60자), pd: 받은 때("" = 아직) }] — 10건까지 (넘치면 받은 것부터 오래된 순으로 뺌)
+     wk = 현장 입장 손님(전화번호만 · 이름 없음)에서 처음 적은 손님 → 목록에 '현장 손님' (이름 · 뒷 4자리는 BC 손님처럼 같이 둠) */
 const fs = require("fs");
 const path = require("path");
 
@@ -49,6 +52,21 @@ const cleanMemo = (m) => String(m == null ? "" : m).replace(/\r/g, "").split("\n
 const cleanWhy = (v) => String(v == null ? "" : v).replace(/\r/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
 /** 마일리지 SKIP 회차: 1 ~ 999 정수 · 겹침 없이 · 20개까지 · 작은 순 */
 const cleanSkip = (v) => [...new Set((Array.isArray(v) ? v : []).map((x) => Math.round(Number(x))).filter((x) => x >= 1 && x <= 999))].sort((a, b) => a - b).slice(0, 20);
+/** 미납 기록: 날짜 · 금액(0 ~ 1천만 원 정수) · 내용 60자 · 받은 때 — 내용도 금액도 없으면 버림 · 10건까지 (넘치면 받은 것 중 오래된 것부터 · 그다음 오래된 것) */
+const DUE_MAX = 10;
+const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
+function cleanDue(v) {
+  const out = (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object").map((x) => ({
+    d: isDay(x.d) ? String(x.d) : "",
+    a: Math.max(0, Math.min(10000000, Math.round(Number(x.a) || 0))),
+    w: String(x.w == null ? "" : x.w).replace(/\s+/g, " ").trim().slice(0, 60),
+    pd: /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(String(x.pd || "")) ? String(x.pd) : "",
+  })).filter((x) => x.d && (x.a > 0 || x.w));
+  while (out.length > DUE_MAX) { const i = out.findIndex((x) => x.pd); out.splice(i >= 0 ? i : 0, 1); }
+  return out;
+}
+/** 아직 안 받은 미납 */
+const dueOpen = (n) => cleanDue(n && n.du).filter((x) => !x.pd);
 /** BC 아웃 단계 0 ~ 3 (예전 bl = 원아웃) */
 const bcOf = (n) => { if (!n) return 0; const v = Math.max(0, Math.min(3, Math.round(Number(n.bc) || 0))); return v || (n.bl ? 1 : 0); };
 const view = (n) => (n ? Object.assign({}, n, { bc: bcOf(n), bl: bcOf(n) > 0 }) : null);
@@ -59,7 +77,10 @@ function set(d, key, note, at) {
   const n = { m: cleanMemo(o.m), k3: !!o.k3, bc, bl: bc > 0, at: String(at || "").slice(0, 16) };
   const sk = cleanSkip(o.sk !== undefined ? o.sk : prev && prev.sk);
   if (sk.length) n.sk = sk;
-  if (bc || sk.length) {
+  const du = cleanDue(o.du !== undefined ? o.du : prev && prev.du);
+  if (du.length) n.du = du;
+  if (bc || sk.length || du.length) {
+    if (o.wk !== undefined ? o.wk : prev && prev.wk) n.wk = 1; // 현장 입장 손님에서 처음 적음 (목록에 '현장 손님')
     n.nm = String(o.nm || (prev && prev.nm) || "").trim().slice(0, 20);
     n.p4 = String(o.p4 || (prev && prev.p4) || "").replace(/\D/g, "").slice(-4);
     if (bc) n.bcAt = prev && bcOf(prev) === bc && prev.bcAt ? prev.bcAt : n.at.slice(0, 10); // 단계를 바꾼 날
@@ -72,23 +93,23 @@ function set(d, key, note, at) {
   const nb = String(o.nb !== undefined ? o.nb || "" : (prev && prev.nb) || "").slice(0, 10), nn = String(o.nn !== undefined ? o.nn || "" : (prev && prev.nn) || "").slice(0, 10);
   if (nb) n.nb = nb;
   if (nn) n.nn = nn;
-  if (!n.m && !n.k3 && !bc && !sk.length && !nb && !nn) { delete d.notes[key]; return null; }
+  if (!n.m && !n.k3 && !bc && !sk.length && !du.length && !nb && !nn) { delete d.notes[key]; return null; }
   d.notes[key] = n;
   return n;
 }
 const get = (d, key) => view(d.notes[key]);
-/** BC · 마일리지 SKIP 손님 목록 (BC 쓰리아웃 → 원아웃, 그다음 SKIP 만 있는 손님 · 같은 단계는 이름 가나다 순 · 이름 없으면 뒤 · 사장님 10/26) — id = 해시 */
+/** BC · 마일리지 SKIP · 안 받은 미납 손님 목록 (BC 쓰리아웃 → 원아웃, 그다음 SKIP 만 있는 손님 · 같은 단계는 이름 가나다 순 · 이름 없으면 뒤 · 사장님 10/26) — id = 해시 */
 function list(d) {
-  return Object.entries(d.notes).filter(([, n]) => bcOf(n) > 0 || cleanSkip(n.sk).length).map(([id, n]) => ({ id, bc: bcOf(n), sk: cleanSkip(n.sk), nm: n.nm || "", p4: n.p4 || "", m: n.m || "", bcAt: n.bcAt || "", r3: n.r3 || "", r3At: n.r3At || "", at: n.at || "" }))
+  return Object.entries(d.notes).filter(([, n]) => bcOf(n) > 0 || cleanSkip(n.sk).length || dueOpen(n).length).map(([id, n]) => ({ id, bc: bcOf(n), sk: cleanSkip(n.sk), nm: n.nm || "", p4: n.p4 || "", m: n.m || "", bcAt: n.bcAt || "", r3: n.r3 || "", r3At: n.r3At || "", at: n.at || "", du: cleanDue(n.du), wk: n.wk ? 1 : 0 }))
     .sort((a, b) => b.bc - a.bc || !a.nm - !b.nm || a.nm.localeCompare(b.nm, "ko"));
 }
-/** 목록에서 바꿈 (해시 id) — patch = { bc?, sk? } → 남은 것 */
+/** 목록에서 바꿈 (해시 id) — patch = { bc?, sk?, du? } → 남은 것 */
 function patch(d, id, p, at) {
   if (!/^[0-9a-f]{16}$/.test(String(id || "")) || !d.notes[id]) return null;
   const n = d.notes[id], o = p || {};
   const bc = o.bc != null ? bcOf({ bc: o.bc }) : bcOf(n);
   if (bc === 3 && bcOf(n) < 3) return n; // 쓰리아웃은 고객 카드에서 사유와 함께만 (목록에서는 내리기만)
-  return set(d, id, { m: n.m, k3: n.k3, bc, sk: o.sk !== undefined ? o.sk : n.sk, nm: n.nm, p4: n.p4 }, at);
+  return set(d, id, { m: n.m, k3: n.k3, bc, sk: o.sk !== undefined ? o.sk : n.sk, du: o.du !== undefined ? o.du : n.du, nm: n.nm, p4: n.p4 }, at);
 }
 
-module.exports = { FILE, BAK, MEMO_MAX, load, save, set, get, list, patch, bcOf, cleanSkip, cleanWhy, cleanMemo };
+module.exports = { FILE, BAK, MEMO_MAX, DUE_MAX, load, save, set, get, list, patch, bcOf, cleanSkip, cleanWhy, cleanMemo, cleanDue, dueOpen };

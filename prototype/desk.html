@@ -534,6 +534,25 @@ body.office #sheet .btn-ink.offno { opacity: .45; } /* 사무실 PC 에서 못 �
 .bcfind .bcdot { width: 28px; height: 28px; font-size: 14px; }
 .bcfind .help { margin-left: 4px; }
 .bcwhy { color: var(--red); font-weight: 700; overflow-wrap: anywhere; }
+/* 미납 기록 (사장님 2027-01-02): 패널티(초과요금 · 열쇠 미반납 …)를 내지 않고 간 손님 → 다시 오면 청구 · 현장 손님은 받은 전화번호로 */
+.duecell { display: grid; gap: 4px; }
+.duelist { display: grid; gap: 3px; }
+.dueit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 3px 4px 3px 8px; border-radius: 8px; border: 1.5px solid var(--red); color: var(--red); font-size: 13px; font-weight: 700; }
+.dueit .btn { margin-left: auto; border-color: var(--red); color: var(--red); font-weight: 800; }
+.dueit.paid { border-style: dashed; border-color: var(--line); color: var(--muted); font-weight: 500; }
+.dueit.paid .btn { border-color: var(--line); color: var(--muted); font-weight: 600; }
+.duenew { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.duenew input { font: inherit; font-size: 14px; padding: 4px 8px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); }
+.duenew #due-a { width: 96px; }
+.duenew #due-w { flex: 1; min-width: 170px; }
+.dueadd { justify-self: start; }
+.bcback { display: grid; gap: 5px; margin-bottom: 8px; padding: 9px 12px; border-radius: 10px; border: 2.5px solid var(--red); background: var(--surface); color: var(--red); font-size: 14px; font-weight: 700; }
+.bcback > b { font-size: 15px; }
+.bcback .help { color: var(--fg); font-weight: 500; }
+.bclist .duechip { display: inline-block; padding: 0 6px; border-radius: 6px; border: 1.5px solid var(--red); color: var(--red); font-weight: 800; font-size: 12px; }
+.bclist .duemark { color: var(--red); font-weight: 800; font-size: 12px; }
+.bclist .it .duelist { grid-column: 2 / -1; }
+.bcfind .bcduef { margin-left: auto; } /* [미납만] — 동그라미 옆 '아웃 고객 검색'은 그대로 (사장님 10/26) */
 /* 쓰리아웃 사유 창 (고객 카드에서 ③ 누르는 순간 · 사장님 10/26) */
 .bcask { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, .5); }
 .bcask > div { width: min(440px, 92%); display: grid; gap: 8px; padding: 14px; border-radius: 12px; border: 2px solid var(--red); background: var(--surface); box-shadow: var(--shadow); }
@@ -2962,6 +2981,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function midSet(v) {
     sheet.mid = digits(v).slice(0, 4);
     renderSheet();
+    { const c = midCand(findB(sheet.id)); if (c && NOTE_APP() && !NOTES.has(c)) notesSync(); } // 현장 손님 때 적은 BC · 미납 (2027-01-02)
     const i = $("e-mid"); if (i && !midOk(sheet.mid)) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   }
   /** 창을 연 뒤 첫 칸에 커서 (30ms 뒤) — 그 사이 이미 다른 입력 칸으로 옮겼으면 빼앗지 않음 (12/01: 빨리 치면 전화번호가 이름 칸으로 들어갔음) */
@@ -3008,7 +3028,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     el.classList.toggle("ntsheet", sheet.mode === "notice");
     el.classList.toggle("mansheet", sheet.mode === "manual");
     el.classList.toggle("revsheet", sheet.mode === "rev"); // 재방문 안내 (11/15)
-    { const t = sheet.mode === "enter" || sheet.mode === "key" ? noteTarget() : null; el.classList.toggle("bcred", !!t && (bcHit(t, 1) || bcHit(t, 2))); el.classList.toggle("bcred2", !!t && bcHit(t, 2)); if (!t) sheet.bcAsk = false; } // BC 원아웃 = 고객 카드 테두리 빨강 (사장님 10/26)
+    { const t = ["enter", "key", "rec", "walk"].includes(sheet.mode) ? noteTarget() : null; el.classList.toggle("bcred", !!t && (bcHit(t, 1) || bcHit(t, 2))); el.classList.toggle("bcred2", !!t && bcHit(t, 2)); if (!t) sheet.bcAsk = false; } // BC 원아웃 = 고객 카드 테두리 빨강 (사장님 10/26)
     if (sheet.mode === "contacts") { el.innerHTML = ctSheetHtml(); return; }
     if (sheet.mode === "lostkeys") { el.innerHTML = lkSheetHtml(); return; }
     if (sheet.mode === "notice") { el.innerHTML = ntSheetHtml(); return; }
@@ -3050,7 +3070,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const note = manNote + qNote + oddNote + chainNote + (b.status !== "확정" ? "" : b.day !== TODAY ? `<div class="banner warn">이용일(${b.day.slice(5).replace("-", "/")})에 입장 처리할 수 있어요</div>`
         : early ? `<div class="banner">예약 ${hm(b.slot)}보다 일찍 입장 — 근무자 판단으로 가능해요 (손님 안내 기준은 ${hm(b.slot - RULES.earlyMinutes)}). ${m == null ? "" : `이용시간은 예약 시간부터라 일찍 온 만큼 더 놀 수 있어요 (반납 ${hm(b.slot + m)})`}</div>` : "");
       el.innerHTML = `
-        <h3 id="sheet-title">${b.manual ? "예약 없는 손님" : "네이버 예약자"} <button class="x" data-act="close" aria-label="닫기">×</button></h3>${bcAskHtml()}
+        <h3 id="sheet-title">${b.manual ? "예약 없는 손님" : "네이버 예약자"} <button class="x" data-act="close" aria-label="닫기">×</button></h3>${bcAskHtml()}${enterBack(b)}
         <div><dl class="facts">
           <dt>예약자</dt><dd style="font-size:18px">${nameHtml(b)}${isShort(b) ? ` ${shortBadge(b)}` : ""} <span class="badge ${b.status === "완료" ? "done" : "conf"}">${b.status === "완료" ? "이용완료" : "미입장"}</span>${b.black ? `<span class="nblk" title="네이버 예약 카드에 '블랙리스트' 표시 — 처음 한 번 BC 원아웃 · 특이사항을 메모로">네이버 블랙리스트</span>` : ""}${noteChecks(b)}</dd>
           <dt>${evActive() && evIn(b.day) ? "이벤트" : "이용완료"}</dt><dd class="num visits big">${visitText(b)}</dd>${cdbRow(b)}
@@ -3114,7 +3134,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             ${mstep(1, `손님 <b>이름</b> · <b>전화번호</b>(11자리) — 재방문 이벤트 · 연락에 써요`)}
             ${mstep(2, `<b>[입장 등록]</b> → 열쇠 · 이벤트 입장권 · 장부 방문 (20일 기한). 네이버 이용완료 없음 · 총 판매수에 안 셈`)}
           </ol>${manBox}</div>
-          <div class="wmain">
+          <div class="wmain">${walkBack()}
             <div class="wrow">${mtag(0)} <span class="wl">열쇠 수</span>
               <div class="stepper"><button data-act="qty" data-d="-1" aria-label="열쇠 수 줄이기">−</button><output class="num">${st.need}</output><button data-act="qty" data-d="1" aria-label="열쇠 수 늘리기">+</button></div>
               <span class="wl">열쇠</span><div class="bigkeys">${sheet.keys.map((k) => `<span class="bigkey num">${k}</span>`).join("")}</div></div>
@@ -3170,10 +3190,10 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             ${step(0, `<b>판매 가능한지</b> 오른쪽 맨 위 색을 봐요. <span class="g">초록 = 판매 가능</span> · <span class="r">빨강 = 지금은 판매 불가</span> (예약 손님 자리를 남겨 둔 계산)`)}
             ${step(1, `입장권 매수별 인원을 안내하고 <b>입장권 수</b>를 맞춰요 (열쇠가 이어서 붙어요). <b>입장 타임</b>은 바로 앞 타임이 기본 — 앞뒤로 바꿀 땐 ◀ ▶`)}
             ${step(2, `<b>[POS로 이동]</b>(<span class="g">초록</span> = 이동 · <span class="r">빨강</span> = 판매 불가라 안 넘어감)을 눌러 POS에서 그 수만큼 결제 → 끝나면 POS를 최소화하면 이 창으로 돌아와요 (결제 없는 이벤트 손님은 건너뛰고 ⑤의 왼쪽 [이벤트 입장])`)}
-            ${step(3, `열쇠를 드리기 전에 <b>전화번호</b>를 받아요 (열쇠 미반납 때 연락). 010 뒤 8자리를 키패드로`)}
+            ${step(3, `열쇠를 드리기 전에 <b>전화번호</b>를 받아요 (열쇠 미반납 때 연락). 010 뒤 8자리를 키패드로 — 예전에 패널티를 내지 않고 간 번호면 맨 위에 <b class="r">빨간 안내</b> (POS에서 따로 받고 [받음])`)}
             ${step(4, `<b>[결제 완료 · 열쇠 등록]</b>(③ POS에 다녀와야 눌려요) → 입장권이 나오면 열쇠와 함께 드려요 · 결제 없이 들어오는 이벤트 손님은 왼쪽 <b>[${esc(wevLabel())}]</b>`)}
           </ol>${sideBox}</div>
-          <div class="wmain">
+          <div class="wmain">${walkBack()}
             <div class="banner ${okSell ? "" : "bad"}">${tag(0)} ${st.over ? `<b>지금은 판매 불가</b> — 열쇠 <b class="num">${st.all}</b>개까지만 내줄 수 있어요 (${capToday() ? `안에 있을 손님이 상한 ${capCeil()}명 — 예약 손님 · 네이버 남은 자리` : "예약 손님이 오실 자리"})`
               : st.flex ? `기본 ${RULES.baseKeys}개를 넘어 <b>유동 열쇠</b> — 안에 빈 좌석이 있는지 보고 판매 <button class="btn btn-sm ${sheet.flexOk ? "btn-ink" : ""}" data-act="flexOk" aria-pressed="${!!sheet.flexOk}">${sheet.flexOk ? "빈 좌석 확인함" : "빈 좌석 확인했어요"}</button>`
               : `<b>판매 가능</b> · 현장 판매 가능 <b class="num">${st.base}</b>개${capToday() ? ` <span class="help">(상한 ${capCeil()}명 기준)</span>` : ""}`}</div>
@@ -3225,8 +3245,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (!r) { el.innerHTML = `<h3 id="sheet-title">고객 카드</h3><p class="help">기록을 찾지 못했어요</p><div class="sheet-foot"><button class="btn" data-act="soldList">목록으로</button></div>`; return; }
       const s = r.src, holding = r.day === TODAY && s.keys && s.keys.length;
       el.innerHTML = `
-        <h3 id="sheet-title">고객 카드 <button class="x" data-act="close" aria-label="닫기">×</button></h3>
-        <div class="res reccard"><div class="head"><span class="name">${esc(r.name)}${s.proxy ? ` <span class="badge proxy">대리예약</span>` : ""}</span><span class="badge ${holding ? "conf" : "done"}">${holding ? "이용 중" : "퇴장"}</span></div>
+        <h3 id="sheet-title">고객 카드 <button class="x" data-act="close" aria-label="닫기">×</button></h3>${r.svc ? "" : bcAskHtml()}
+        <div class="res reccard"><div class="head"><span class="name">${esc(r.name)}${s.proxy ? ` <span class="badge proxy">대리예약</span>` : ""}${r.svc || OFFICE ? "" : noteChecks(s)}</span><span class="badge ${holding ? "conf" : "done"}">${holding ? "이용 중" : "퇴장"}</span></div>
         <dl class="kv">
           <dt>전화번호</dt><dd class="phone num">${s.phone ? fmtPhone(s.phone) : "—"}</dd>${r.k === "n" ? visitorRow(s) : ""}
           <dt>날짜</dt><dd class="num">${esc(dateLabel(r.day))}</dd>
@@ -3237,7 +3257,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
             : `<dt>${r.k === "n" ? "예약번호" : "POS 번호"}</dt><dd class="num">${esc(r.k === "n" ? r.id : s.posNo || "—")}</dd>${(() => {
               const given = (dayFile(r.day).s || []).filter((x) => svcLinked(x, s));
               return given.length ? `<dt>서비스 키</dt><dd>${given.map((x) => `<span class="kchip num">${(x.keysTaken || x.keys || []).join(", ")}</span>`).join(" ")} 이 손님에게 줌 (판매 아님)</dd>` : "";
-            })()}`}
+            })()}`}${r.svc ? "" : noteRow(s)}
         </dl></div>${recLostHtml(r)}
         <div class="sheet-foot"><button class="btn" data-act="soldList">목록으로</button><button class="btn btn-ink" data-act="close" data-autofocus>닫기</button></div>`;
       return;
@@ -3284,10 +3304,10 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           <button class="btn btn-ink extok" data-act="extOk" ${sheet.extPick ? "" : "disabled"}>확인</button>`;
       })();
       el.innerHTML = `
-        <h3 id="sheet-title">${h.svc ? `<span>${h.keys.map((k) => kcNum(h, k)).join(", ")}번 서비스 키 <span class="badge svcb">판매 아님</span></span>` : `<span>${h.keys.map((k) => kcNum(h, k)).join(", ")}번 열쇠</span>`} <button class="x" data-act="close" aria-label="닫기">×</button></h3>${h.svc || h.walk ? "" : bcAskHtml()}
+        <h3 id="sheet-title">${h.svc ? `<span>${h.keys.map((k) => kcNum(h, k)).join(", ")}번 서비스 키 <span class="badge svcb">판매 아님</span></span>` : `<span>${h.keys.map((k) => kcNum(h, k)).join(", ")}번 열쇠</span>`} <button class="x" data-act="close" aria-label="닫기">×</button></h3>${h.svc ? "" : bcAskHtml()}
         <div class="${e ? "extgrid" : ""}"><div>${giftDueHtml(h)}
         <dl class="facts">
-          ${h.svc ? svcFacts(h) : `<dt>${h.walk ? "고객명" : "예약자"}</dt><dd class="whorow"><span>${h.walk ? esc(h.name) : nameHtml(h)}${isShort(h) ? ` ${shortBadge(h)}` : ""}${h.walk ? ` · ${h.posNo}` : noteChecks(h)}</span><button class="btn btn-sm reprint" data-act="reprint" title="감열지가 다 돼 중간에 끊겼을 때 — 이 손님 입장권을 다시 출력">입장권 다시 출력</button></dd>`}
+          ${h.svc ? svcFacts(h) : `<dt>${h.walk ? "고객명" : "예약자"}</dt><dd class="whorow"><span>${h.walk ? esc(h.name) : nameHtml(h)}${isShort(h) ? ` ${shortBadge(h)}` : ""}${h.walk ? `${h.posNo ? ` · ${h.posNo}` : ""}${noteChecks(h)}` : noteChecks(h)}</span><button class="btn btn-sm reprint" data-act="reprint" title="감열지가 다 돼 중간에 끊겼을 때 — 이 손님 입장권을 다시 출력">입장권 다시 출력</button></dd>`}
           <dt>전화번호</dt><dd class="num">${h.phone ? phoneHtml(h) : "—"}</dd>
           <dt>입장</dt><dd class="num">${hm(h.enteredAt)}${h.walk ? "" : ` (예약 ${hm(h.slot)})`}</dd>
           <dt>이용</dt><dd class="num">${m == null ? "무제한" : `${used < 0 ? `예약 ${hm(h.slot)}부터 셈` : `${Math.floor(used / 60)}시간 ${used % 60}분째`} · ${h.keyUse && new Set(h.keys.map((k) => useOf(h, k))).size > 1 ? h.keys.map((k) => { const mk = useOf(h, k); return `${k}번 ${mk == null ? "무제한" : hm(h.slot + mk)}`; }).join(" · ") + " 반납" : `${hm(h.slot + m)} 반납`}`}${(() => {
@@ -3335,7 +3355,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (k === "etc") return WEV.name ? `${WEV.name} 이벤트` : "";
     if (k === "sync") return syncBadge();
     if (k === "announce") return !ANN.on ? "꺼짐" : ANN.voiceSet !== "tts" ? `켜짐 · ${({ aki: "아키", man: "남성", woman: "여성" })[ANN.voiceSet] || "여성"} 목소리${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : !SYN ? "음성 없음" : annKo().length ? `켜짐${ANN.auto ? " · 자동" : ""}${ANN.golden ? " · 골든벨" : ""}` : "한국어 음성 없음";
-    if (k === "cust") { if (!custList) { custLoad(); return ""; } const n = custList.filter((x) => x.bc).length; return n ? `BC ${n}명` : "BC · 마일리지 SKIP"; }
+    if (k === "cust") { if (!custList) { custLoad(); return ""; } const n = custList.filter((x) => x.bc).length, d = custList.filter((x) => dueOpenOf(x).length).length; return n || d ? [n ? `BC ${n}명` : "", d ? `미납 ${d}` : ""].filter(Boolean).join(" · ") : "BC · 마일리지 SKIP"; }
     return "";
   }
   /** 이름을 바꾼 상품 (사장님 12/01 — 예전 '평일 무제한 / 휴일 1시간 50분 입장권'): 예전 이름도 찾는다는 것 · 지난번에 네이버에서 어느 이름으로 열었는지 */
@@ -3637,13 +3657,15 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         const bcf = Array.isArray(sheet.bcf) ? sheet.bcf : [], inF = (x) => !bcf.length || bcf.includes(x.bc);
         const nOf = (k) => L.filter((x) => x.bc === k).length, fName = bcf.map((k) => OUTN[k]).join(" · ");
         // 줄마다 자기 단계 숫자 하나만 (② 가나다 · 010-****-2222) — 셋을 다 두고 칠한 것만 다르면 헷갈림 (사장님 10/26) · 목록에서는 [내리기]만
-        const rows = L.filter((x) => x.bc && inF(x) && hit(x)).map((x) => `<div class="it bc4"><span class="bcdot on bcone" role="img" aria-label="${OUTN[x.bc]}">${x.bc}</span><span><b>${esc(x.nm || "(이름 없음)")}</b> · <span class="num">${p4(x)}</span>${x.r3 ? ` · <span class="bcwhy">${x.bc >= 3 ? "쓰리아웃 사유" : "지난 쓰리아웃 사유"}: ${bcWhyText(x)}</span>` : ""}${x.m ? ` · <span class="help">${esc(x.m)}</span>` : ""}</span><span class="help num">${esc(x.bcAt || "")}</span><button type="button" class="btn btn-sm" data-act="bcDown" data-id="${esc(x.id)}" title="${x.bc > 1 ? `${OUTN[x.bc - 1]}으로 내리기` : "BC 표시 빼기"}">${x.bc > 1 ? "내리기" : "BC 풀기"}</button></div>`).join("");
+        // 현장 손님(전화번호만 · 2027-01-02)은 '현장 손님' · 안 받은 미납은 줄 아래에 (BC 를 풀어도 미납이 남으면 '미납'으로 보임) · [미납만] 거르기
+        const dueN = L.filter((x) => dueOpenOf(x).length).length;
+        const rows = L.filter((x) => (x.bc || dueOpenOf(x).length) && inF(x) && hit(x) && (!sheet.bcDue || dueOpenOf(x).length)).map((x) => `<div class="it bc4">${x.bc ? `<span class="bcdot on bcone" role="img" aria-label="${OUTN[x.bc]}">${x.bc}</span>` : `<span class="duemark">미납</span>`}<span><b>${esc(x.nm || (x.wk ? "현장 손님" : "(이름 없음)"))}</b> · <span class="num">${p4(x)}</span>${dueOpenOf(x).length ? ` · <span class="duechip">미납 ${dueOpenOf(x).length}건${dueSum(dueOpenOf(x)) ? ` ${dueWon(dueSum(dueOpenOf(x)))}` : ""}</span>` : ""}${x.r3 ? ` · <span class="bcwhy">${x.bc >= 3 ? "쓰리아웃 사유" : "지난 쓰리아웃 사유"}: ${bcWhyText(x)}</span>` : ""}${x.m ? ` · <span class="help">${esc(x.m)}</span>` : ""}</span><span class="help num">${esc(x.bcAt || "")}</span>${x.bc ? `<button type="button" class="btn btn-sm" data-act="bcDown" data-id="${esc(x.id)}" title="${x.bc > 1 ? `${OUTN[x.bc - 1]}으로 내리기` : "BC 표시 빼기"}">${x.bc > 1 ? "내리기" : "BC 풀기"}</button>` : "<span></span>"}${dueOpenOf(x).length ? `<div class="duelist">${duesOf(x).map((d, i) => (d.pd ? "" : dueItemHtml(d, i, { id: x.id, ro: OFFICE }))).join("")}</div>` : ""}</div>`).join("");
         return { html: head + `
           <div class="setcard plain stack"><b>BC(블랙컨슈머) 대응</b>
-            <span class="help">예약자 창 · 열쇠 창 이름 옆 <b>BC ①②③</b>을 눌러 정해요 — 야구 아웃처럼 쌓여요 (투아웃이면 원아웃 · 투아웃 대응 모두 · 같은 단계를 다시 누르면 한 단계 내림) · <b>③은 사유를 쓰고 [확인]해야</b> 쓰리아웃 (아래 목록에서는 내리기만)</span>
+            <span class="help">예약자 창 · 열쇠 창 · 고객 카드 이름 옆 <b>BC ①②③</b>을 눌러 정해요 (<b>현장 손님</b>은 받은 전화번호로 — 그 창의 <b>[+ 미납 기록]</b>에 패널티를 내지 않고 간 것을 적으면 같은 번호로 다시 올 때 현장입장 창 · 예약자 창에 청구 안내) — 야구 아웃처럼 쌓여요 (투아웃이면 원아웃 · 투아웃 대응 모두 · 같은 단계를 다시 누르면 한 단계 내림) · <b>③은 사유를 쓰고 [확인]해야</b> 쓰리아웃 (아래 목록에서는 내리기만)</span>
             ${[[1, "고객 카드 테두리 빨강", "예약 카드 · 예약자 창 · 열쇠 창"], [2, "마일리지 · 이벤트 미적용", `누계 · ${RULES.giftEvery}회 사은권을 안 띄움 (입장권에도 없음) · 재방문 이벤트 등 모든 이벤트에서 빠짐 (도전 · 성공 · 쿠폰 없음 · 사장님 11/05)`], [3, "예약 불가", "네이버는 예약을 못 막아요 → 정해진 네이버 불러오기 때 쓰리아웃 손님 예약(입장 전)이 보이면 앱이 알아서 취소 — 네이버 '예약 취소' 화면에서 ○ 전액환불을 고른 것을 확인한 뒤에만 [예약 취소] (기본 '동의된 환불기준'은 0% 환불 · 되돌릴 수 없음 · 두 번 안 되면 카드에 [다시 취소])"]].map(([k, t, h]) => `<div class="bcrow"><span class="bcdot on">${k}</span><button type="button" class="svswitch ${RULES.bc["o" + k] ? "on" : ""}" role="switch" aria-checked="${!!RULES.bc["o" + k]}" data-act="bcToggle" data-k="${k}" aria-label="${OUTN[k]} 대응"><span class="knob"></span><b>${RULES.bc["o" + k] ? "켜짐" : "꺼짐"}</b></button><span><b>${OUTN[k]} — ${t}</b> <span class="help">${h}</span></span></div>`).join("")}</div>
           <div class="setcard plain stack"><div class="bcfind"><b>BC 손님</b><span class="dots" role="group" aria-label="아웃 단계로 거르기">${[1, 2, 3].map((k) => `<button type="button" class="bcdot ${bcf.includes(k) ? "on" : ""}" role="checkbox" aria-checked="${bcf.includes(k)}" data-act="bcFilter" data-n="${k}" aria-label="${OUTN[k]} 고객만">${k}</button>`).join("")}</span><b>아웃 고객 검색</b>
-              <span class="help">${bcf.length ? `${bcf.map((k) => `${OUTN[k]} ${nOf(k)}명`).join(" · ")} · 모두 ${L.filter((x) => x.bc).length}명` : `동그라미를 누르면 그 단계만 · 모두 ${L.filter((x) => x.bc).length}명 · 쓰리아웃부터`}</span></div>
+              <span class="help">${bcf.length ? `${bcf.map((k) => `${OUTN[k]} ${nOf(k)}명`).join(" · ")} · 모두 ${L.filter((x) => x.bc).length}명` : `동그라미를 누르면 그 단계만 · 모두 ${L.filter((x) => x.bc).length}명 · 쓰리아웃부터`}</span><button type="button" class="btn btn-sm bcduef ${sheet.bcDue ? "btn-ink" : ""}" data-act="bcDueF" aria-pressed="${!!sheet.bcDue}" title="안 받은 미납이 있는 손님만">미납만 ${dueN}</button></div>
             <input id="bc-q" class="cfg" placeholder="${bcf.length ? `${fName} 고객 중에서 ` : ""}이름 · 전화번호(뒷 4자리)로 찾기" autocomplete="off" value="${esc(sheet.bcq || "")}">
             <div class="bclist">${custList ? rows || `<span class="help">${q ? "찾는 손님이 없어요" : bcf.length ? `${fName} 고객이 없어요` : "BC 손님이 없어요"}</span>` : `<span class="help">${OFFICE ? "현장 POS 에서 받는 중…" : "읽는 중…"}</span>`}</div>
             ${OFFICE ? custOffHelp() : `<span class="help">이름 · 전화 뒷 4자리는 BC · SKIP 손님만 이 PC 에 저장 (전체 번호 · 클라우드 없음 · 사무실 PC 에는 두 PC 연결로 · 연결 코드로 잠김)</span>`}</div>
@@ -4596,8 +4618,13 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   if (!APP) try { for (const [k, n] of Object.entries(JSON.parse(localStorage.getItem(NOTE_LS)) || {})) NOTES.set(k, n); } catch (e) { /* 없음 */ }
   /* 손님 메모 열쇠 (11/26): 전체 번호를 알면 그것(가려지기 전 메모와 같은 열쇠) · 모르면 견주는 열쇠(이름 첫 · 끝 + 뒷 4자리)
      읽을 때는 둘 다 물어 전체 번호 것이 먼저 · 둘 다 없으면 BC · SKIP 목록(이름 · 뒷 4자리를 같이 둠)에서 하나만 맞으면 짐작 (_guess — 보이기만 · 자동 취소는 안 함) */
-  const noteKey = (b) => (b && !b.walk && !b.svc ? fullPhone(b) || evKey(b) : "");
-  const custKeys = (b) => (b && !b.walk && !b.svc ? [...new Set([fullPhone(b), evKey(b)].filter(Boolean))] : []);
+  /* 현장 손님 BC · 미납 기록 (사장님 2027-01-02 — "현장결제자는 전화번호만 받아 둠 → 그 번호를 BC 로 · 패널티를 내지 않고 간 것을 적어 두고 다시 오면 청구"):
+     현장 손님(현장 구매 · 이벤트 입장 · 추가 1타임)의 손님 열쇠 = 받은 전화번호 전체 — 네이버 손님이 입장 때 가운데 4자리를 넣어 채운 전체 번호와 같은 열쇠라 같은 손님으로 이어짐 · 서비스 키(임직원)는 빼고 */
+  const walkKey = (b) => { const d = digits((b && b.phone) || ""); return b && b.walk && !b.svc && /^01\d{8,9}$/.test(d) ? d : ""; };
+  const noteKey = (b) => (!b || b.svc ? "" : b.walk ? walkKey(b) : fullPhone(b) || evKey(b));
+  const custKeys = (b) => (!b || b.svc ? [] : b.walk ? [walkKey(b)].filter(Boolean) : [...new Set([fullPhone(b), evKey(b)].filter(Boolean))]);
+  /** 알림 · 안내에 쓰는 손님 이름 — 현장 손님은 이름이 없어 '현장 손님 5678' (전화 뒷 4자리) */
+  const custWho = (b) => (b && b.walk ? `현장 손님 ${p4Of(b.phone)}` : (b && b.name) || "손님");
   function custGuess(b, fullAsked) {
     if (!custList || !b || !maskedPhone(b.phone) || (fullPhone(b) && fullAsked)) return null; // 전체 번호 메모를 물어봤는데 없으면 다른 손님
     const hit = custList.filter((x) => x.nm && x.p4 === p4Of(b.phone) && nmSig(x.nm) === nmSig(b.name));
@@ -4620,6 +4647,26 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       투아웃 · 쓰리아웃 (고객 세부 관리 → BC 관리 '투아웃 — 마일리지 · 이벤트 미적용' 스위치) · 원아웃 이하로 내리거나 풀면 다음 방문부터 다시 대상 */
   const evOut = (b) => bcHit(b, 2);
   const bcWhat = (k) => [[1, "카드 테두리 빨강"], [2, "마일리지 · 이벤트 미적용"], [3, "예약 불가"]].filter(([i]) => i <= k && RULES.bc["o" + i]).map(([, t]) => t).join(" · ") || "대응 꺼짐 (운영 설정 → 고객 세부 관리)";
+  /* 미납 기록 (사장님 2027-01-02): du = [{ d: 적은 날, a: 금액, w: 내용, pd: 받은 때 }] — 패널티를 내지 않고 간 것 → 같은 손님(같은 전화번호)이 다시 오면
+     현장입장 창 · 예약자 창 맨 위에 빨간 안내 → POS 에서 받고 [받음] · 적으면 BC 가 없던 손님은 원아웃으로 (목록 · 테두리) · 10건까지 (본체가 정리) */
+  const duesOf = (n) => (n && Array.isArray(n.du) ? n.du : []);
+  const dueOpenOf = (n) => duesOf(n).filter((x) => x && !x.pd);
+  const dueSum = (L) => L.reduce((a, x) => a + (Number(x.a) || 0), 0);
+  const dueWon = (v) => `${Number(v || 0).toLocaleString("ko-KR")}원`;
+  const dueMd = (d) => `${+String(d).slice(5, 7)}/${+String(d).slice(8, 10)}`;
+  const dueText = (x) => `${dueMd(x.d)}${x.w ? ` · ${x.w}` : ""}${x.a ? ` · ${dueWon(x.a)}` : ""}`;
+  /** 미납 한 줄 · [받음] / 받은 것은 흐리게 · [되돌리기] — i = 그 손님 du 안의 차례 · ph = 전화번호로 찾은 손님(현장입장 창 · 가운데 4자리) · id = 목록(해시) */
+  const dueItemHtml = (x, i, o = {}) => `<div class="dueit ${x.pd ? "paid" : ""}"><span class="num">${esc(dueText(x))}</span>${x.pd ? `<span class="help num">${esc(dueMd(x.pd))} 받음</span>` : ""}${o.ro ? "" : `<button type="button" class="btn btn-sm" data-act="${x.pd ? "dueUndo" : "duePaid"}" data-i="${i}"${o.ph ? ` data-ph="${esc(o.ph)}"` : ""}${o.id ? ` data-id="${esc(o.id)}"` : ""}>${x.pd ? "되돌리기" : "받음"}</button>`}</div>`;
+  /** 다시 온 BC · 미납 손님 안내 (현장입장 창 · 예약자 창 맨 위) — n = 전화번호로 찾은 메모 · ph = 그 전화번호 ([받음]이 그 손님에) */
+  function bcBackHtml(n, ph, tail) {
+    if (!n) return "";
+    const lv = Math.max(0, Math.min(3, Number(n.bc) || 0)) || (n.bl ? 1 : 0), L = duesOf(n), open = dueOpenOf(n);
+    if (!lv && !open.length) return "";
+    const sum = dueSum(open), who = n.nm ? ` · ${esc(n.nm)}` : n.wk ? " (현장 손님)" : "";
+    return `<div class="bcback" role="alert"><b>⚠ ${lv ? `BC ${OUTN[lv]} 손님` : "미납이 있는 손님"}${who}${lv >= 3 ? " — 판매 · 입장하지 않는 손님이에요" : ""}</b>
+      ${lv >= 3 && n.r3 ? `<span>쓰리아웃 사유: ${esc(n.r3)}</span>` : ""}${n.m ? `<span class="help">메모: ${esc(n.m)}</span>` : ""}
+      ${open.length ? `<span>미납 ${open.length}건${sum ? ` · 합계 <b class="num">${dueWon(sum)}</b>` : ""} — 받을 돈은 POS에서 따로 결제하고 [받음]</span><div class="duelist">${L.map((x, i) => (x.pd ? "" : dueItemHtml(x, i, { ph }))).join("")}</div>` : ""}${tail ? `<span class="help">${esc(tail)}</span>` : ""}</div>`;
+  }
   /** 쓰리아웃 손님 예약 (입장 전): 네이버를 불러올 때 앱이 알아서 전액 취소 (사장님 10/26) · 두 번 실패하면 [다시 취소] */
   const bc3Html = (b) => {
     if (!b || b.manual || !bcHit(b, 3) || b.status !== "확정") return ""; // 예약 없는 손님(11/28)은 네이버에서 취소할 예약이 없음
@@ -4713,7 +4760,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     blackSync(); // 네이버 블랙리스트 → BC 원아웃 · 특이사항을 메모로 (11/16)
     if (!NOTE_APP() || notesAsking) return;
     if (!custList && !custLoading) custLoad(); // BC · SKIP 목록 — 가려진 손님 짐작 (11/26)
-    const keys = [...new Set((bookings[viewDay] || []).concat(bookings[TODAY] || []).flatMap(custKeys).filter((k) => k && !NOTES.has(k)))];
+    const keys = [...new Set((bookings[viewDay] || []).concat(bookings[TODAY] || [], noteMore()).flatMap(custKeys).filter((k) => k && !NOTES.has(k)))];
     if (!keys.length) return;
     notesAsking = true;
     window.desk.notes.get({ keys }).then((r) => {
@@ -4721,10 +4768,13 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (!r || !r.ok) return; // 다음에 그릴 때 다시
       let any = false;
       for (const k of keys) if (!NOTES.has(k)) { const n = r.notes[k] || null; NOTES.set(k, n); if (n) any = true; }
-      if (any) { renderRes(); bcWatch(); if (sheet.mode === "enter" || sheet.mode === "key") renderSheet(); }
+      if (any) { renderRes(); bcWatch(); if (["enter", "key", "rec", "walk"].includes(sheet.mode)) renderSheet(); }
       blackSync();
+      if (noteMore().flatMap(custKeys).some((k) => k && !NOTES.has(k))) setTimeout(notesSync, 0); // 묻는 동안 넣은 번호 (현장입장 창 · 가운데 4자리 · 2027-01-02)
     }, () => { notesAsking = false; });
   }
+  /** 메모를 물을 손님 더: 오늘 현장 손님 · 고객 카드 · 현장입장 창에 넣은 번호 · 가운데 4자리를 넣은 번호 (2027-01-02) */
+  const noteMore = () => { const m = sheet.mode, c = m === "enter" ? midCand(findB(sheet.id)) : ""; return walkins.concat(m === "rec" ? [recSrc()] : m === "walk" ? [walkTarget()] : c ? [{ walk: true, phone: c }] : []).filter(Boolean); };
   const noteTimers = new Map();
   /** 메모 · 표시를 바꿈 → 화면은 바로 · 저장은 메모면 0.6초 뒤(쓰는 중) · 표시는 바로 */
   function noteChange(b, patch, soon) {
@@ -4746,12 +4796,32 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     // 쓰리아웃 → 투아웃 → 원아웃 → SKIP 만, 같은 단계는 이름 가나다 순 (이름 없는 손님은 맨 뒤 · 사장님 10/26)
     const order = (a, b) => b.bc - a.bc || !a.nm - !b.nm || String(a.nm).localeCompare(String(b.nm), "ko");
     if (!NOTE_APP()) {
-      custList = [...NOTES].filter(([, n]) => n && ((Number(n.bc) || (n.bl ? 1 : 0)) > 0 || (n.sk && n.sk.length))).map(([id, n]) => ({ id, bc: Math.max(0, Math.min(3, Number(n.bc) || 0)) || (n.bl ? 1 : 0), sk: n.sk || [], nm: n.nm || "", p4: n.p4 || "", m: n.m || "", bcAt: n.bcAt || "", r3: n.r3 || "", r3At: n.r3At || "", at: n.at || "" })).sort(order);
+      custList = [...NOTES].filter(([, n]) => n && ((Number(n.bc) || (n.bl ? 1 : 0)) > 0 || (n.sk && n.sk.length) || dueOpenOf(n).length)).map(([id, n]) => ({ id, bc: Math.max(0, Math.min(3, Number(n.bc) || 0)) || (n.bl ? 1 : 0), sk: n.sk || [], nm: n.nm || "", p4: n.p4 || "", m: n.m || "", bcAt: n.bcAt || "", r3: n.r3 || "", r3At: n.r3At || "", at: n.at || "", du: duesOf(n), wk: n.wk ? 1 : 0 })).sort(order);
       return;
     }
     if (!window.desk.notes.list) { custList = []; return; } // 목록을 못 읽는 앱(예전 판 흉내)은 짐작 없이
     custLoading = true;
     window.desk.notes.list().then((r) => { custLoading = false; custList = r && r.ok && Array.isArray(r.list) ? r.list.slice().sort(order) : []; if (sheet.mode === "settings") renderSheet(); }, () => { custLoading = false; custList = []; });
+  }
+  /** 미납 [받음] · [되돌리기] (2027-01-02) — pd = 받은 때("" = 되돌림) · 창의 손님 / 전화번호로 찾은 손님(data-ph) / 고객 세부 관리 목록(data-id) */
+  async function dueMark(btn, pd) {
+    const i = Number(btn.dataset.i);
+    if (btn.dataset.id) {
+      const x = (custList || []).find((y) => y.id === btn.dataset.id), L = duesOf(x).map((y) => Object.assign({}, y));
+      if (!x || !L[i]) return;
+      L[i].pd = pd;
+      if (await custPatch(x, { du: L })) toast(pd ? `미납 받음: ${x.nm || (x.wk ? "현장 손님" : "손님")} ${x.p4 || ""} · ${dueText(L[i])}` : `받음을 되돌렸어요 — ${dueText(L[i])} 다시 미납`, 6000);
+      return;
+    }
+    const b = btn.dataset.ph ? { walk: true, phone: btn.dataset.ph, name: "" } : noteTarget();
+    if (!b || !noteKey(b)) return;
+    const L = duesOf(noteOf(b)).map((y) => Object.assign({}, y)), x = L[i];
+    if (!x || !x.pd === !pd) return;
+    x.pd = pd;
+    noteChange(b, { du: L }, true);
+    renderRes(); renderSheet();
+    const left = dueOpenOf({ du: L }).length;
+    toast(pd ? `미납 받음: ${custWho(b)} · ${dueText(x)} · ${left ? `남은 미납 ${left}건` : "남은 미납 없음"}` : `받음을 되돌렸어요 — ${dueText(x)} 다시 미납`, 6000);
   }
   /** 목록에서 바꾸기 (BC 단계 · SKIP 지우기) — 앱은 해시 id 로 · 바꾼 뒤 손님 메모를 다시 물음 */
   async function custPatch(x, patch) {
@@ -4811,30 +4881,56 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   function noteSave(k) {
     noteTimers.delete(k);
     const n = NOTES.get(k) || { m: "", k3: false, bl: false, bc: 0 };
-    const bc = Math.max(0, Math.min(3, Number(n.bc) || 0)) || (n.bl ? 1 : 0), sk = Array.isArray(n.sk) ? n.sk : [];
+    const bc = Math.max(0, Math.min(3, Number(n.bc) || 0)) || (n.bl ? 1 : 0), sk = Array.isArray(n.sk) ? n.sk : [], du = duesOf(n);
     custList = null; // 고객 세부 관리 목록은 다시 읽음
     renderRes(); // 카드의 [메모] · 이름 색
     const show = (ok, text) => { const el = $("note-at"); if (el) { el.textContent = text; el.classList.toggle("evwarn", !ok); } };
     if (!NOTE_APP()) {
-      const at = `${TODAY} ${hm(now)}`, gone = !String(n.m || "").trim() && !n.k3 && !bc && !sk.length;
-      try { const o = JSON.parse(localStorage.getItem(NOTE_LS)) || {}; if (gone && !n.nb && !n.nn) delete o[k]; else o[k] = Object.assign({ m: n.m, k3: !!n.k3, bl: bc > 0, bc, at }, bc || sk.length ? { nm: n.nm || "", p4: n.p4 || "" } : {}, bc ? { bcAt: n.bcAt || TODAY } : {}, bc && n.r3 ? { r3: n.r3, r3At: n.r3At || at } : {}, bc >= 2 && n.p2 ? { p2: n.p2 } : {}, sk.length ? { sk } : {}, n.nb ? { nb: n.nb } : {}, n.nn ? { nn: n.nn } : {}); localStorage.setItem(NOTE_LS, JSON.stringify(o)); } catch (e) { /* 저장 못 해도 화면은 그대로 */ }
+      const at = `${TODAY} ${hm(now)}`, gone = !String(n.m || "").trim() && !n.k3 && !bc && !sk.length && !du.length;
+      try { const o = JSON.parse(localStorage.getItem(NOTE_LS)) || {}; if (gone && !n.nb && !n.nn) delete o[k]; else o[k] = Object.assign({ m: n.m, k3: !!n.k3, bl: bc > 0, bc, at }, bc || sk.length || du.length ? { nm: n.nm || "", p4: n.p4 || "" } : {}, du.length ? { du } : {}, n.wk && (bc || sk.length || du.length) ? { wk: 1 } : {}, bc ? { bcAt: n.bcAt || TODAY } : {}, bc && n.r3 ? { r3: n.r3, r3At: n.r3At || at } : {}, bc >= 2 && n.p2 ? { p2: n.p2 } : {}, sk.length ? { sk } : {}, n.nb ? { nb: n.nb } : {}, n.nn ? { nn: n.nn } : {}); localStorage.setItem(NOTE_LS, JSON.stringify(o)); } catch (e) { /* 저장 못 해도 화면은 그대로 */ }
       n.at = gone ? "" : at; show(true, gone ? "" : `${hm(now)} 저장`); return;
     }
-    window.desk.notes.set(Object.assign({ key: k, m: n.m, k3: !!n.k3, bc, bl: bc > 0, nm: n.nm || "", p4: n.p4 || "", sk }, n.nb ? { nb: n.nb } : {}, n.nn ? { nn: n.nn } : {}, bc && n.r3 ? { r3: n.r3, r3At: n.r3At || "" } : {}, bc >= 2 && n.p2 ? { p2: n.p2 } : {})).then((r) => {
+    window.desk.notes.set(Object.assign({ key: k, m: n.m, k3: !!n.k3, bc, bl: bc > 0, nm: n.nm || "", p4: n.p4 || "", sk }, du.length ? { du } : {}, n.wk ? { wk: 1 } : {}, n.nb ? { nb: n.nb } : {}, n.nn ? { nn: n.nn } : {}, bc && n.r3 ? { r3: n.r3, r3At: n.r3At || "" } : {}, bc >= 2 && n.p2 ? { p2: n.p2 } : {})).then((r) => {
       if (!r || !r.ok) { show(false, `저장 못 함: ${(r && r.why) || "응답 없음"}`); return; }
       const cur = NOTES.get(k); if (cur) cur.at = r.note ? r.note.at : ""; // 쓰는 중인 글은 화면 것을 그대로
       show(true, r.note ? `${noteAtText(r.note.at)} 저장` : "");
     }, (e) => show(false, `저장 못 함: ${e}`));
   }
-  /** 지금 창의 네이버 손님 (예약자 창 · 열쇠 창) */
-  const noteTarget = () => (sheet.mode === "enter" ? findB(sheet.id) : sheet.mode === "key" ? holderById(sheet.hid) : null);
+  /** 지금 창의 손님 (예약자 창 · 열쇠 창 · 고객 카드 · 현장입장 창에 넣은 전화번호 — 2027-01-02) */
+  const noteTarget = () => (sheet.mode === "enter" ? findB(sheet.id) : sheet.mode === "key" ? holderById(sheet.hid) : sheet.mode === "rec" ? recSrc() : sheet.mode === "walk" ? walkTarget() : null);
+  /** 고객 카드의 손님 (그날 기록 그대로) */
+  const recSrc = () => { const r = entryRows(sheet.day).find((x) => x.k === sheet.k && x.id === sheet.id); return r ? r.src : null; };
+  /** 현장입장 창에 전화번호를 다 넣었으면 그 번호의 현장 손님 (서비스 키는 빼고) */
+  const walkTarget = () => { const d = digits(sheet.phone || ""); return !sheet.svc && /^01\d{9}$/.test(d) ? { walk: true, phone: d, name: "" } : null; };
+  /** 입장 창: 가려진 네이버 손님이 가운데 4자리를 넣은 전체 번호 (입장 전 — 현장 손님 때 적은 BC · 미납을 찾음) */
+  const midCand = (b) => (b && midNeed(b) && midOk(sheet.mid) ? `010${sheet.mid}${p4Of(b.phone)}` : "");
+  /** 예약자 창 맨 위: 가운데 4자리로 찾은 손님 메모(현장 손님 때 적은 것) 또는 이 손님의 안 받은 미납 */
+  const enterBack = (b) => { if (OFFICE || !b) return ""; const c = midCand(b); if (c && NOTES.get(c)) return bcBackHtml(NOTES.get(c), c, "이 번호로 적어 둔 손님 — 입장하면 이 예약에 이어져요 (BC ①②③ · 메모)"); const n = noteOf(b); return dueOpenOf(n).length ? bcBackHtml(n, "") : ""; };
+  /** 현장입장 창 맨 위: 넣은 전화번호가 BC · 미납 손님이면 */
+  const walkBack = () => { const b = walkTarget(); return b && !OFFICE ? bcBackHtml(noteOf(b), b.phone) : ""; };
   /** 이름 옆 체크 두 개 — [3자녀] [BC](블랙컨슈머) (사장님 10/20) */
-  const noteChecks = (b) => { if (!noteKey(b)) return ""; const n = noteOf(b) || {}, lv = bcOf(b); return `<span class="notechk"><label class="k3"><input type="checkbox" id="note-k3" ${n.k3 ? "checked" : ""}> 3자녀</label><span class="bcset" title="블랙컨슈머 원아웃 · 투아웃 · 쓰리아웃 — 누르면 그 단계 · 같은 단계를 다시 누르면 한 단계 내림">BC ${[1, 2, 3].map((k) => `<button type="button" class="bcdot ${lv >= k ? "on" : ""}" data-act="bcSet" data-n="${k}" aria-pressed="${lv >= k}" aria-label="BC ${OUTN[k]}">${k}</button>`).join("")}</span></span>`; };
+  const noteChecks = (b) => { if (OFFICE || !noteKey(b)) return ""; // 손님 메모 · BC 는 현장 POS 에만 (2027-01-02 — 사무실 PC 에서 누르면 사무실 파일에 따로 남았음)
+    const n = noteOf(b) || {}, lv = bcOf(b); return `<span class="notechk"><label class="k3"><input type="checkbox" id="note-k3" ${n.k3 ? "checked" : ""}> 3자녀</label><span class="bcset" title="블랙컨슈머 원아웃 · 투아웃 · 쓰리아웃 — 누르면 그 단계 · 같은 단계를 다시 누르면 한 단계 내림">BC ${[1, 2, 3].map((k) => `<button type="button" class="bcdot ${lv >= k ? "on" : ""}" data-act="bcSet" data-n="${k}" aria-pressed="${lv >= k}" aria-label="BC ${OUTN[k]}">${k}</button>`).join("")}</span></span>`; };
   /** 메모 2줄 (스크롤 없이 · 2줄을 넘으면 더 안 써짐) */
   const bcWhyText = (n) => (n && n.r3 ? `${esc(n.r3)} <span class="help">${n.r3At ? `${+n.r3At.slice(5, 7)}/${+n.r3At.slice(8, 10)} ${n.r3At.slice(11, 16)}` : ""}</span>` : "");
   /** 쓰리아웃 사유 창 (고객 카드에서 ③ 누르는 순간) — 쓰고 [확인]해야 쓰리아웃 */
   const bcAskHtml = () => (!sheet.bcAsk ? "" : `<div class="bcask" role="dialog" aria-modal="true" aria-labelledby="bc-ask-t"><div><b id="bc-ask-t" class="bcwhy">③ 쓰리아웃 사유</b><span class="help">사유를 남겨야 쓰리아웃이 돼요 — 그때부터 예약 불가 대응 (나중에도 이유를 볼 수 있어요)</span><textarea id="bc-why" maxlength="200" placeholder="예: 직원에게 폭언 · 규칙 위반 반복 …"></textarea><div class="btns" style="justify-content:flex-end"><button class="btn" data-act="bc3No">취소</button><button class="btn btn-ink" data-act="bc3Ok">확인 — 쓰리아웃</button></div></div></div>`);
-  const noteRow = (b) => { if (OFFICE || !noteKey(b)) return ""; const n = noteOf(b) || {}; return `${n.r3 && bcOf(b) >= 1 ? `<dt>${bcOf(b) >= 3 ? "쓰리아웃 사유" : "지난 쓰리아웃 사유"}</dt><dd class="bcwhy">${bcWhyText(n)}</dd>` : ""}<dt>메모</dt><dd class="notecell"><textarea id="note-m" class="notein" rows="2" maxlength="${NOTE_MAX}" spellcheck="false" aria-label="고객 메모" placeholder="고객 메모 (2줄) — 이 PC에 저장 · 다음 방문에도 보여요">${esc(n.m || "")}</textarea><span class="help" id="note-at">${n.at ? `${noteAtText(n.at)} 저장` : ""}</span></dd>`; };
+  const noteRow = (b) => { if (OFFICE || !noteKey(b)) return ""; const n = noteOf(b) || {}; return `${n.r3 && bcOf(b) >= 1 ? `<dt>${bcOf(b) >= 3 ? "쓰리아웃 사유" : "지난 쓰리아웃 사유"}</dt><dd class="bcwhy">${bcWhyText(n)}</dd>` : ""}<dt>메모</dt><dd class="notecell"><textarea id="note-m" class="notein" rows="2" maxlength="${NOTE_MAX}" spellcheck="false" aria-label="고객 메모" placeholder="고객 메모 (2줄) — 이 PC에 저장 · 다음 방문에도 보여요">${esc(n.m || "")}</textarea><span class="help" id="note-at">${n.at ? `${noteAtText(n.at)} 저장` : ""}</span></dd>${dueRow(b, n)}`; };
+  /** 미납 줄 (예약자 창 · 열쇠 창 · 고객 카드 — 사장님 2027-01-02): 적어 둔 미납 · [받음] · [+ 미납 기록](금액 · 내용) */
+  function dueRow(b, n) {
+    const L = duesOf(n), open = dueOpenOf(n), paid = L.map((x, i) => [x, i]).filter(([x]) => x.pd).slice(-3);
+    const list = L.map((x, i) => (x.pd ? "" : dueItemHtml(x, i))).join("") + paid.map(([x, i]) => dueItemHtml(x, i)).join("");
+    const form = sheet.dueOpen ? `<div class="duenew"><input id="due-a" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="금액 (원)" value="${esc(sheet.dueA ?? dueGuess(b).a)}" aria-label="미납 금액"><input id="due-w" maxlength="60" autocomplete="off" placeholder="내용 — 예: 초과요금 30분 · 21번 열쇠 미반납" value="${esc(sheet.dueW ?? dueGuess(b).w)}" aria-label="미납 내용"><button type="button" class="btn btn-sm btn-red" data-act="dueAdd">미납 기록</button><button type="button" class="btn btn-sm" data-act="dueForm">취소</button></div>
+        <span class="help">패널티를 내지 않고 간 것을 적어 두면 같은 전화번호로 다시 올 때 현장입장 창 · 예약자 창에 청구 안내가 떠요${bcOf(b) ? "" : " · BC 원아웃으로 표시돼요"}</span>`
+      : `<button type="button" class="btn btn-sm dueadd" data-act="dueForm" title="패널티(초과요금 · 열쇠 미반납 …)를 내지 않고 간 것을 적어 두고 다시 오면 청구">+ 미납 기록</button>`;
+    return `<dt>미납</dt><dd class="duecell">${open.length ? `<b class="bcwhy">미납 ${open.length}건${dueSum(open) ? ` · 합계 ${dueWon(dueSum(open))}` : ""}</b>` : ""}${list ? `<div class="duelist">${list}</div>` : ""}${form}</dd>`;
+  }
+  /** [+ 미납 기록]을 열 때 미리 채울 것: 열쇠 창 = 지금 초과요금 · 열쇠 번호 / 고객 카드 = 그 기록의 열쇠 번호 (분실 중이면 '미반납') */
+  function dueGuess(b) {
+    if (sheet.mode === "key" && b && b.keys) { const o = overInfo(b), due = o.due > 0 && !b.overPaid ? o.due : 0; return { a: due ? String(due) : "", w: `${due ? "초과요금 · " : ""}${b.keys.join(", ")}번 열쇠` }; }
+    if (sheet.mode === "rec") { const r = entryRows(sheet.day).find((x) => x.k === sheet.k && x.id === sheet.id); if (r && r.keys.length) return { a: "", w: `${r.keys.join(", ")}번 열쇠${r.keys.some((k) => lostOf(k)) ? " 미반납" : ""}` }; }
+    return { a: "", w: "" };
+  }
   /** 2줄 칸에 맞춤: 줄바꿈은 한 번까지 · 칸을 넘는 글자는 뒤에서 뺌 (스크롤 없음) */
   function noteFit(t) {
     const p = t.value.split("\n");
@@ -6099,13 +6195,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
           "열쇠판에서 <b>빈 열쇠</b>를 누른다 — 맨 위가 <b>초록(판매 가능)</b>인지 본다 · 빨강이면 지금은 판매 불가",
           "<b>입장권 수</b>를 맞춘다 (열쇠가 이어서 붙음) · 입장 타임은 ◀ ▶",
           "<b>[POS로 이동해서 n장 결제하기]</b>(초록 = 판매 가능 · 빨강 = 안 넘어감) → POS에서 그 수만큼 결제 → 끝나면 POS를 최소화하면 이 창으로 돌아온다",
-          "<b>전화번호</b> 010 뒤 8자리를 키패드로",
+          "<b>전화번호</b> 010 뒤 8자리를 키패드로 — 예전에 패널티를 내지 않고 간 번호면 맨 위에 <b>빨간 안내</b>(BC · 미납) → 미납은 POS에서 따로 받고 <b>[받음]</b>",
           "맨 아래 오른쪽 <b>[결제 완료 · 열쇠 등록]</b>(POS에 다녀와야 눌림) → 입장권과 열쇠를 드린다",
         ], "결제 없이 들어오는 이벤트 · 쿠폰 손님은 ③(POS)을 건너뛰고 맨 아래 왼쪽 <b>[이벤트 입장]</b> (전화번호만 있으면 · 이름은 관리자가 운영 설정 → 기타에서 · 총 판매수에는 안 셈) · 임직원 등 판매가 아닌 사용은 왼쪽 아래 <b>[서비스 키]</b> · 네이버 예약은 취소(수수료)됐지만 입장시키기로 한 손님은 왼쪽 아래 <b>[예약 없는 손님]</b> → 이름 · 전화번호 · 열쇠 수 → 열쇠 · 이벤트 입장권 · 재방문 장부 (총 판매수에는 안 셈) — 미리 등록한 손님이면 <b>'오늘 미리 등록한 손님'</b> 단추를 누르거나 같은 번호를 넣으면 그 등록으로 입장 (새 등록을 또 만들지 않음)")}</div></section>
         <section class="mansec" id="man4"><div>${manImg("m4-key.jpg", "열쇠 반납 창")}</div><div><h4>④ 퇴장 · 열쇠 반납</h4>${manSteps([
           "손님이 준 <b>열쇠 번호</b>를 열쇠판에서 누른다",
           "이용 시간을 본다 — <b>빨간 상자</b> = 반납 시간 지남 → <b>[POS로 결제 · 금액]</b>으로 초과요금을 결제",
           "<b>[n번 반납 · 퇴장]</b> — 열쇠가 여러 개면 <b>[n번만]</b> 또는 <b>[모두 반납]</b>",
+          "초과요금을 안 내거나 열쇠를 안 돌려주고 간 손님(<b>현장 손님</b>도 받은 전화번호로): 열쇠 창(이미 나갔으면 총 판매수 → 고객 카드)에서 <b>BC</b>를 누르고 <b>[+ 미납 기록]</b>에 금액 · 내용 → 같은 번호로 다시 오면 현장입장 창 · 예약자 창에 청구 안내",
         ], "열쇠 번호에 <b>동그라미 ①</b> = 연속이용 열쇠 (이용 시간이 1시간 50분보다 긴 열쇠 — 연속예약에서 이어지는 열쇠 · 추가 예약으로 연장 · +1타임) · 열쇠 <b>번호가 노랑</b> = 곧 퇴장할 손님 (이용 시간이 끝나기 10분 전 — 1시간 50분 손님은 1시간 40분부터 · 숏타임은 1시간 10분부터) → 1시간 50분이 되면 분홍 · 초과요금: 2시간이 되면 5,000원, 그 뒤 10분마다 5,000원씩 (열쇠마다) · 반납 시각만 바꾸기 = ◀ ▶ 후 [변경] · 한 타임 더 = [+1타임] (입장권을 더 산 것으로) · 감열지가 다 돼 입장권이 끊겼으면 종이를 갈고 열쇠 창 오른쪽 위 <b>[입장권 다시 출력]</b>")}</div></section>
         <section class="mansec" id="man5"><div>${manImg("m5-bulk.jpg", "열쇠 일괄 반납 창")}</div><div><h4>⑤ 마감 · 일괄 반납</h4>${manSteps([
           "영업 마감 때 <b>열쇠를 모두 받았는지</b> 먼저 확인한다",
@@ -6657,6 +6754,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   }
   function updateWalkButtons() {
     const done = $("w-done"); if (!done) return;
+    // 넣은 전화번호가 BC · 미납 손님인지 (2027-01-02): 번호를 다 넣거나 바꾸면 메모를 찾아 맨 위 안내를 다시 그림
+    const wt = walkTarget(), wk = wt ? wt.phone : "";
+    if (wk !== (sheet.noteSeen || "")) {
+      sheet.noteSeen = wk;
+      const had = !!$("sheet").querySelector(".bcback"), hit = !!(wt && bcBackHtml(noteOf(wt), wk));
+      if (wk && NOTE_APP() && !NOTES.has(wk)) notesSync(); // 앱에 물어봄 → 있으면 다시 그림
+      else if (had || hit) { renderSheet(); return updateWalkButtons(); }
+    }
     if (sheet.man) {
       const m = manMatch(), k = m ? manNo(m) : ""; // 전화번호를 다 넣으니 미리 등록한 손님과 같으면 → 안내 · 단추가 보이게 다시 그림 (11/30)
       if (k !== (sheet.manSeen || "")) { sheet.manSeen = k; renderSheet(); return; }
@@ -7378,6 +7483,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     // ── 고객 세부 관리 (사장님 10/26) ──
     csub(btn) { sheet.csub = btn.dataset.s === "skip" ? "skip" : btn.dataset.s === "db" ? "db" : "bc"; renderSheet(); },
     /** BC 손님 목록 거르기 ①②③ — 누르면 켬 · 다시 누르면 끔 (여러 개 · 아무것도 안 고르면 모두) */
+    /** BC 손님 목록: 안 받은 미납이 있는 손님만 (2027-01-02) */
+    bcDueF() { sheet.bcDue = !sheet.bcDue; renderSheet(); },
     bcFilter(btn) { const k = Number(btn.dataset.n), f = (sheet.bcf || []).filter((v) => v !== k); if (f.length === (sheet.bcf || []).length) f.push(k); sheet.bcf = f.sort(); renderSheet(); },
     /** BC 아웃별 대응 스위치 (켜짐 · 꺼짐) */
     bcToggle(btn) { const k = "o" + btn.dataset.k; RULES.bc[k] = !RULES.bc[k]; saveBc(); renderAll(); renderSheet(); toast(`BC ${OUTN[btn.dataset.k]} 대응 ${RULES.bc[k] ? "켬" : "끔"}`); },
@@ -7386,9 +7493,9 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const b = noteTarget(); if (!b) return;
       const k = Number(btn.dataset.n), lv = bcOf(b), nv = lv === k ? k - 1 : k;
       if (nv === 3 && lv < 3) { sheet.bcAsk = true; renderSheet(); setTimeout(() => { const t = $("bc-why"); if (t) t.focus(); }, 30); return; } // 쓰리아웃은 사유를 쓰고 [확인]해야 (사장님 10/26)
-      noteChange(b, { bc: nv, bl: nv > 0, nm: b.name || "", p4: digits(b.phone || "").slice(-4) }, true);
+      noteChange(b, Object.assign({ bc: nv, bl: nv > 0, nm: b.walk ? (noteOf(b) || {}).nm || "" : b.name || "", p4: digits(b.phone || "").slice(-4) }, b.walk ? { wk: 1 } : {}), true);
       renderRes(); renderSheet();
-      toast(nv ? `${b.name}님 BC ${OUTN[nv]} — ${bcWhat(nv)}` : `${b.name}님 BC 표시를 뺐어요`, 6000);
+      toast(nv ? `${custWho(b)}님 BC ${OUTN[nv]} — ${bcWhat(nv)}` : `${custWho(b)}님 BC 표시를 뺐어요`, 6000);
     },
     /** 쓰리아웃 사유 창 [확인] → 그때부터 쓰리아웃 대응 · 사유 · 시각을 남김 */
     bc3Ok() {
@@ -7396,11 +7503,27 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       const why = String(($("bc-why") || {}).value || "").replace(/\s+/g, " ").trim();
       if (why.length < 2) { toast("쓰리아웃 사유를 적어 주세요"); const t = $("bc-why"); if (t) t.focus(); return; }
       sheet.bcAsk = false;
-      noteChange(b, { bc: 3, bl: true, r3: why.slice(0, 200), r3At: `${TODAY} ${hm(now)}`, nm: b.name || "", p4: digits(b.phone || "").slice(-4) }, true);
+      noteChange(b, Object.assign({ bc: 3, bl: true, r3: why.slice(0, 200), r3At: `${TODAY} ${hm(now)}`, nm: b.walk ? (noteOf(b) || {}).nm || "" : b.name || "", p4: digits(b.phone || "").slice(-4) }, b.walk ? { wk: 1 } : {}), true);
       renderRes(); renderSheet();
-      toast(`${b.name}님 BC 쓰리아웃 — ${bcWhat(3)} · 사유를 남겼어요`, 7000);
+      toast(`${custWho(b)}님 BC 쓰리아웃 — ${bcWhat(3)} · 사유를 남겼어요`, 7000);
     },
     bc3No() { sheet.bcAsk = false; renderSheet(); },
+    /** [+ 미납 기록] 열기 · 닫기 (사장님 2027-01-02) */
+    dueForm() { sheet.dueOpen = !sheet.dueOpen; delete sheet.dueA; delete sheet.dueW; renderSheet(); if (sheet.dueOpen) setTimeout(() => { const t = $(String(($("due-a") || {}).value || "") ? "due-w" : "due-a"); if (t) t.focus(); }, 30); },
+    /** 미납 기록: 금액 · 내용 → 그 손님 메모에 (BC 가 없던 손님은 원아웃) — 같은 전화번호로 다시 오면 청구 안내 */
+    dueAdd() {
+      const b = noteTarget(); if (!b || !noteKey(b)) return;
+      const a = Math.min(10000000, Number(digits(($("due-a") || {}).value || "")) || 0), w = String(($("due-w") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 60);
+      if (!a && w.length < 2) { toast("금액이나 내용을 적어 주세요"); const t = $("due-w"); if (t) t.focus(); return; }
+      const n = noteOf(b) || {}, lv = bcOf(b), x = { d: TODAY, a, w, pd: "" };
+      noteChange(b, Object.assign({ du: duesOf(n).map((y) => Object.assign({}, y)).concat([x]), nm: b.walk ? n.nm || "" : b.name || n.nm || "", p4: digits(b.phone || "").slice(-4) }, lv ? {} : { bc: 1, bl: true }, b.walk ? { wk: 1 } : {}), true);
+      sheet.dueOpen = false; delete sheet.dueA; delete sheet.dueW;
+      renderRes(); renderSheet();
+      toast(`미납 기록: ${custWho(b)} · ${dueText(x)}${lv ? "" : " — BC 원아웃으로 표시"} · 같은 번호로 다시 오면 청구 안내가 떠요`, 7000);
+    },
+    /** [받음] — POS 에서 따로 받은 뒤 (창의 손님 · 전화번호로 찾은 손님(data-ph) · 목록(data-id)) */
+    duePaid(btn) { dueMark(btn, `${TODAY} ${hm(now)}`); },
+    dueUndo(btn) { dueMark(btn, ""); },
     /** 자동 전액 취소가 두 번 안 됐을 때 근무자가 [다시 취소] (확인 한 번 · 결제 금액 환불 · 되돌릴 수 없음) */
     async bcCancel(btn) {
       const b = findB(btn.dataset.id); if (!b || b.bcBusy || b.status !== "확정") return;
@@ -8273,7 +8396,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     "maskOpen", "goldenNow", "cwToggle", "rtAutoToggle", "manOpen", "manSave", "manDel", "updApply", "updForce", "updLater", "updCheck", "time", "refresh", "day", "slot", "openRes", "key", "minimize", "soldList", "soldDay", "soldOpen", "settings", "setTab", "qhelp", "csub", "manual", "manGo", "close", "clock",
     "ctOpen", "ctEdit", "ctCancel", "ctSave", "ctDel", "lkOpen", "lkPick", "ntOpen", "ntTab", "ntWho", "ntWhoPick", "ntAdd", "ntRead", "ntEnd", "ntDel", // 왼쪽 위 버튼 셋 (12/04 · 직원소통 12/08) — 분실키는 보기만
     "capCell", "addPeak", "delPeak", "evApply", "evOff", "evTpl", "evOpen", "tplGo", "tplRow", "tplSamp", "tplView", "tplSave", "tplDef", "tplNew", "tplDel", "tplCode",
-    "staffAdd", "staffDel", "liveToggle", "svKeySave", "svKeyDel", "stToggle", "printMode", "drawerPin", "findPorts", "pickPort", "findPrinters", "pickPrinter", "bcFilter",
+    "staffAdd", "staffDel", "liveToggle", "svKeySave", "svKeyDel", "stToggle", "printMode", "drawerPin", "findPorts", "pickPort", "findPrinters", "pickPrinter", "bcFilter", "bcDueF",
     "annTest", "annStop", "annHear", "syncRole", "syncCodeNew", "syncCodeSave", "syncRelaunch", "syncOpen", "syncDemo", "rentOpen"]);
   /* 새 판 바꾸기 (사장님 11/16 · 11/18 — "업뎃해" 한 판만 · 지웠다가 다시 설치하지 않게): 앱이 10분마다 GitHub 최신 판을 보기만 하다가 새 판이면 고친 내용만 받아 둠 → 위 띠 → 1분 뒤 데스크만 다시 켬
      체험판(앱 아님)은 없음 */
@@ -8644,9 +8767,11 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (t.classList.contains("staffname")) { const s = MEMO.staff[Number(t.dataset.i)]; if (s) { s.name = t.value.trim().slice(0, 12); memoSaveSoon(); } }
     // 고객 메모 (사장님 10/20): 메모는 2줄에 맞춰 0.6초 뒤 저장 · 체크는 바로 저장하고 이름 색을 바꿈
     if (t.id === "note-m") { const b = noteTarget(); if (b) { noteFit(t); noteChange(b, { m: t.value }); } }
+    if (t.id === "due-a") { t.value = digits(t.value).slice(0, 8); sheet.dueA = t.value; } // 미납 금액 · 내용 (2027-01-02)
+    if (t.id === "due-w") sheet.dueW = t.value;
     if (t.id === "note-k3") {
       const b = noteTarget();
-      if (b) { const f = t.id === "note-k3" ? "k3" : "bl"; noteChange(b, { [f]: t.checked }, true); renderRes(); renderSheet(); toast(`${b.name}님 ${f === "k3" ? "3자녀" : "BC"} ${t.checked ? "표시 — 이름이 " + (f === "k3" ? "노랑" : "빨강") + "으로 보여요" : "표시를 뺐어요"}`); }
+      if (b) { const f = t.id === "note-k3" ? "k3" : "bl"; noteChange(b, { [f]: t.checked }, true); renderRes(); renderSheet(); toast(`${custWho(b)}님 ${f === "k3" ? "3자녀" : "BC"} ${t.checked ? "표시 — 이름이 " + (f === "k3" ? "노랑" : "빨강") + "으로 보여요" : "표시를 뺐어요"}`); }
     }
     if (t.id === "ev-days" && t.value !== "") { EV.days = evDays(t.value) || EV.days; evSaveCfg(); $("ev-paper").innerHTML = evPrev(); evScroll("ev-paper"); $("ev-dates").textContent = evDatesText(); renderAll(); }
     if (t.id === "ev-seal") { EV.seal = t.checked; evSaveCfg(); $("ev-paper").innerHTML = evPrev(); evScroll("ev-paper"); toast(t.checked ? "쿠폰을 보안 무늬 그림으로 찍어요 — [시험 출력]으로 확인해 보세요" : "쿠폰을 예전처럼 글자로 찍어요"); }

@@ -1383,11 +1383,11 @@ ipcMain.handle("notes:set", (_e, job) => {
 ipcMain.handle("notes:list", () => {
   try { return { ok: true, list: customerNotes.list(notesGet()) }; } catch (e) { return { ok: false, why: String(e.message || e) }; }
 });
-/** 목록에서 바꾸기 { id(해시), bc?, sk? } — BC 단계 · 마일리지 SKIP 지우기 */
+/** 목록에서 바꾸기 { id(해시), bc?, sk?, du? } — BC 단계 · 마일리지 SKIP 지우기 · 미납 받음 (2027-01-02) */
 ipcMain.handle("notes:patch", (_e, job) => {
   try {
     const d = notesGet();
-    const note = customerNotes.patch(d, job && job.id, { bc: job && job.bc, sk: job && job.sk }, localNow());
+    const note = customerNotes.patch(d, job && job.id, { bc: job && job.bc, sk: job && job.sk, du: job && job.du }, localNow());
     customerNotes.save(histDir(), d);
     return { ok: true, note };
   } catch (e) {
