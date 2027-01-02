@@ -534,6 +534,7 @@ body.office #sheet .btn-ink.offno { opacity: .45; } /* 사무실 PC 에서 못 �
 .bcfind .bcdot { width: 28px; height: 28px; font-size: 14px; }
 .bcfind .help { margin-left: 4px; }
 .bcwhy { color: var(--red); font-weight: 700; overflow-wrap: anywhere; }
+.evmiss { display: inline-block; padding: 0 6px; border-radius: 6px; border: 1.5px solid var(--red); color: var(--red); font-size: 12px; font-weight: 800; } /* 이어지는 이벤트 (2027-01-02): 입장 때 '도전 시작'으로 나가 쿠폰을 못 받은 성공 손님 */
 /* 미납 기록 (사장님 2027-01-02): 패널티(초과요금 · 열쇠 미반납 …)를 내지 않고 간 손님 → 다시 오면 청구 · 현장 손님은 받은 전화번호로 */
 .duecell { display: grid; gap: 4px; }
 .duelist { display: grid; gap: 3px; }
@@ -1981,7 +1982,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       if (!ev) return `<span class="help">${OFFICE && evLog().missing ? "재방문 기록 받는 중 (현장 POS 에서)" : "이용완료 횟수 확인 중"}</span>`;
       if (ev.unsure) return `<span class="help" title="네이버가 이름 · 전화를 가려 장부로는 같은 손님인지 몰라요 — 네이버 고객정보의 지난 예약을 읽는 중">재방문 확인 중 (네이버 지난 예약)</span>`;
       const tip = esc(evLabel(ev));
-      if (ev.st === "성공") return `<span class="evcoupon" title="${tip}">이벤트 도전 성공</span>`;
+      if (ev.st === "성공") return evMissed(b, ev) ? `<span class="evcoupon" title="${tip} — 입장 때는 '도전 시작'으로 나가 쿠폰을 못 받았어요 (안에 있으면 열쇠 창 [입장권 다시 출력] · 나갔으면 다음 방문 때 쿠폰)">이벤트 도전 성공</span> <b class="evmiss">쿠폰 안 나감</b>` : `<span class="evcoupon" title="${tip}">이벤트 도전 성공</span>`;
       return `${first && !ev.same ? firstTag : ""}<span class="evstart" title="${tip}">${ev.same ? "오늘 이미 방문" : "이벤트 도전 시작"}</span>`;
     }
     const sub = evSub(b);
@@ -3593,7 +3594,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         const subs = evFroms().reduce((a, f) => a + evLog(f).count, 0);
         const st = !EV.on ? `<b>꺼짐</b> — 입장권에 마일리지(네이버 이용완료 누계)와 ${RULES.giftEvery}회 사은권${subs ? " · 지난 이벤트 기간 이용완료는 빼고 셈" : ""}`
           : !period ? `<b>기다리는 중</b> — 시작일 · 종료일을 넣고 [적용]을 눌러 주세요`
-          : evActive() ? `<b class="on">진행 중</b> — ${period} · 마일리지는 멈춤`
+          : evActive() ? `<b class="on">진행 중</b> — ${period} · 마일리지는 멈춤${evLinked().length ? `<br><span class="help">이어진 이벤트 — ${krDate(evChainFrom())}부터 한 이벤트로 (지난 방문 · 기한 · 도전 중인 손님 그대로)</span>` : ""}`
           : TODAY < EV.from ? `<b>기다리는 중</b> — ${period} (그 전에는 원래대로)`
           : `<b>끝남</b> — ${period} · 기간 동안 이용완료는 마일리지에서 빼고 셈`;
         const lock = !!(L && L.count && EV.from <= TODAY); // 기록이 생긴 뒤에는 시작일을 못 바꿈 (새 이벤트는 끝난 뒤에)
@@ -3604,6 +3605,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
                 <div class="evstate">${st}</div>
                 <div class="btns evdays" style="align-items:center"><input type="date" id="ev-from" class="date-in" value="${esc(EV.from || TODAY)}" min="${EV.from && EV.from < TODAY ? EV.from : TODAY}" max="${shiftDay(TODAY, 365)}" aria-label="시작일" ${lock && EV.on && TODAY <= EV.to ? "disabled" : ""}><span>~</span><input type="date" id="ev-to" class="date-in" value="${esc(EV.to || "")}" min="${TODAY}" max="${shiftDay(TODAY, 730)}" aria-label="종료일"></div>
                 <div class="evps"><label class="evp"><span>재방문 기한</span><input id="ev-days" class="evpn num" type="number" min="1" max="365" value="${EV.days}" aria-label="재방문 기한 (일)">일</label><label class="evp"><span>사은품</span><input id="ev-gift" class="evgift" type="text" maxlength="20" value="${esc(EV.gift)}" aria-label="사은품"></label><label class="evp"><span>쿠폰 사용기한</span><input id="ev-use" class="evpn num" type="number" min="0" max="365" value="${EV.useN || ""}" placeholder="없음" aria-label="쿠폰 사용기한"><select id="ev-useu" class="evpu" aria-label="사용기한 단위"><option${EV.useUnit === "개월" ? " selected" : ""}>개월</option><option${EV.useUnit === "일" ? " selected" : ""}>일</option></select></label></div>
+                ${(() => { const m = evMissedToday(); return m.length ? `<div class="banner warn evmisslist">오늘 쿠폰을 못 받은 손님 ${m.length}명 — 입장 때는 '도전 시작'으로 나갔는데 다시 보니 <b>도전 성공</b>: ${m.map((b) => `${esc(b.name)} ${hm(b.slot)}`).join(" · ")} <span class="help">(안에 있으면 열쇠 창 [입장권 다시 출력] · 나갔으면 다음 방문 때 쿠폰)</span></div>` : ""; })()}
+                ${(() => { const n = evNear(); return n ? `<label class="chk evlink"><input type="checkbox" id="ev-link" ${n.cut ? "" : "checked"}> <b>전 이벤트(${esc(krDate(n.from))} ~ ${esc(n.to ? krDate(n.to) : "")})에서 이어 보기</b> <span class="help">도전 중인 손님 · 지난 방문 · 기한 그대로 — 일부러 새로 시작하는 이벤트면 끄기</span></label>` : ""; })()}
                 <span class="help evdates" id="ev-dates">${esc(evDatesText())}</span>
                 <span class="help" id="ev-usehelp">${esc(useHelp())}</span>
                 <div class="btns"><button class="btn btn-sm btn-ink" data-act="evApply">${EV.on ? "기간 · 기한 적용" : "적용 (켜기)"}</button>${EV.on ? `<button class="btn btn-sm" data-act="evOff">끄기</button>` : ""}</div>
@@ -4385,7 +4388,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     return o ? o.past : null;
   };
   /** 네이버 지난 예약의 마지막 이용완료 날 (이벤트 기간 · 그 예약 날 전) — 읽었는데 없으면 "" · 아직 모르면 undefined */
-  const naverLast = (b) => { const ps = pastOf(b); if (!ps) return undefined; return ps.filter((d) => isDay(d) && d < b.day && (!EV.from || d >= EV.from)).sort().pop() || ""; };
+  const naverLast = (b) => { const ps = pastOf(b); if (!ps) return undefined; const f0 = evChainFrom(); return ps.filter((d) => isDay(d) && d < b.day && (!f0 || d >= f0)).sort().pop() || ""; }; // 이어진 이벤트 첫 시작일부터 (2027-01-02)
   /** 지난 예약을 읽어야 판정할 수 있는 손님 (앱 · 가린 정보 · 처음 온 손님이 아님) */
   const custUnsure = (b) => CUST_APP() && !!b && maskedPhone(b.phone) && b.prevDone !== 0 && pastOf(b) == null;
   /** 지난 예약까지 읽어야 하나 (재방문 이벤트 판정) */
@@ -4512,7 +4515,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (any) cdbSave();
   }
   /** 우리 기록의 마지막 방문 (이벤트 기간 · 그 예약 날 전) — 기록은 있는데 없으면 "" · 손님을 모르면 undefined */
-  const cdbLast = (b) => { const o = cdbOf(b); return o ? o.days.filter((d) => !EV.from || d >= EV.from).pop() || "" : undefined; };
+  const cdbLast = (b) => { const o = cdbOf(b), f0 = evChainFrom(); return o ? o.days.filter((d) => !f0 || d >= f0).pop() || "" : undefined; };
   const cdbSave = () => {
     clearTimeout(cdbT);
     cdbT = setTimeout(() => { const t = JSON.stringify(CDB); if (CDB_APP()) window.desk.cdb.save(t).catch(() => {}); else if (!APP) try { localStorage.setItem(CDB_LS, t); } catch (e) { /* 저장 못 해도 동작 */ } }, 800);
@@ -4954,7 +4957,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     // 1.37 · 1.38 의 a~e · 양식별 조건 문구는 버리고 새 예시 문구 (공통 양식 · 시작일 · 장부는 그대로)
     if (v.ver === 2 && Array.isArray(v.tpl)) EV.tpl = EV_TPL.map((d, i) => (typeof v.tpl[i] === "string" && !(i === 1 && v.tpl[i] === EV_TPL1_OLD) ? v.tpl[i] : d)); // 예전 예시 그대로면 새 예시(제공상품 분리)로
     EV.onAt = v.onAt && isDay(v.onAt.day) ? { day: v.onAt.day, at: String(v.onAt.at || ""), done: Array.isArray(v.onAt.done) ? v.onAt.done.map(String) : [] } : null;
-    EV.past = Array.isArray(v.past) ? v.past.filter((p) => p && isDay(p.from)).map((p) => ({ from: p.from, to: isDay(p.to) ? p.to : "" })) : [];
+    EV.past = Array.isArray(v.past) ? v.past.filter((p) => p && isDay(p.from)).map((p) => Object.assign({ from: p.from, to: isDay(p.to) ? p.to : "" }, p.cut ? { cut: true } : {})) : []; // cut = '이어 보기'를 끈 지난 이벤트 (2027-01-02)
   }
   if (APP && window.desk.config) window.desk.config.get().then((c) => { if (c && c.visitEvent) { evLoadCfg(c.visitEvent); renderAll(); } }).catch(() => {});
   else try { evLoadCfg(JSON.parse(localStorage.getItem("astanakiz-visitevent"))); } catch (e) { /* 없음 */ }
@@ -5010,7 +5013,8 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (!isDay(EV.from)) return null;
     const days = {}, who = [];
     let total = 0;
-    for (const p of evLog(EV.from).people.values()) {
+    const lk = evLinked(), pp = [...lk, EV.from].flatMap((f) => [...evLog(f).people.values()]); // 이어진 이벤트(2027-01-02): 첫 시작일부터 누적
+    for (const p of pp) {
       const vs = p.visits.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
       vs.forEach((v, i) => {
         if (v.st !== "성공" || !isDay(v.day)) return;
@@ -5021,10 +5025,30 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
         who.push({ name: String(p.name || "").replace(/\d{3,}/g, "").trim().slice(0, 20) || "손님", prev: prev ? prev.day : "", gap: prev ? dayDiff(prev.day, v.day) : null, at: String(v.at || "").slice(11, 16) });
       });
     }
-    const out = { from: EV.from, today: days[TODAY] || 0, total, days: Object.fromEntries(Object.keys(days).sort().map((d) => [d, days[d]])) };
+    const out = { from: lk.length ? lk[0] : EV.from, today: days[TODAY] || 0, total, days: Object.fromEntries(Object.keys(days).sort().map((d) => [d, days[d]])) };
     if (withWho) out.who = who.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 100);
     return out;
   }
+  /* 이어지는 이벤트 (사장님 2027-01-02 — "더블함박스테이크로 상품만 바뀐 것 · 기존에 도전 시작했거나 20일 안에 이어 오던 손님 모두 그대로 · 년도가 바뀌었다고 끊기면 안 됨"):
+     시작일을 새로 정해 다시 켜면 장부가 새로 시작됨 (예: 종료일 12/31 → 1월에 새 기간) → 그 전 이벤트가 새 시작일 전 '재방문 기한(일)' 안에 끝났으면 한 이벤트로 이어 봄
+     → 지난 방문 · 영수증에 찍어 준 기한 · 네이버 지난 예약 · 데스크 고객 기록 · 재방문 안내 · 보고 앱 성공 수를 이어진 첫 시작일부터 (기한보다 오래 쉬고 연 이벤트는 따로) */
+  function evLinked() {
+    const out = [];
+    let cur = EV.from;
+    for (let g = 0; g < 50 && isDay(cur); g++) {
+      const lim = shiftDay(cur, -(EV.days || 0)), c = EV.past.filter((x) => isDay(x.from) && x.from < cur && !out.includes(x.from) && !x.cut && (!isDay(x.to) || x.to >= lim));
+      if (!c.length) break;
+      for (const x of c) out.push(x.from);
+      cur = c.reduce((a, x) => (x.from < a ? x.from : a), cur);
+    }
+    return out.sort(); // 오래된 것부터 (지금 시작일은 빼고)
+  }
+  /** 지금 이벤트 바로 앞(기한 안에 끝난) 지난 이벤트 — 설정 화면 '전 이벤트에서 이어 보기' 체크 (끄면 cut · 일부러 새로 시작하는 이벤트) */
+  const evNear = () => { if (!isDay(EV.from)) return null; const lim = shiftDay(EV.from, -(EV.days || 0)); return EV.past.filter((x) => isDay(x.from) && x.from < EV.from && (!isDay(x.to) || x.to >= lim)).sort((a, b) => (a.from < b.from ? 1 : -1))[0] || null; };
+  /** 이어진 이벤트의 첫 시작일 (이어진 것이 없으면 지금 시작일) */
+  const evChainFrom = () => { const L = evLinked(); return L.length ? L[0] : EV.from; };
+  /** 이 손님의 이어진 지난 장부 방문 (지금 장부 전 · 오래된 것부터) */
+  const evLinkedVisits = (b) => evLinked().flatMap((f) => { const q = personOf(evLog(f), b); return q ? q.visits : []; });
   /** 마일리지에서 뺄 장부들: 지난 이벤트 + 지금 이벤트 (시작일이 오늘이거나 지난 것만) */
   const evFroms = () => [...new Set([...EV.past.map((p) => p.from), EV.from])].filter((f) => f && f <= TODAY);
   /** 그 손님이 이 예약까지 이벤트 기간에 이용완료한 수 (지난 이벤트까지 더함) — skip: 그 장부는 빼고
@@ -5100,7 +5124,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const h = (b.chainHead && (bookings[b.day] || []).find((x) => x.id === b.chainHead)) || b;
     const p = personOf(evLog(), b), vs = p ? p.visits : [];
     const i = vs.findIndex((v) => String(v.no) === String(h.no || h.id));
-    const before = (i >= 0 ? vs.slice(0, i) : vs).filter((v) => v.day && v.day <= b.day);
+    const before = evLinkedVisits(b).concat(i >= 0 ? vs.slice(0, i) : vs).filter((v) => v.day && v.day <= b.day); // 이어진 이벤트 장부의 방문 · 기한도 (2027-01-02)
     // 네이버 고객정보 '지난 예약'의 마지막 이용완료 (사장님 11/26 — 가린 정보로 장부와 못 이어도 · 같은 네이버 아이디) — 장부보다 늦으면 그 날 기준
     // 네이버 정보가 먼저 (사장님 11/26 — 읽을 수 있는 동안은 네이버로 마일리지 · 이벤트 · 사은권) · 현장 POS 고객 데이터베이스는 네이버 지난 예약을 끝내 못 읽었을 때만 대신
     //   (네이버가 '신규예약'(완료 0)이라 한 손님 · 아직 읽는 중(세 번까지)인 손님은 우리 기록을 안 씀)
@@ -5117,6 +5141,14 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     const that = before.filter((v) => v.day === day), rc = that.filter((v) => v.st); // 그날 영수증 기록(다음 기한)
     return evRule(rc.length ? rc[rc.length - 1] : { day, due: "" }, b.day);
   }
+  /** 입장 때 장부에 '안내'(도전 시작)로 적혔는데 지금 보면 '성공'인 이용완료 예약 — 쿠폰이 안 나감 (이어지는 이벤트를 고치기 전 입장 · 네이버 지난 예약을 입장 뒤에 읽음 · 2027-01-02) */
+  function evMissed(b, ev) {
+    if (!b || b.status !== "완료" || b.chainHead || b.manual || !ev || ev.st !== "성공") return false;
+    const p = personOf(evLog(), b), v = p && p.visits.find((x) => String(x.no) === String(b.no || b.id));
+    return !!v && v.st === "안내";
+  }
+  /** 오늘 쿠폰을 못 받은 손님 (설정 화면 · 알림) */
+  const evMissedToday = () => (evActive() ? (bookings[TODAY] || []).filter((b) => { const e = b.status === "완료" && evFrozen(b) && !evOut(b) ? evOf(b) : null; return evMissed(b, e); }) : []);
   /** 카드(마우스) · 알림 표시: 이벤트 도전 성공 · 수제돈까스 / 이벤트 도전 시작 · 11/21까지 / 오늘 이미 방문 · 11/21까지 (카드 이름과 같게 · 사장님 10/27) */
   const evLabel = (ev) => (ev.st === "성공" ? `이벤트 도전 성공 · ${EV.gift}` : `${ev.same ? "오늘 이미 방문" : "이벤트 도전 시작"}${ev.due ? ` · ${md2(ev.due)}까지` : " · 마지막 날"}`);
   const md2 = (d) => { const [, m, x] = String(d).split("-").map(Number); return `${m}/${x}`; };
@@ -5680,10 +5712,17 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
   let revMemo = { sig: "", v: null };
   function revTargets() {
     if (OFFICE || !evActive() || !EV.days) return null;
-    const L = evLog(EV.from), sig = `${TODAY}|${EV.from}|${EV.to}|${EV.days}|${L.count}|${NOTES.size}`;
+    const lk = evLinked(), L = evLog(EV.from), sig = `${TODAY}|${EV.from}|${EV.to}|${EV.days}|${L.count}|${lk.map((f) => `${f}:${evLog(f).count}`).join(",")}|${NOTES.size}`;
     if (revMemo.sig === sig) return revMemo.v;
     const out = Object.fromEntries(REV_LEFT.map((l) => [l, []]));
-    for (const [k, p] of L.people) {
+    // 이어진 이벤트(2027-01-02): 지난 장부 손님도 같은 손님 열쇠로 합쳐 (12월에 온 손님의 기한이 1월에 남아 있으면 안내)
+    const people = new Map();
+    for (const f of lk.concat([EV.from])) for (const [k, q] of evLog(f).people) {
+      const m = people.get(k);
+      if (!m) people.set(k, { name: q.name, phone: q.phone, visits: q.visits.slice() });
+      else { m.visits = m.visits.concat(q.visits); if (q.name && !/\*/.test(q.name)) m.name = q.name; if (q.phone) m.phone = q.phone; }
+    }
+    for (const [k, p] of people) {
       const vs = p.visits.filter((v) => isDay(v.day) && v.day < TODAY); // 어제 마감까지
       if (!vs.length) continue;
       const last = vs.reduce((a, v) => (v.day > a ? v.day : a), "");
@@ -7378,7 +7417,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
       EV.on = true; EV.from = from; EV.to = to;
       evSaveCfg(); renderAll(); renderSheet();
       const p = `${krDate(from)} ~ ${krDate(to)}`;
-      toast(was && was !== from ? `새 이벤트 ${p} — 그날부터 새로 기록해요 (전 기록은 남아요)` : evActive() ? `재방문 이벤트 ${p} — 지금부터 입장권에 이벤트 안내 · 마일리지는 멈춰요` : `재방문 이벤트 ${p} — 그 전에는 원래대로`);
+      toast(was && was !== from ? (evLinked().length ? `이벤트 ${p} — 전 기간에서 이어져요 (도전 중인 손님 · 기한 그대로 · ${krDate(evChainFrom())}부터 한 이벤트)` : `새 이벤트 ${p} — 그날부터 새로 기록해요 (전 기록은 남아요)`) : evActive() ? `재방문 이벤트 ${p} — 지금부터 입장권에 이벤트 안내 · 마일리지는 멈춰요` : `재방문 이벤트 ${p} — 그 전에는 원래대로`);
     },
     evOff() { EV.on = false; evSaveCfg(); renderAll(); renderSheet(); toast("재방문 이벤트를 껐어요 — 입장권은 마일리지로 (이벤트 기간 이용완료는 빼고 셈)"); },
     evTpl(btn) { EV.cur = Number(btn.dataset.i); renderSheet(); }, // 재방문 이벤트 미리보기 예시 (1번 안내 · 2번 성공 · 제공상품)
@@ -8778,6 +8817,7 @@ b.p4 { font-size: 1.3em; font-weight: 800; letter-spacing: 0.5px; color: var(--f
     if (t.id === "ev-use" || t.id === "ev-useu") { EV.useUnit = $("ev-useu").value === "일" ? "일" : "개월"; EV.useN = useClamp($("ev-use").value, EV.useUnit); evSaveCfg(); $("ev-paper").innerHTML = evPrev(); evScroll("ev-paper"); $("ev-usehelp").textContent = useHelp(); }
     if (t.id === "ev-optout") { EV.optout = t.value.trim().slice(0, 60); evSaveCfg(); }
     if (t.id === "rt-auto-at" && /^\d{2}:\d{2}$/.test(t.value) && RT_CFG()) { RT.auto = { ...RT.auto, at: t.value < "08:00" ? "08:00" : t.value > "20:30" ? "20:30" : t.value }; window.desk.config.set({ revTalkAuto: RT.auto }); const el = $("rt-auto"); if (el) el.innerHTML = rtAutoRow(); }
+    if (t.id === "ev-link") { const n = evNear(); if (n) { if (t.checked) delete n.cut; else n.cut = true; evSaveCfg(); renderAll(); renderSheet(); toast(t.checked ? `전 이벤트(${krDate(n.from)}부터)에서 이어 봐요 — 도전 중인 손님 · 기한 그대로` : "전 이벤트와 따로 봐요 — 이 이벤트 시작일부터 새로 도전 시작"); } } // 이어지는 이벤트 (2027-01-02)
     if (t.id === "ev-gift") { EV.gift = t.value.trim(); evSaveCfg(); $("ev-paper").innerHTML = evPrev(); evScroll("ev-paper"); $("ev-dates").textContent = evDatesText(); }
     if (t.id === "ev-q") { EV.q = t.value; $("ev-hits").innerHTML = evFindHtml(); }
     if (t.id === "form-auto") { PRINT.forms[PRINT.cur].auto = t.checked; savePrint(); }

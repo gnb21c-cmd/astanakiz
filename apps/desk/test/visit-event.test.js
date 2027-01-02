@@ -256,11 +256,17 @@ test("이벤트가 끝나면: 명단에 있는 손님은 네이버 완료 − �
     assert.strictEqual(await page.evaluate(() => { const T = window.__deskTest; return T.keyVals(T.holders().find((x) => x.name === "홍예준"))._사은권; }), true);
 
     // 새 이벤트(오늘부터): 지난 이벤트 기록은 지난 이벤트로 남아 계속 뺌 · 멈춘 마일리지도 뺀 수
+    // 2027-01-02: 전 이벤트가 새 시작일 전 20일 안에 끝났으면 기본은 '이어 보기' (도전 중인 손님 그대로) → 이 시험은 '이어 보기'를 꺼 일부러 새로 시작하는 이벤트로
     await openEvent(page);
     await setPeriod(page, "2026-10-05", "2026-10-31");
-    assert.match(await page.textContent("#toast"), /새 이벤트 10월 5일 ~ 10월 31일/);
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("astanakiz-visitevent")));
+    assert.match(await page.textContent("#toast"), /이벤트 10월 5일 ~ 10월 31일 — 전 기간에서 이어져요/);
+    let saved = await page.evaluate(() => JSON.parse(localStorage.getItem("astanakiz-visitevent")));
     assert.deepStrictEqual(saved.past, [{ from: "2026-09-01", to: "2026-09-30" }]);
+    assert.ok(await page.isChecked("#ev-link"), "기본은 이어 보기");
+    await page.uncheck("#ev-link");
+    assert.match(await page.textContent("#toast"), /전 이벤트와 따로 봐요/);
+    saved = await page.evaluate(() => JSON.parse(localStorage.getItem("astanakiz-visitevent")));
+    assert.deepStrictEqual(saved.past, [{ from: "2026-09-01", to: "2026-09-30", cut: true }]);
     await close(page);
     assert.match(await card(page, 840, "전시윤"), /이벤트 켜기 전 입장/, "켜기 전 입장 → 이벤트 방문 아님 (이벤트 기간이라 횟수는 안 보임)");
     await page.evaluate(() => { const T = window.__deskTest, h = T.holders().find((x) => x.name === "전시윤"); T.addBooking("2026-10-05", "16:30", "전시윤", h.phone, 1, { prevDone: 10 }); });
